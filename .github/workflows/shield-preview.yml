@@ -35,5 +35,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Shield-arm64
-          path: androidApp/build/outputs/apk/full/debug/**/*arm64-v8a*.apk
+          path: androidApp/build/outputs/apk/full/debug/**/*.apk
           if-no-files-found: error
