@@ -108,6 +108,13 @@ fun SearchScreen(
     scrollToTopRequests: Flow<Unit> = emptyFlow(),
 ) {
     val focusRequester = remember { FocusRequester() }
+    val shieldNavigation = com.nuvio.app.LocalShieldTargets.current
+    androidx.compose.runtime.DisposableEffect(shieldNavigation, focusRequester) {
+        shieldNavigation?.search = focusRequester
+        onDispose {
+            if (shieldNavigation?.search === focusRequester) shieldNavigation?.search = null
+        }
+    }
     var isSearchFocused by remember { mutableStateOf(false) }
     var isSearchVisible by rememberSaveable { mutableStateOf(false) }
     var searchFocusRequest by remember { mutableIntStateOf(0) }
@@ -250,7 +257,7 @@ fun SearchScreen(
         val homeSectionPadding = remember(maxWidth) {
             homeSectionHorizontalPaddingForWidth(maxWidth.value)
         }
-        val searchShown = isSearchVisible || query.isNotBlank()
+        val searchShown = shieldNavigation != null || isSearchVisible || query.isNotBlank()
         val headerTitle = if (searchShown) {
             stringResource(Res.string.compose_nav_search)
         } else {

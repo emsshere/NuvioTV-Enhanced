@@ -6,6 +6,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import com.nuvio.app.LocalShieldNavigation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -189,7 +194,7 @@ fun ProfileSelectionScreen(
         modifier = modifier
             .fillMaxSize(),
     ) {
-        val isTabletLayout = maxWidth >= 768.dp
+        val isTabletLayout = LocalShieldNavigation.current || maxWidth >= 768.dp
         ProfileBackgroundBackdrop(
             profile = backgroundProfile,
             modifier = Modifier.fillMaxSize(),
@@ -259,7 +264,7 @@ fun ProfileSelectionScreen(
                 Spacer(modifier = Modifier.height(if (isTabletLayout) 28.dp else 48.dp))
 
                 val profiles = profileState.profiles
-                val items = profiles.size + if (isEditMode && profiles.size < MAX_PROFILES) 1 else 0
+                val items = profiles.size + if ((isEditMode || LocalShieldNavigation.current) && profiles.size < MAX_PROFILES) 1 else 0
 
                 if (isTabletLayout) {
                     Box(
@@ -277,6 +282,7 @@ fun ProfileSelectionScreen(
                                     val profile = profiles[currentIndex]
                                     ProfileAvatarCard(
                                         profile = profile,
+                                        manage = { isEditMode = true; onProfileClick(profile, Offset.Zero) },
                                         isEditMode = isEditMode,
                                         animDelay = currentIndex * 80,
                                         enabled = interactionEnabled,
@@ -313,6 +319,7 @@ fun ProfileSelectionScreen(
                                             val profile = profiles[currentIndex]
                                             ProfileAvatarCard(
                                                 profile = profile,
+                                                manage = { isEditMode = true; onProfileClick(profile, Offset.Zero) },
                                                 isEditMode = isEditMode,
                                                 animDelay = currentIndex * 80,
                                                 enabled = interactionEnabled,
@@ -420,12 +427,14 @@ fun ProfileSelectionScreen(
 }
 
 @Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun ProfileAvatarCard(
     profile: NuvioProfile,
     isEditMode: Boolean,
     animDelay: Int,
     enabled: Boolean,
     onClick: (Offset) -> Unit,
+    manage: () -> Unit,
 ) {
     val avatarColor = remember(profile.avatarColorHex) {
         parseHexColor(profile.avatarColorHex)
@@ -451,7 +460,16 @@ private fun ProfileAvatarCard(
 
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val pressScale = if (isPressed) 0.95f else 1f
+    val tv = LocalShieldNavigation.current
+    val focused by interactionSource.collectIsFocusedAsState()
+    val target = remember { FocusRequester() }
+    LaunchedEffect(tv, enabled, animDelay) {
+        if (tv && enabled && animDelay == 0) {
+            androidx.compose.runtime.withFrameNanos { }
+            target.requestFocus()
+        }
+    }
+    val pressScale = if (isPressed) 0.95f else if (tv && focused) 1.08f else 1f
 
     // Kept up to date on every layout pass so the tap handler below can hand back exactly where
     // on screen this avatar sits — that's where AppLoadingContent glides its emblem in from.
@@ -461,6 +479,7 @@ private fun ProfileAvatarCard(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .width(150.dp)
+            .focusRequester(target)
             .graphicsLayer {
                 alpha = animAlpha.value
                 scaleX = animScale.value * pressScale
@@ -468,10 +487,11 @@ private fun ProfileAvatarCard(
                 translationY = animOffset.value
             }
             .clip(RoundedCornerShape(20.dp))
-            .clickable(
+            .combinedClickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
                 indication = null,
+                onLongClick = if (tv) manage else null,
                 onClickLabel = stringResource(
                     if (isEditMode) {
                         Res.string.profile_edit_accessibility
@@ -510,6 +530,7 @@ private fun ProfileAvatarCard(
             Box(
                 modifier = Modifier
                     .size(100.dp)
+                    .then(if (tv && focused) Modifier.border(5.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier)
                     .clip(CircleShape)
                     .background(
                         if (avatarItem != null) {
@@ -623,12 +644,22 @@ private fun AddProfileCard(
 
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val pressScale = if (isPressed) 0.95f else 1f
+    val tv = LocalShieldNavigation.current
+    val focused by interactionSource.collectIsFocusedAsState()
+    val target = remember { FocusRequester() }
+    LaunchedEffect(tv, enabled, animDelay) {
+        if (tv && enabled && animDelay == 0) {
+            androidx.compose.runtime.withFrameNanos { }
+            target.requestFocus()
+        }
+    }
+    val pressScale = if (isPressed) 0.95f else if (tv && focused) 1.08f else 1f
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .width(150.dp)
+            .focusRequester(target)
             .graphicsLayer {
                 alpha = animAlpha.value
                 scaleX = animScale.value * pressScale
@@ -651,6 +682,7 @@ private fun AddProfileCard(
             Box(
                 modifier = Modifier
                     .size(100.dp)
+                    .then(if (tv && focused) Modifier.border(5.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                     .border(

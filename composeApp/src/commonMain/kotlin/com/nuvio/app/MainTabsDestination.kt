@@ -2,6 +2,8 @@ package com.nuvio.app
 
 import androidx.compose.runtime.collectAsState
 import com.nuvio.app.core.ui.NativeTabBridge
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
@@ -119,13 +121,16 @@ internal fun MainTabsDestination(
             defaultIconColorOverride = navBarDefaultIconColorOverride,
         )
 
+        val targets = androidx.compose.runtime.saveable.rememberSaveable(saver = ShieldTargets.saver) { ShieldTargets() }
         if (tv && initialHomeReady && rootRouteActive) {
-            ShieldRail(selectedTab, showLiveTvInNavigation, onTabSelected)
+            ShieldRail(selectedTab, showLiveTvInNavigation, onTabSelected, onAddProfileRequested, targets, onBack)
         }
+        CompositionLocalProvider(LocalShieldTargets provides if (tv) targets else null) {
         Scaffold(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = if (tv) 144.dp else 0.dp)
+                .padding(start = if (tv) 64.dp else 0.dp)
+                .then(if (tv) Modifier.focusRequester(targets.content).focusGroup() else Modifier)
                 .alpha(if (initialHomeReady) 1f else 0f),
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0),
@@ -212,6 +217,7 @@ internal fun MainTabsDestination(
                     )
                 }
             }
+        }
         }
     }
 }

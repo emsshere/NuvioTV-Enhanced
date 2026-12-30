@@ -369,7 +369,18 @@ private fun HomeContinueWatchingSectionContent(
                 disintegrating = entry.exiting,
                 onDisintegrated = { disintegration.onDisintegrated(entry.key) },
             ) {
-                when (style) {
+                if (com.nuvio.app.LocalShieldNavigation.current) {
+                    val remaining = continueWatchingCardBadgeText(item, null)
+                    val art = item.background ?: item.poster
+                    com.nuvio.app.ShieldTile(
+                        id = (if (title == null) "resume:" else "upcoming:") + entry.key,
+                        first = entry.key == displayEntries.firstOrNull()?.key,
+                        preview = com.nuvio.app.ShieldPreview(item.title, art, remaining),
+                        click = onClick, hold = onLongClick,
+                    ) {
+                        ContinueWatchingCard(item, useEpisodeThumbnails, blurNextUp, null, null)
+                    }
+                } else when (style) {
                     ContinueWatchingSectionStyle.Card -> ContinueWatchingCard(
                         item = item,
                         useEpisodeThumbnails = useEpisodeThumbnails,
@@ -718,7 +729,7 @@ private fun ContinueWatchingCard(
     val badgeBackground = continueWatchingBadgeBackground(item)
     val cardDisplay by ContinueWatchingCardDisplayRepository.uiState.collectAsState()
     LaunchedEffect(Unit) { ContinueWatchingCardDisplayRepository.ensureLoaded() }
-    val showCardText = cardDisplay.showTitle
+    val showCardText = com.nuvio.app.LocalShieldNavigation.current || cardDisplay.showTitle
 
     Box(
         modifier = Modifier

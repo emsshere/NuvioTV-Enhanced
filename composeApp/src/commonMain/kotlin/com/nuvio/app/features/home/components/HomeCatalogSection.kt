@@ -91,7 +91,24 @@ private fun HomeCatalogRowSectionContent(
         key = { item -> item.stableKey() },
         state = rowState,
     ) { item ->
-        HomePosterCard(
+        if (com.nuvio.app.LocalShieldNavigation.current) {
+            com.nuvio.app.ShieldTile(
+                id = "catalog:" + section.key + ":" + item.stableKey(),
+                first = item == entries.firstOrNull(),
+                preview = com.nuvio.app.ShieldPreview(item.name, item.banner ?: item.landscapePoster ?: item.poster, item.releaseInfo ?: section.title),
+                click = onPosterClick?.let { { it(item) } },
+                hold = onPosterLongClick?.let { { it(item) } },
+            ) {
+                HomePosterCard(
+                    item = item,
+                    useLandscapeBackdropMode = posterCardStyle.catalogLandscapeModeEnabled,
+                    isWatched = WatchingState.isPosterWatched(
+                        watchedKeys = watchedKeys, item = item, fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                    ),
+                    onClick = null, onLongClick = null,
+                )
+            }
+        } else HomePosterCard(
             item = item,
             useLandscapeBackdropMode = posterCardStyle.catalogLandscapeModeEnabled,
             isWatched = WatchingState.isPosterWatched(

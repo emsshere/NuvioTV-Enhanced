@@ -264,6 +264,7 @@ open class MainActivity : AppCompatActivity() {
                         },
                     ) {
                         App()
+                        if (isTv) ShieldFocusOutline()
                     }
                 }
             }
@@ -311,5 +312,39 @@ open class MainActivity : AppCompatActivity() {
         val appUrl = (intent?.dataString ?: intent?.getStringExtra(LinkActivity.EXTRA_LINK))?.trim().orEmpty()
         if (appUrl.isBlank()) return
         handleAppUrl(appUrl)
+    }
+}
+
+/** Follow the Compose owner's focused rectangle, including controls with indication = null. */
+@androidx.compose.runtime.Composable
+private fun ShieldFocusOutline() {
+    val host = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(host) {
+        val density = host.resources.displayMetrics.density
+        val rect = android.graphics.Rect()
+        val frame = android.graphics.drawable.GradientDrawable().apply {
+            setColor(android.graphics.Color.TRANSPARENT)
+            cornerRadius = 12f * density
+            setStroke((3f * density).toInt().coerceAtLeast(2), android.graphics.Color.WHITE)
+        }
+        val pad = (3f * density).toInt()
+        host.overlay.add(frame)
+        val listener = android.view.ViewTreeObserver.OnPreDrawListener {
+            rect.setEmpty()
+            if (host.hasWindowFocus() && host.isFocused && !host.isInTouchMode) host.getFocusedRect(rect)
+            if (rect.isEmpty || (rect.width() >= host.width && rect.height() >= host.height)) {
+                rect.setEmpty()
+            } else {
+                rect.inset(-pad, -pad)
+                if (!rect.intersect(0, 0, host.width, host.height)) rect.setEmpty()
+            }
+            if (frame.bounds != rect) frame.setBounds(rect)
+            true
+        }
+        host.viewTreeObserver.addOnPreDrawListener(listener)
+        onDispose {
+            if (host.viewTreeObserver.isAlive) host.viewTreeObserver.removeOnPreDrawListener(listener)
+            host.overlay.remove(frame)
+        }
     }
 }

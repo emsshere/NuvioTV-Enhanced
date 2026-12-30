@@ -1057,6 +1057,20 @@ fun HomeScreen(
         }
     }
     val hasRenderableHomeRows = homeUiState.sections.isNotEmpty() || hasRenderableCollectionRows
+    val shieldTargets = com.nuvio.app.LocalShieldTargets.current
+    LaunchedEffect(activeProfileId, shieldTargets) {
+        if (shieldTargets != null && shieldTargets.owner != activeProfileId) {
+            shieldTargets.owner = activeProfileId
+            shieldTargets.preview = null
+            shieldTargets.last = null
+        }
+    }
+    val shieldSeed = if (shieldTargets == null) null else
+        continueWatchingItems.firstOrNull()?.takeIf { continueWatchingPreferences.isVisible }?.let {
+            com.nuvio.app.ShieldPreview(it.title, it.background ?: it.poster, null)
+        } ?: homeUiState.sections.firstNotNullOfOrNull { it.items.firstOrNull() }?.let {
+            com.nuvio.app.ShieldPreview(it.name, it.banner ?: it.landscapePoster ?: it.poster, it.releaseInfo)
+        }
     val showHeroSlot = shouldShowHomeHeroSlot(
         heroEnabled = homeSettingsUiState.heroEnabled,
         hasHeroItems = homeUiState.heroItems.isNotEmpty(),
@@ -1078,7 +1092,7 @@ fun HomeScreen(
         delay(HeroArtworkReadyTimeoutMs)
         heroArtworkWaitElapsed = true
     }
-    val heroArtworkReady = !showHeroSlot || homeUiState.heroItems.isEmpty() ||
+    val heroArtworkReady = shieldSeed != null || !showHeroSlot || homeUiState.heroItems.isEmpty() ||
         heroArtworkSettled || heroArtworkWaitElapsed
     val initialContentReady = (hasRenderableHomeRows && heroArtworkReady) ||
         (showNoSources && !isInitialHomeContentLoading)
@@ -1144,7 +1158,11 @@ fun HomeScreen(
                 listState = homeListState,
                 autoHidesNativeTabBar = true,
             ) {
-                if (showHeroSlot) {
+                if (shieldSeed != null && homeSettingsUiState.heroEnabled) {
+                    item(key = "home_hero", contentType = "hero") {
+                        com.nuvio.app.ShieldBanner(shieldTargets?.preview ?: shieldSeed)
+                    }
+                } else if (showHeroSlot) {
                     item(key = "home_hero", contentType = "hero") {
                         val homeHeroState = rememberHomeHeroState(homeUiState.heroItems)
                         Crossfade(

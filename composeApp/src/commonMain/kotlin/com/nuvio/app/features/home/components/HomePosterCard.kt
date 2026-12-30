@@ -28,10 +28,11 @@ fun HomePosterCard(
     val effectiveLandscapePoster = if (posterCardStyle.alwaysShowLandscapeClearlogo) null else item.landscapePoster
     val images = item.homePosterImages(posterCardStyle, useLandscapeBackdropMode)
 
+    val shield = com.nuvio.app.LocalShieldNavigation.current && onClick != null
     NuvioPosterCard(
         title = item.name,
         imageUrl = images.imageUrl,
-        modifier = modifier,
+        modifier = if (shield) modifier.then(com.nuvio.app.shieldPosterAction(onClick, onLongClick)) else modifier,
         fallbackImageUrl = images.fallbackImageUrl,
         shape = images.shape,
         detailLine = if (isLandscapeMode || posterCardStyle.hideLabelsEnabled) null else item.releaseInfo?.let { formatReleaseDateForDisplay(it) },
@@ -40,8 +41,8 @@ fun HomePosterCard(
         bottomLeftText = if (isLandscapeMode && showLandscapeOverlay && effectiveLandscapePoster.isNullOrBlank() && item.logo.isNullOrBlank() && !posterCardStyle.hideLabelsEnabled) item.name else null,
         isWatched = isWatched,
         isInLibrary = isInLibrary ?: LocalLibraryMembershipLookup.current.contains(item.id, item.type),
-        onClick = onClick,
-        onLongClick = onLongClick,
+        onClick = if (shield) null else onClick,
+        onLongClick = if (shield) null else onLongClick,
     )
 }
 
