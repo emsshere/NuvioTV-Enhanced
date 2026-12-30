@@ -95,7 +95,7 @@ private fun HomeCatalogRowSectionContent(
             com.nuvio.app.ShieldTile(
                 id = "catalog:" + section.key + ":" + item.stableKey(),
                 first = item == entries.firstOrNull(),
-                preview = com.nuvio.app.ShieldPreview(item.name, item.banner ?: item.landscapePoster ?: item.poster, item.releaseInfo ?: section.title),
+                preview = com.nuvio.app.ShieldPreview(item.name, item.banner ?: item.landscapePoster ?: item.poster, item.releaseInfo ?: section.title, item.description, item.logo),
                 click = onPosterClick?.let { { it(item) } },
                 hold = onPosterLongClick?.let { { it(item) } },
             ) {

@@ -359,7 +359,7 @@ private fun HomeContinueWatchingSectionContent(
             rowContentPadding = PaddingValues(horizontal = sectionPadding),
             itemSpacing = layout.itemGap,
             key = { entry -> entry.key },
-            animatePlacement = true,
+            animatePlacement = !com.nuvio.app.LocalShieldNavigation.current,
             state = listState,
         ) { entry ->
             val item = entry.item
@@ -371,11 +371,11 @@ private fun HomeContinueWatchingSectionContent(
             ) {
                 if (com.nuvio.app.LocalShieldNavigation.current) {
                     val remaining = continueWatchingCardBadgeText(item, null)
-                    val art = item.background ?: item.poster
+                    val art = item.background ?: item.poster ?: item.imageUrl
                     com.nuvio.app.ShieldTile(
                         id = (if (title == null) "resume:" else "upcoming:") + entry.key,
                         first = entry.key == displayEntries.firstOrNull()?.key,
-                        preview = com.nuvio.app.ShieldPreview(item.title, art, remaining),
+                        preview = com.nuvio.app.ShieldPreview(item.title, art, remaining, item.pauseDescription, item.logo, item),
                         click = onClick, hold = onLongClick,
                     ) {
                         ContinueWatchingCard(item, useEpisodeThumbnails, blurNextUp, null, null)
@@ -733,7 +733,7 @@ private fun ContinueWatchingCard(
 
     Box(
         modifier = Modifier
-            .width(cardMetrics.width)
+            .width(if (com.nuvio.app.LocalShieldNavigation.current) cardMetrics.width.coerceAtMost(242.dp) else cardMetrics.width)
             .aspectRatio(PosterLandscapeAspectRatio)
             .clip(RoundedCornerShape(cardMetrics.cornerRadius))
             .background(MaterialTheme.colorScheme.surfaceVariant)

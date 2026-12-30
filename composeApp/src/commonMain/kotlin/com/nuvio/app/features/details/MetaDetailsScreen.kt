@@ -97,6 +97,7 @@ import androidx.compose.ui.graphics.SolidColor
 import com.nuvio.app.core.ui.ArtworkBackdrop
 import com.nuvio.app.core.ui.LocalOnBackdrop
 import com.nuvio.app.core.ui.NuvioBackButton
+import com.nuvio.app.tvDetailBack
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.verticalBarWidth
 import com.nuvio.app.core.ui.NuvioCardDepthSurface
@@ -1201,7 +1202,12 @@ fun MetaDetailsScreen(
                         metaScreenSettingsUiState.items.any { it.key == key && it.enabled }
                     }
 
-                    val cinematicGlassEnabled = backgroundMode == MetaScreenBackgroundMode.Cinematic
+                    val tvDetails = if (com.nuvio.app.LocalShieldNavigation.current) remember(meta.id, listState) {
+                        com.nuvio.app.ShieldDetails {
+                            detailsScope.launch { listState.scrollToItem(0) }
+                        }
+                    } else null
+                    val cinematicGlassEnabled = tvDetails == null && backgroundMode == MetaScreenBackgroundMode.Cinematic
                     Box(modifier = Modifier.fillMaxSize()) {
                         Box(
                             Modifier
@@ -1210,6 +1216,7 @@ fun MetaDetailsScreen(
                                 .then(if (cinematicGlassEnabled) Modifier.nuvioBackdropSource(cinematicContentBackdrop) else Modifier),
                         ) {
                             CompositionLocalProvider(
+                                com.nuvio.app.LocalShieldDetails provides tvDetails,
                                 LocalLiquidGlassBackdrop provides if (cinematicGlassEnabled) cinematicArtworkBackdrop else null,
                             ) {
                                 if (useTabletLayout) {
@@ -1501,6 +1508,7 @@ fun MetaDetailsScreen(
                         }
 
                         DetailHeaderOverlay(
+                            tvDetails = tvDetails,
                             meta = meta,
                             isSaved = isSaved,
                             isHeroCollapsed = isHeroCollapsed,
@@ -2086,6 +2094,7 @@ fun MetaDetailsScreen(
 
 @Composable
 private fun DetailHeaderOverlay(
+    tvDetails: com.nuvio.app.ShieldDetails?,
     meta: MetaDetails,
     isSaved: Boolean,
     isHeroCollapsed: State<Boolean>,
@@ -2105,7 +2114,7 @@ private fun DetailHeaderOverlay(
         label = "detail_floating_header_progress",
     )
 
-    if (headerProgress <= 0.05f) {
+    if (tvDetails != null || headerProgress <= 0.05f) {
         NuvioBackButton(
             onClick = onBack,
             modifier = Modifier
@@ -2114,13 +2123,14 @@ private fun DetailHeaderOverlay(
                     start = 12.dp,
                     top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp,
                 )
-                .zIndex(2f),
+                .zIndex(2f)
+                .tvDetailBack(tvDetails),
             containerColor = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onBackground,
         )
     }
 
-    if (verticalBarWidth() == 0.dp) {
+    if (tvDetails == null && verticalBarWidth() == 0.dp) {
         DetailFloatingHeader(
             meta = meta,
             isSaved = isSaved,

@@ -390,7 +390,7 @@ internal fun MainAppContent(
         StreamAutoPlayPolicy::isEffectivelyEnabled,
     )
     var visiblePlayerEntries by remember { mutableIntStateOf(0) }
-    val miniPlayerHostEnabled = playerSettingsUiState.miniPlayerEnabled && !isIos
+    val miniPlayerHostEnabled = playerSettingsUiState.miniPlayerEnabled && !isIos && !LocalShieldNavigation.current
     val topPlayerRoute = currentRoute as? PlayerRoute
     val hostedPlayerRoute = MiniPlayerController.hostedRoute(topPlayerRoute, miniPlayerHostEnabled)
     var streamLandscapeLoadingVisible by remember(currentRoute) { mutableStateOf(false) }
@@ -2690,7 +2690,7 @@ internal fun MainAppContent(
 
             if (profileSwitchLoading) {
                 LaunchedEffect(Unit) {
-                    kotlinx.coroutines.delay(1200)
+                    if (shieldStartup) androidx.compose.runtime.withFrameNanos { } else kotlinx.coroutines.delay(1200)
                     profileSwitchLoading = false
                 }
             }

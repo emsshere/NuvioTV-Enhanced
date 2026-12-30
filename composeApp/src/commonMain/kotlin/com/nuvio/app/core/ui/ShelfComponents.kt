@@ -29,6 +29,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.border
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -150,14 +152,18 @@ fun NuvioPosterCard(
     )
     val shouldShowTitleBelow = showTitleBelow && !posterCardStyle.hideLabelsEnabled
 
+    val tvCard = com.nuvio.app.LocalShieldNavigation.current
+    val focused = remember { androidx.compose.runtime.mutableStateOf(false) }
+    val ring = tvCard && (focused.value || com.nuvio.app.LocalShieldCoverFocus.current)
     Column(
-        modifier = modifier.width(cardWidth),
+        modifier = (if (tvCard) Modifier.onFocusChanged { focused.value = it.isFocused }.then(modifier) else modifier).width(cardWidth),
         verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(shape.aspectRatio)
+                .then(if (ring) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, cardShape) else Modifier)
                 .clip(cardShape)
                 .background(tokens.colors.surface)
                 .nuvioCardDepth(

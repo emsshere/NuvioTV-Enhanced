@@ -26,7 +26,13 @@ import com.nuvio.app.features.profiles.*
 internal val LocalShieldNavigation = staticCompositionLocalOf { false }
 internal val LocalShieldTargets = staticCompositionLocalOf<ShieldTargets?> { null }
 
-internal data class ShieldPreview(val title: String, val art: String?, val subtitle: String?)
+internal val LocalShieldCoverFocus = compositionLocalOf { false }
+
+internal data class ShieldPreview(
+    val title: String, val art: String?, val subtitle: String?,
+    val description: String? = null, val logo: String? = null,
+    val resume: com.nuvio.app.features.watchprogress.ContinueWatchingItem? = null,
+)
 internal class ShieldTargets {
     val rail = AppScreenTab.entries.associateWith { FocusRequester() }
     val content = FocusRequester()
@@ -40,7 +46,7 @@ internal class ShieldTargets {
     fun focusLibrary() = focus(libraryLast?.let { library[it] }) || focus(library.values.firstOrNull())
     val cards = linkedMapOf<String, FocusRequester>()
     var last: String? = null
-    var owner: Int? = null
+    var owner by mutableStateOf<Int?>(null)
     var preview by mutableStateOf<ShieldPreview?>(null)
     var pending by mutableStateOf<AppScreenTab?>(null)
     var expanded by mutableStateOf(false)
@@ -48,12 +54,13 @@ internal class ShieldTargets {
 
     companion object {
         val saver = androidx.compose.runtime.saveable.listSaver<ShieldTargets, Any>(
-            save = { listOf(it.last.orEmpty(), it.owner ?: -1, !it.expanded && it.last != null) },
+            save = { listOf(it.last.orEmpty(), it.owner ?: -1, !it.expanded && (it.last != null || it.libraryLast != null), it.libraryLast.orEmpty()) },
             restore = { saved ->
                 ShieldTargets().apply {
                     last = (saved[0] as String).ifBlank { null }
                     owner = (saved[1] as Int).takeIf { it >= 0 }
                     returning = saved[2] as Boolean
+                    libraryLast = (saved.getOrNull(3) as? String)?.ifBlank { null }
                 }
             },
         )
@@ -94,7 +101,7 @@ internal fun ShieldRail(
             nav.returning = false
             repeat(24) {
                 withFrameNanos { }
-                if (selected == AppScreenTab.Library && nav.library.isEmpty() && it < 5) return@repeat
+                if (selected == AppScreenTab.Library && nav.libraryLast != null && nav.libraryLast !in nav.library && it < 18) return@repeat
                 if (nav.enter(selected)) {
                     nav.pending = null
                     return@LaunchedEffect
@@ -186,7 +193,11 @@ internal fun ShieldTile(
     val nav = LocalShieldTargets.current
     val target = remember(id) { FocusRequester() }
     var focused by remember(id) { mutableStateOf(false) }
+    val poster = id.startsWith("catalog:")
     val scale = if (focused) 1.02f else 1f
+    LaunchedEffect(focused, preview) {
+        if (focused && nav != null && nav.last == id) nav.preview = preview
+    }
     DisposableEffect(nav, id, click != null) {
         if (click != null) nav?.cards?.put(id, target)
         onDispose { if (nav?.cards?.get(id) === target) nav?.cards?.remove(id) }
@@ -206,43 +217,62 @@ internal fun ShieldTile(
                 first && it.type == KeyEventType.KeyDown && it.key == Key.DirectionLeft &&
                     nav?.focus(nav.rail[AppScreenTab.Home]) == true
             }
-            .then(if (focused) Modifier.border(4.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(14.dp)) else Modifier)
+            .then(if (focused && !poster) Modifier.border(4.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(14.dp)) else Modifier)
             .combinedClickable(enabled = click != null, onClick = { click?.invoke() }, onLongClick = hold)
             .padding(4.dp),
-    ) { content() }
+    ) { CompositionLocalProvider(LocalShieldCoverFocus provides (poster && focused)) { content() } }
 }
 
 @Composable
-internal fun ShieldBanner(item: ShieldPreview) {
-    Box(Modifier.fillMaxWidth().height(210.dp).background(Color(0xFF0D0E17))) {
-        var displayed by remember { mutableStateOf(item.art) }
-        LaunchedEffect(item.art) {
-            kotlinx.coroutines.delay(120)
-            displayed = item.art
+internal fun ShieldBanner(item: ShieldPreview, height: androidx.compose.ui.unit.Dp) {
+    var displayed by remember { mutableStateOf(item) }
+    LaunchedEffect(item) {
+        kotlinx.coroutines.delay(85)
+        displayed = item
+    }
+    val info = remember(displayed) {
+        val row = displayed.resume
+        val meta = row?.let {
+            com.nuvio.app.features.details.MetaDetailsRepository.peek(it.parentMetaType, it.parentMetaId)
         }
-        displayed?.let { art ->
-            NuvioAsyncImage(imageUrl = art, contentDescription = item.title, modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop, animateIfPossible = false)
+        val episode = meta?.videos?.firstOrNull { it.id == row?.videoId }
+        val line = listOfNotNull(
+            if (row?.seasonNumber != null && row.episodeNumber != null) "S${row.seasonNumber} E${row.episodeNumber}" else null,
+            row?.episodeTitle ?: episode?.title,
+            meta?.genres?.firstOrNull(), meta?.releaseInfo, displayed.subtitle,
+            meta?.imdbRating?.takeIf { it.isNotBlank() }?.let { "IMDb $it" },
+        ).filter { it.isNotBlank() }.distinct().joinToString("  ·  ")
+        displayed.copy(art = row?.background ?: meta?.background ?: displayed.art,
+            logo = displayed.logo ?: meta?.logo, subtitle = line,
+            description = displayed.description?.takeIf { it.isNotBlank() } ?: episode?.overview ?: meta?.description)
+    }
+    Box(Modifier.fillMaxWidth().height(height).background(Color(0xFF0D0E17))) {
+        androidx.compose.animation.Crossfade(targetState = info.art, animationSpec = androidx.compose.animation.core.tween(150)) { art ->
+            if (!art.isNullOrBlank()) NuvioAsyncImage(imageUrl = art, contentDescription = info.title,
+                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop, animateIfPossible = false)
         }
-        Column(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xF510101A), Color(0x2510101A))))
-            .padding(28.dp), verticalArrangement = Arrangement.Center) {
-            Text("NUVIO   /   TV", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-            Text(item.title, color = Color.White, fontSize = 32.sp, lineHeight = 37.sp,
-                fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(.7f))
-            item.subtitle?.let { Text(it, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(
+            Color(0xFF0D0E17), Color(0xDC0D0E17), Color.Transparent, Color.Transparent)))
+            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, Color(0xFF0D0E17)))))
+        Column(Modifier.fillMaxHeight().fillMaxWidth(.56f).padding(horizontal = 24.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
+            val logo = info.logo
+            if (!logo.isNullOrBlank()) NuvioAsyncImage(imageUrl = logo, contentDescription = info.title,
+                modifier = Modifier.width(190.dp).height(58.dp), contentScale = ContentScale.Fit, animateIfPossible = false)
+            else Text(info.title, color = Color.White, fontSize = 29.sp, lineHeight = 32.sp,
+                fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!info.subtitle.isNullOrBlank()) Text(info.subtitle.orEmpty(), color = Color.White,
+                fontSize = 14.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            info.description?.let { Text(it, color = Color(0xFFE2E3EA), fontSize = 15.sp,
+                lineHeight = 19.sp, maxLines = if (height < 195.dp) 2 else 3, overflow = TextOverflow.Ellipsis) }
         }
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun shieldPosterAction(click: (() -> Unit)?, hold: (() -> Unit)?): Modifier {
-    var focused by remember { mutableStateOf(false) }
-    return Modifier.onFocusChanged { focused = it.isFocused }
-        .then(if (focused) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp)) else Modifier)
-        .padding(3.dp)
-        .combinedClickable(onClick = { click?.invoke() }, onLongClick = hold)
-}
+internal fun shieldPosterAction(click: (() -> Unit)?, hold: (() -> Unit)?): Modifier =
+    Modifier.combinedClickable(onClick = { click?.invoke() }, onLongClick = hold)
 
 internal class ShieldSettingsTargets {
     val rows = linkedSetOf<FocusRequester>()
@@ -336,6 +366,49 @@ internal fun Modifier.tvSort(): Modifier {
             else -> false
         }
     }.tvHighlight()
+}
+
+internal class ShieldDetails(val revealPlay: () -> Unit) {
+    val play = FocusRequester()
+    val back = FocusRequester()
+    val entry = ShieldEntry()
+    val actions = linkedSetOf<FocusRequester>()
+    fun focus(target: FocusRequester?) = target != null && runCatching { target.requestFocus() }.getOrDefault(false)
+}
+
+internal val LocalShieldDetails = staticCompositionLocalOf<ShieldDetails?> { null }
+
+@Composable
+internal fun Modifier.tvDetailBack(targets: ShieldDetails?): Modifier {
+    if (targets == null) return this
+    return focusRequester(targets.back).onPreviewKeyEvent {
+        if (it.type != KeyEventType.KeyDown || it.key != Key.DirectionDown) false
+        else {
+            if (!targets.focus(targets.play) && !targets.focus(targets.actions.firstOrNull())) {
+                targets.entry.claimed = false
+                targets.revealPlay()
+            }
+            true
+        }
+    }.tvHighlight()
+}
+
+@Composable
+internal fun Modifier.tvDetailButton(play: Boolean, enabled: Boolean = true): Modifier {
+    val targets = LocalShieldDetails.current
+    if (targets == null || !enabled) return this
+    val target = remember(targets, play) { if (play) targets.play else FocusRequester() }
+    DisposableEffect(target) {
+        if (!play) targets.actions.add(target)
+        onDispose { targets.actions.remove(target) }
+    }
+    return focusRequester(target).onPreviewKeyEvent {
+        if (it.type != KeyEventType.KeyDown) false else when (it.key) {
+            Key.DirectionUp -> if (play) targets.focus(targets.back) else targets.focus(targets.play)
+            Key.DirectionDown -> play && targets.focus(targets.actions.firstOrNull())
+            else -> false
+        }
+    }.tvEntry(enabled, if (play) targets.entry else null)
 }
 
 internal class ShieldEntry {

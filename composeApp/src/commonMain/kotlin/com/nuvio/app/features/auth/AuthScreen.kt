@@ -237,7 +237,7 @@ fun AuthScreen(
 
     fun startDeviceLink() {
         if (isLoading) return
-        focusManager.clearFocus(force = true)
+        if (!tvMode) focusManager.clearFocus(force = true)
         AuthRepository.clearError()
         DeviceLinkAuthRepository.start()
     }

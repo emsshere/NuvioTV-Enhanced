@@ -20,7 +20,6 @@ import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.auth.DeviceLinkAuthFailure
 import com.nuvio.app.core.auth.DeviceLinkAuthState
 import com.nuvio.app.core.network.ServerConfiguration
-import com.nuvio.app.core.ui.PlatformBackHandler
 
 internal val LocalShieldQr = staticCompositionLocalOf<(String) -> List<BooleanArray>> { { emptyList() } }
 private val glow = Color(0xFF75E6FF)
@@ -38,7 +37,7 @@ internal fun ShieldAction(
         modifier.fillMaxWidth().heightIn(min = 46.dp)
             .onFocusChanged { focus = it.isFocused }
             .background(if (focus) glow else panel, shape)
-            .border(if (focus) 3.dp else 1.dp, if (focus) Color.White else Color(0xFF555977), shape)
+            .border(if (focus) 3.dp else 1.dp, if (focus) glow else Color(0xFF555977), shape)
             .clickable(enabled = enabled, onClick = action)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
@@ -86,85 +85,102 @@ internal fun ShieldLogin(
     busy: Boolean, error: String?, submit: () -> Unit, register: () -> Unit,
     start: () -> Unit, cancel: () -> Unit, guest: () -> Unit,
 ) {
-    val first = remember { FocusRequester() }
-    val linking = link !is DeviceLinkAuthState.Idle
     val hasKey = server.backendUrl.isNotBlank() && server.publishableKey.isNotBlank()
     val canLink = hasKey && server.capabilities.tvLogin
     val canEmail = hasKey && server.capabilities.emailPasswordAuth
-    val ready = canEmail && email.isNotBlank() && password.isNotEmpty() && !busy
-    PlatformBackHandler(enabled = linking) { cancel() }
+    val completing = (link as? DeviceLinkAuthState.Waiting)?.isCompleting == true
+    val ready = canEmail && email.isNotBlank() && password.isNotEmpty() && !busy && !completing
+    val first = remember { FocusRequester() }
     val submitFocus = remember { FocusRequester() }
-    LaunchedEffect(linking, server.backendUrl) {
-        if (!busy) first.requestFocus()
+    val emailFocus = remember { FocusRequester() }
+    val guestFocus = remember { FocusRequester() }
+    LaunchedEffect(server.backendUrl, canLink, canEmail) {
+        androidx.compose.runtime.withFrameNanos { }
+        if (!busy && !completing) {
+            (if (canLink) first else if (canEmail) emailFocus else guestFocus).requestFocus()
+        }
     }
     LaunchedEffect(busy, error) {
-        if (error != null && ready && !linking) submitFocus.requestFocus()
+        if (error != null && ready) submitFocus.requestFocus()
     }
-    Row(
-        Modifier.fillMaxSize().background(ink).padding(horizontal = 50.dp, vertical = 24.dp),
-        horizontalArrangement = Arrangement.spacedBy(40.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    com.nuvio.app.core.ui.PlatformBackHandler(enabled = link !is DeviceLinkAuthState.Idle && !completing) { cancel() }
+    val card = RoundedCornerShape(24.dp)
+    Column(
+        Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.linearGradient(
+            listOf(Color(0xFF191B3D), Color(0xFF090B14), Color(0xFF171028))))
+            .padding(horizontal = 44.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
     ) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("NUVIO   /   TV", color = glow, fontSize = 17.sp)
-            Text(if (linking) "Link your TV" else "Welcome back", color = Color.White, fontSize = 32.sp, lineHeight = 38.sp)
-            if (server.isCustom) Text(server.backendUrl, color = glow)
-            if (linking) {
-                Text("Scan the code with your phone and approve this TV on your account.", color = Color.White)
-                if (link is DeviceLinkAuthState.Waiting) {
-                    if (!server.isCustom) Text("Or visit nuvio.tv/link and enter", color = Color.White)
-                    Text(link.code, fontSize = 30.sp, lineHeight = 36.sp, color = glow)
-                }
-                ShieldAction("Back to sign in", Modifier.focusRequester(first), action = cancel)
-            } else {
+        com.nuvio.app.features.settings.AppBrandWordmark(contentDescription = "Nuvio", modifier = Modifier.height(34.dp))
+        Text(if (server.isCustom) server.backendUrl else "Sign in to sync your library and watch history",
+            fontSize = 15.sp, color = Color(0xFFD8D9EE), maxLines = 1)
+        Row(Modifier.weight(1f, fill = false).widthIn(max = 920.dp).fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).background(ink, card).tvScrollContainer()
+                .verticalScroll(rememberScrollState()).padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Use your phone", fontSize = 22.sp, color = Color.White)
                 if (!hasKey) Text("This build is missing the account server settings.", color = Color(0xFFFFB8AF))
-                if (canLink) ShieldAction("Sign in with QR code", Modifier.focusRequester(first), !busy, start)
-                ShieldAction("Continue without an account", if (!canLink && !canEmail) Modifier.focusRequester(first) else Modifier, !busy, guest)
+                else if (!canLink) Text("Phone linking is unavailable on this server.", color = Color.LightGray)
+                else when (link) {
+                    DeviceLinkAuthState.Idle -> Text("Get a code to sign in without typing on your TV.", color = Color.LightGray)
+                    DeviceLinkAuthState.Starting -> Text("Creating a code…", color = Color.White)
+                    is DeviceLinkAuthState.Waiting -> {
+                        val encode = LocalShieldQr.current
+                        val matrix = remember(link.verificationUrl) {
+                            runCatching { encode(link.verificationUrl) }.getOrNull()
+                        }
+                        if (!matrix.isNullOrEmpty()) {
+                            Canvas(Modifier.size(156.dp).background(Color.White)) {
+                                val unit = (size.minDimension / matrix.size).toInt().coerceAtLeast(1).toFloat()
+                                val margin = (size.minDimension - unit * matrix.size).toInt() / 2
+                                matrix.forEachIndexed { y, row ->
+                                    row.forEachIndexed { x, dark ->
+                                        if (dark) drawRect(Color.Black, Offset(margin + x * unit, margin + y * unit), Size(unit, unit))
+                                    }
+                                }
+                            }
+                        } else Text("QR unavailable. Use the pairing code.", color = Color.White)
+                        Text(if (link.isCompleting) "Signing in…" else "Waiting for approval…", color = glow)
+                    }
+                    is DeviceLinkAuthState.Failed -> Text(when (link.reason) {
+                        DeviceLinkAuthFailure.Start -> "Could not get a code. Check your connection."
+                        DeviceLinkAuthFailure.Expired -> "Code expired. Request a new one."
+                        DeviceLinkAuthFailure.Complete -> "Could not finish sign-in. Try a new code or use email."
+                    }, color = Color(0xFFFFB8AF))
+                }
+                if (link is DeviceLinkAuthState.Waiting) {
+                    Text(if (server.isCustom) link.code else "nuvio.tv/link   ·   " + link.code,
+                        color = Color.White, fontSize = 18.sp)
+                }
+                if (canLink) {
+                    val active = link is DeviceLinkAuthState.Starting || link is DeviceLinkAuthState.Waiting
+                    ShieldAction(if (active) "Cancel pairing" else if (link is DeviceLinkAuthState.Failed) "Get a new code" else "Show QR code",
+                        Modifier.focusRequester(first).focusProperties {
+                            if (canEmail) right = emailFocus
+                            down = guestFocus
+                        }, !busy && !completing, if (active) cancel else start)
+                }
             }
-        }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            when (link) {
-                DeviceLinkAuthState.Idle -> if (canEmail) {
-                    Text("Sign in with email", fontSize = 22.sp, color = Color.White)
-                    ShieldField(email, "Email", setEmail, if (!canLink) Modifier.focusRequester(first) else Modifier, KeyboardType.Email)
+            Column(Modifier.weight(1f).background(ink, card).tvScrollContainer()
+                .verticalScroll(rememberScrollState()).padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Use your email", fontSize = 22.sp, color = Color.White)
+                if (canEmail) {
+                    ShieldField(email, "Email", setEmail, Modifier.focusRequester(emailFocus), KeyboardType.Email)
                     ShieldField(password, "Password", setPassword, type = KeyboardType.Password, done = { if (ready) submit() })
                     error?.let { Text(it, color = Color(0xFFFFB8AF)) }
                     ShieldAction(if (busy) "Signing in…" else "Sign in", Modifier.focusRequester(submitFocus), ready, submit)
-                    ShieldAction("Create an account", enabled = !busy, action = register)
-                } else {
-                    Text("Email sign-in is unavailable on this server.", color = Color.White)
-                }
-                DeviceLinkAuthState.Starting -> Text("Creating a code…", color = Color.White)
-                is DeviceLinkAuthState.Waiting -> {
-                    val encode = LocalShieldQr.current
-                    val matrix = remember(link.verificationUrl) {
-                        runCatching { encode(link.verificationUrl) }.getOrNull()
-                    }
-                    if (!matrix.isNullOrEmpty()) {
-                        Canvas(Modifier.size(248.dp).background(Color.White)) {
-                            val unit = (size.minDimension / matrix.size).toInt().coerceAtLeast(1).toFloat()
-                            val margin = (size.minDimension - unit * matrix.size).toInt() / 2
-                            matrix.forEachIndexed { y, row ->
-                                row.forEachIndexed { x, dark ->
-                                    if (dark) drawRect(Color.Black, Offset(margin + x * unit, margin + y * unit), Size(unit, unit))
-                                }
-                            }
-                        }
-                    } else Text("QR unavailable. Use the pairing code.", color = Color.White)
-                    Text(if (link.isCompleting) "Signing in…" else "Waiting for approval…", color = glow)
-                }
-                is DeviceLinkAuthState.Failed -> {
-                    Text(when (link.reason) {
-                        DeviceLinkAuthFailure.Start -> "Could not get a code. Check the connection and try again."
-                        DeviceLinkAuthFailure.Expired -> "Code expired. Request a new one."
-                        DeviceLinkAuthFailure.Complete -> "Could not finish sign-in. Try a new code or use email."
-                    }, color = Color.White)
-                    ShieldAction("Get a new code", action = start)
-                }
+                    ShieldAction("Create an account", enabled = !busy && !completing, action = register)
+                } else Text("Email sign-in is unavailable on this server.", color = Color.LightGray)
             }
+        }
+        Box(Modifier.widthIn(max = 330.dp)) {
+            ShieldAction("Continue without an account", Modifier.focusRequester(guestFocus), !busy && !completing, guest)
         }
     }
 }

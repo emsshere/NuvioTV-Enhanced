@@ -64,7 +64,13 @@ object HomeRepository {
 
     fun preloadSnapshot() {
         val profileKey = HomeSnapshotStore.currentProfileKey() ?: return
-        preloadedSnapshot = HomeSnapshotStore.load(profileKey)
+        preloadSnapshotFor(profileKey)
+    }
+
+    internal fun preloadSnapshotFor(profileKey: String) {
+        if (preloadedSnapshot?.profileKey != profileKey) {
+            preloadedSnapshot = HomeSnapshotStore.load(profileKey)
+        }
     }
 
     fun refresh(

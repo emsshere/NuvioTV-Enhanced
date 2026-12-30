@@ -252,7 +252,14 @@ internal fun AppGate(
     fun afterProfilePreload(profile: NuvioProfile, select: () -> Unit) {
         ThemeSettingsRepository.applyProfileTheme(profile.profileIndex)
         gateScope.launch {
-            ProfileRepository.preload(profile.profileIndex)
+            kotlinx.coroutines.coroutineScope {
+                if (shieldStartup) launch(kotlinx.coroutines.Dispatchers.Default) {
+                    com.nuvio.app.features.home.HomeRepository.preloadSnapshotFor(
+                        "${profile.userId}|${profile.id}|${profile.profileIndex}"
+                    )
+                }
+                ProfileRepository.preload(profile.profileIndex)
+            }
             if (transitioningProfile?.profileIndex != profile.profileIndex) return@launch
             select()
         }
@@ -271,7 +278,10 @@ internal fun AppGate(
 
     LaunchedEffect(contentReadyDuringTransition, profileTransitionMinDurationElapsed) {
         if (contentReadyDuringTransition && profileTransitionMinDurationElapsed) {
-            profileTransitionExiting = true
+            if (shieldStartup) {
+                profileSelectionLoading = false
+                profileSelectionTransitionActive = false
+            } else profileTransitionExiting = true
         }
     }
     var skipProfileSelectionEnterAnimation by remember { mutableStateOf(false) }
@@ -825,7 +835,7 @@ internal fun AppGate(
                 androidx.compose.animation.AnimatedVisibility(
                     visible = profileSelectionTransitionActive,
                     enter = fadeIn(tween(180)),
-                    exit = fadeOut(tween(450)),
+                    exit = fadeOut(tween(if (shieldStartup) 120 else 450)),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     AppLoadingContent(

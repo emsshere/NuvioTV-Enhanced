@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
@@ -164,6 +165,7 @@ fun HomeScreen(
         HomeCatalogSettingsRepository.snapshot()
         HomeCatalogSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
+    val shieldHome = com.nuvio.app.LocalShieldNavigation.current
     val homeListState = rememberLazyListState()
     val continueWatchingListState = rememberLazyListState()
     val upcomingListState = rememberLazyListState()
@@ -680,7 +682,7 @@ fun HomeScreen(
 
     ScreenActivityEffect(activeProfileId, continueWatchingItems.isNotEmpty(), hasUserScrolledContinueWatching) { active ->
         if (!active) return@ScreenActivityEffect
-        if (!hasUserScrolledContinueWatching && continueWatchingItems.isNotEmpty()) {
+        if (!shieldHome && !hasUserScrolledContinueWatching && continueWatchingItems.isNotEmpty()) {
             snapshotFlow {
                 continueWatchingListState.firstVisibleItemIndex to
                     continueWatchingListState.firstVisibleItemScrollOffset
@@ -697,7 +699,7 @@ fun HomeScreen(
     }
     ScreenActivityEffect(activeProfileId, upcomingItems.isNotEmpty(), hasUserScrolledUpcoming) { active ->
         if (!active) return@ScreenActivityEffect
-        if (!hasUserScrolledUpcoming && upcomingItems.isNotEmpty()) {
+        if (!shieldHome && !hasUserScrolledUpcoming && upcomingItems.isNotEmpty()) {
             snapshotFlow {
                 upcomingListState.firstVisibleItemIndex to
                     upcomingListState.firstVisibleItemScrollOffset
@@ -1069,9 +1071,9 @@ fun HomeScreen(
     }
     val shieldSeed = if (shieldTargets == null) null else
         continueWatchingItems.firstOrNull()?.takeIf { continueWatchingPreferences.isVisible }?.let {
-            com.nuvio.app.ShieldPreview(it.title, it.background ?: it.poster, null)
+            com.nuvio.app.ShieldPreview(it.title, it.background ?: it.poster ?: it.imageUrl, null, it.pauseDescription, it.logo, it)
         } ?: homeUiState.sections.firstNotNullOfOrNull { it.items.firstOrNull() }?.let {
-            com.nuvio.app.ShieldPreview(it.name, it.banner ?: it.landscapePoster ?: it.poster, it.releaseInfo)
+            com.nuvio.app.ShieldPreview(it.name, it.banner ?: it.landscapePoster ?: it.poster, it.releaseInfo, it.description, it.logo)
         }
     val showHeroSlot = shouldShowHomeHeroSlot(
         heroEnabled = homeSettingsUiState.heroEnabled,
@@ -1142,7 +1144,7 @@ fun HomeScreen(
         }
 
         val heroStretchState = rememberHeroStretchState(homeListState)
-        val heroStretchModifier = if (showHeroSlot) {
+        val heroStretchModifier = if (!shieldHome && showHeroSlot) {
             Modifier.nestedScroll(heroStretchState.nestedScrollConnection)
         } else {
             Modifier
@@ -1153,19 +1155,22 @@ fun HomeScreen(
             { url -> activeHeroArtworkUrl = url }
         }
 
+        val fixedHero = shieldSeed != null && homeSettingsUiState.heroEnabled
+        val homeViewportHeight = maxHeight
+        val bannerHeight = (homeViewportHeight * .42f).coerceIn(165.dp, 280.dp)
+        Column(Modifier.fillMaxSize()) {
+        if (fixedHero && shieldSeed != null) androidx.compose.runtime.key(activeProfileId) {
+            ShieldHomeBanner(shieldTargets?.takeIf { it.owner == activeProfileId }, shieldSeed, bannerHeight)
+        }
         DynamicArtworkBackground(artworkUrl = activeHeroArtworkUrl) {
             NuvioScreen(
                 modifier = Modifier.fillMaxSize().then(heroStretchModifier),
                 horizontalPadding = 0.dp,
-                topPadding = if (showHeroSlot) 0.dp else null,
+                topPadding = if (showHeroSlot || fixedHero) 0.dp else null,
                 listState = homeListState,
                 autoHidesNativeTabBar = true,
             ) {
-                if (shieldSeed != null && homeSettingsUiState.heroEnabled) {
-                    item(key = "home_hero", contentType = "hero") {
-                        ShieldHomeBanner(shieldTargets, shieldSeed)
-                    }
-                } else if (showHeroSlot) {
+                if (!fixedHero && showHeroSlot) {
                     item(key = "home_hero", contentType = "hero") {
                         val homeHeroState = rememberHomeHeroState(homeUiState.heroItems)
                         Crossfade(
@@ -1177,7 +1182,7 @@ fun HomeScreen(
                             when {
                                 isLoading -> HomeSkeletonHero(
                                     modifier = Modifier,
-                                    viewportHeight = maxHeight,
+                                    viewportHeight = homeViewportHeight,
                                     mobileBelowSectionHeightHint = mobileHeroBelowSectionHeightHint,
                                     heroStyle = homeSettingsUiState.heroStyle,
                                 )
@@ -1185,7 +1190,7 @@ fun HomeScreen(
                                 homeUiState.heroItems.isNotEmpty() -> HomeHeroSection(
                                     items = homeHeroState.items,
                                     modifier = Modifier,
-                                    viewportHeight = maxHeight,
+                                    viewportHeight = homeViewportHeight,
                                     mobileBelowSectionHeightHint = mobileHeroBelowSectionHeightHint,
                                     heroStyle = homeSettingsUiState.heroStyle,
                                     listState = homeListState,
@@ -1207,7 +1212,7 @@ fun HomeScreen(
 
                                 else -> HomeHeroReservedSpace(
                                     modifier = Modifier,
-                                    viewportHeight = maxHeight,
+                                    viewportHeight = homeViewportHeight,
                                     mobileBelowSectionHeightHint = mobileHeroBelowSectionHeightHint,
                                     heroStyle = homeSettingsUiState.heroStyle,
                                 )
@@ -1385,6 +1390,7 @@ fun HomeScreen(
                     }
                 }
             }
+        }
         }
     }
 }
@@ -2466,6 +2472,6 @@ private fun List<ManagedAddon>.toHomeAddonSignals(): HomeAddonSignals =
 private const val HeroArtworkReadyTimeoutMs = 1_500L
 
 @androidx.compose.runtime.Composable
-private fun ShieldHomeBanner(targets: com.nuvio.app.ShieldTargets?, seed: com.nuvio.app.ShieldPreview) {
-    com.nuvio.app.ShieldBanner(targets?.preview ?: seed)
+private fun ShieldHomeBanner(targets: com.nuvio.app.ShieldTargets?, seed: com.nuvio.app.ShieldPreview, height: Dp) {
+    com.nuvio.app.ShieldBanner(targets?.preview ?: seed, height)
 }
