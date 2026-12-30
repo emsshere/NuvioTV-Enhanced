@@ -208,7 +208,7 @@ internal fun ShieldTile(
 internal fun ShieldBanner(item: ShieldPreview) {
     Box(Modifier.fillMaxWidth().height(210.dp).background(Color(0xFF0D0E17))) {
         item.art?.let { art ->
-            NuvioAsyncImage(imageUrl = art, contentDescription = null, modifier = Modifier.fillMaxSize(),
+            NuvioAsyncImage(imageUrl = art, contentDescription = item.title, modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop, animateIfPossible = false)
         }
         Column(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xF510101A), Color(0x2510101A))))
