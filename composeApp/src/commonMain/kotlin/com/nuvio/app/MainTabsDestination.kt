@@ -83,10 +83,11 @@ internal fun MainTabsDestination(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isTabletLayout = useTabletFloatingTabBar || maxWidth >= 768.dp
+        val tv = LocalShieldNavigation.current
         val nativeActiveTab by NativeTabBridge.activeTab.collectAsState()
         val highlightedTab = if (useNativeNavigation) nativeActiveTab.toAppScreenTab() else selectedTab
         val tabActions = remember(actions, isTabletLayout) { actions(isTabletLayout) }
-        val useNativeBottomTabs = if (useNativeNavigation) {
+        val useNativeBottomTabs = if (tv) true else if (useNativeNavigation) {
             useNativeTabBar
         } else {
             liquidGlassNativeTabBarSupported && liquidGlassNativeTabBarEnabled && initialHomeReady
@@ -118,9 +119,13 @@ internal fun MainTabsDestination(
             defaultIconColorOverride = navBarDefaultIconColorOverride,
         )
 
+        if (tv && initialHomeReady && rootRouteActive) {
+            ShieldRail(selectedTab, showLiveTvInNavigation, onTabSelected)
+        }
         Scaffold(
             modifier = Modifier
                 .fillMaxSize()
+                .padding(start = if (tv) 144.dp else 0.dp)
                 .alpha(if (initialHomeReady) 1f else 0f),
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0),
@@ -139,6 +144,7 @@ internal fun MainTabsDestination(
             Box(modifier = Modifier.fillMaxSize()) {
                 CompositionLocalProvider(
                     LocalNuvioBottomNavigationOverlayPadding provides when {
+                        tv -> 0.dp
                         tabsRouteActive && useNativeBottomTabs -> 49.dp
                         // A top pill floats over the content like the tablet CLASSIC bar, so
                         // nothing needs to be kept clear at the bottom.
@@ -146,7 +152,7 @@ internal fun MainTabsDestination(
                         else -> 0.dp
                     },
                     LocalNuvioNavBarScrollState provides navBarScrollState,
-                    LocalNuvioTabletNavLayout provides isTabletLayout,
+                    LocalNuvioTabletNavLayout provides (isTabletLayout && !tv),
                 ) {
                     AppTabHost(
                         selectedTab = selectedTab,

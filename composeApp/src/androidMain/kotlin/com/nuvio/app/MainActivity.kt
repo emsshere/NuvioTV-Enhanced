@@ -251,7 +251,12 @@ open class MainActivity : AppCompatActivity() {
             val sheetBackdrop = remember(sheetBackdropSource) { NuvioSheetBackdrop(sheetBackdropSource) }
             CompositionLocalProvider(LocalLaunchAnimationLoading provides onLaunchAnimationLoading) {
                 NuvioSheetBackdropHost(sheetBackdrop = sheetBackdrop) {
-                    App()
+                    val isTv = (resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
+                        Configuration.UI_MODE_TYPE_TELEVISION ||
+                        packageManager.hasSystemFeature("android.software.leanback")
+                    CompositionLocalProvider(LocalShieldNavigation provides isTv) {
+                        App()
+                    }
                 }
             }
         }

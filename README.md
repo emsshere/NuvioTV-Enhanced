@@ -1,3 +1,28 @@
+# Nuvio TV Enhanced · Shield preview
+
+An experimental Android TV port by [emsshere](https://github.com/emsshere), based on
+[luqmanfadlli's Enhanced fork](https://github.com/luqmanfadlli/NuvioMobile-Enhanced)
+of Nuvio Mobile. Independent of [official Nuvio TV](https://github.com/NuvioMedia/NuvioTV).
+
+This first build adds a TV launcher and a remote sidebar to the existing tab screens.
+Use Up and Down to focus a section, OK to open it and Right to enter content.
+Press Left from the content edge to return to the sidebar on a tab screen. Live TV follows your navigation settings.
+The initial target is the 2019 Shield TV Pro. Onboarding, details, playback and dialogs
+still need remote testing. No verified TV release yet.
+
+### Test a build
+
+Run **Shield preview** in Actions on the enhanced branch or build locally with
+`./gradlew :androidApp:assembleFullDebug` and install the arm64-v8a APK.
+CI uses a temporary debug key. A later build signed with another key will require
+a clean install, which erases preview data. Keep your regular app installed.
+Check cold start, focus visibility, opening each tab, Back from details, playback
+and returning from the Android home screen. Report the first failing step and OS version.
+
+### Upstream mobile documentation
+
+The downloads and feature descriptions below refer to the mobile project.
+
 <div align="center">
 
   <img src="https://nuvio.tv/assets/nuvio-app-logo-wordmark.webp" alt="Nuvio" width="320" />

@@ -1,0 +1,30 @@
+name: Shield preview
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - name: Install build dependencies
+        run: |
+          sdkmanager "platforms;android-37.1" "cmake;3.22.1"
+          rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+          cargo install cargo-ndk --locked
+      - name: Assemble debug APKs
+        run: bash gradlew :androidApp:assembleFullDebug --stacktrace --max-workers=2 -Dorg.gradle.jvmargs=-Xmx5g -Pkotlin.compiler.execution.strategy=in-process
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Shield-arm64
+          path: androidApp/build/outputs/apk/full/debug/**/*arm64-v8a*.apk
+          if-no-files-found: error
