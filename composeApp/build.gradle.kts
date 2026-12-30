@@ -531,6 +531,7 @@ kotlin {
             }
 
             dependencies {
+                implementation("com.google.zxing:core:3.5.3")
                 implementation(files(sherpaOnnxAar).builtBy(downloadAudioSyncRuntime))
                 implementation(libs.compose.uiToolingPreview)
                 implementation(libs.androidx.appcompat)

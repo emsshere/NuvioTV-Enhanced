@@ -31,6 +31,10 @@ jobs:
           rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
           cargo install cargo-ndk --locked
       - name: Assemble debug APKs
+        env:
+          # Nuvio's documented public client configuration, never a service role key.
+          NUVIO_SUPABASE_URL: https://api.nuvio.tv
+          NUVIO_SUPABASE_ANON_KEY: sb_publishable_1Clq8rlTVACkdcZuqr6_AD__xUUC_EN
         run: bash gradlew :androidApp:assembleFullDebug --stacktrace --max-workers=2 -Dorg.gradle.jvmargs=-Xmx5g -Pkotlin.compiler.execution.strategy=in-process
       - uses: actions/upload-artifact@v4
         with:

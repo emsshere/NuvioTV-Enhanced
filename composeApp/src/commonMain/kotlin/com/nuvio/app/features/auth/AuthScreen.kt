@@ -205,23 +205,27 @@ fun AuthScreen(
     val focusManager = LocalFocusManager.current
     var isSignUp by rememberSaveable { mutableStateOf(false) }
     var email by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
-    var isLoading by rememberSaveable { mutableStateOf(false) }
+    var isLoading by remember { mutableStateOf(false) }
     var emailFieldBounds by remember { mutableStateOf<Rect?>(null) }
     var passwordFieldBounds by remember { mutableStateOf<Rect?>(null) }
     var showServerSheet by rememberSaveable { mutableStateOf(false) }
     var showOfficialServerDialog by rememberSaveable { mutableStateOf(false) }
 
+    val tvMode = com.nuvio.app.LocalShieldNavigation.current
     fun submitAuth() {
-        if (email.isBlank() || password.length < 6 || isLoading) return
+        if (email.isBlank() || password.isEmpty() || (isSignUp && password.length < 6) || isLoading) return
         DeviceLinkAuthRepository.cancel()
         isLoading = true
-        focusManager.clearFocus(force = true)
+        if (!tvMode) focusManager.clearFocus(force = true)
         scope.launch {
-            if (isSignUp) AuthRepository.signUpWithEmail(email, password)
-            else AuthRepository.signInWithEmail(email, password)
-            isLoading = false
+            try {
+                if (isSignUp) AuthRepository.signUpWithEmail(email.trim(), password)
+                else AuthRepository.signInWithEmail(email.trim(), password)
+            } finally {
+                isLoading = false
+            }
         }
     }
 
@@ -281,7 +285,22 @@ fun AuthScreen(
                     .fillMaxSize()
                     .authGradientBackground(largeScreen = largeScreen),
             ) {
-                if (largeScreen) {
+                if (com.nuvio.app.LocalShieldNavigation.current && !isSignUp) {
+                    com.nuvio.app.ShieldLogin(
+                        server = serverConnectionState.activeServer,
+                        link = deviceLinkAuthState,
+                        email = email, password = password,
+                        setEmail = { email = it; AuthRepository.clearError() },
+                        setPassword = { password = it; AuthRepository.clearError() },
+                        busy = isLoading, error = authError,
+                        submit = ::submitAuth, register = ::toggleAuthMode,
+                        start = ::startDeviceLink, cancel = DeviceLinkAuthRepository::cancel,
+                        guest = {
+                            DeviceLinkAuthRepository.cancel()
+                            AuthRepository.signInAnonymously()
+                        },
+                    )
+                } else if (largeScreen) {
                     val largeScale = largeAuthScale(screenWidth)
                     val formPaneWidth = (screenWidth * 0.30f).coerceIn(460.dp * largeScale, 720.dp * largeScale)
                     val brandHorizontalPadding = (screenWidth * 0.055f).coerceIn(56.dp * largeScale, 128.dp * largeScale)

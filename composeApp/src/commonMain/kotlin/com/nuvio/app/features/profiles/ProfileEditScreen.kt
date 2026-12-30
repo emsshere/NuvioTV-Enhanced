@@ -1,6 +1,14 @@
 package com.nuvio.app.features.profiles
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.unit.sp
+import com.nuvio.app.ShieldAction
+import com.nuvio.app.ShieldField
+import com.nuvio.app.LocalShieldNavigation
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -162,7 +170,7 @@ fun ProfileEditScreen(
                 val avatarColorHex = visibleAvatarItem?.bgColor ?: fallbackColorHex
                 if (isNew) {
                     ProfileRepository.createProfile(
-                        name = name,
+                        name = name.trim(),
                         avatarColorHex = avatarColorHex,
                         avatarId = if (customAvatarUrl == null) selectedAvatarId else null,
                         avatarUrl = customAvatarUrl,
@@ -193,6 +201,75 @@ fun ProfileEditScreen(
         }
     }
 
+    val television = LocalShieldNavigation.current
+    if (television && isNew) {
+        val first = remember { FocusRequester() }
+        var showUrl by rememberSaveable { mutableStateOf(avatarUrl.isNotEmpty()) }
+        val picture = customAvatarUrl ?: visibleAvatarItem?.let { avatarImageUrl(it) }
+        fun cycle(direction: Int) {
+            if (avatars.isEmpty()) return
+            val index = avatars.indexOfFirst { it.id == selectedAvatarId }
+            val next = if (index < 0 || avatarUrl.isNotEmpty()) 0 else (index + direction + avatars.size) % avatars.size
+            selectedAvatarId = avatars[next].id
+            avatarUrl = ""
+            showUrl = false
+        }
+        Row(
+            modifier.fillMaxSize().background(Color(0xFF101224)).padding(horizontal = 48.dp, vertical = 22.dp),
+            horizontalArrangement = Arrangement.spacedBy(46.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(
+                Modifier.weight(0.9f).verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Box(Modifier.size(132.dp).clip(CircleShape).background(previewAccent),
+                    contentAlignment = Alignment.Center) {
+                    if (picture != null) {
+                        NuvioAsyncImage(imageUrl = picture, contentDescription = name,
+                            modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                            animateIfPossible = true)
+                    } else {
+                        Icon(Icons.Rounded.Person, contentDescription = null, modifier = Modifier.size(72.dp), tint = Color.White)
+                    }
+                }
+                Text(name.trim().ifBlank { "New profile" }, color = Color.White, fontSize = 23.sp, maxLines = 1)
+                if (avatars.isNotEmpty()) {
+                    Text(if (customAvatarUrl != null) "Custom image" else visibleAvatarItem?.displayName.orEmpty(),
+                        color = Color(0xFF75E6FF), maxLines = 1)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        ShieldAction("Previous", Modifier.weight(1f), !isSaving) { cycle(-1) }
+                        ShieldAction("Next", Modifier.weight(1f), !isSaving) { cycle(1) }
+                    }
+                }
+            }
+            Column(
+                Modifier.weight(1.2f).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text("Add profile", color = Color.White, fontSize = 28.sp, lineHeight = 34.sp)
+                ShieldField(name, "Profile name", { name = it; createError = null }, Modifier.focusRequester(first))
+                ShieldAction("Use primary add-ons  ·  " + if (usesPrimaryAddons) "On" else "Off", enabled = !isSaving) {
+                    usesPrimaryAddons = !usesPrimaryAddons
+                }
+                ShieldAction(if (showUrl) "Use built-in avatar" else "Use custom image", enabled = !isSaving) {
+                    if (showUrl) avatarUrl = ""
+                    showUrl = !showUrl
+                }
+                if (showUrl) {
+                    ShieldField(avatarUrl, "Avatar URL", { avatarUrl = it.trim() })
+                    if (avatarUrlIsInvalid) Text("Enter a valid image URL.", color = Color(0xFFFFB8AF))
+                }
+                createError?.let { Text(stringResource(it), color = Color(0xFFFFB8AF)) }
+                ShieldAction(if (isSaving) "Creating…" else "Create profile", enabled = saveEnabled, action = handleSave)
+                ShieldAction("Cancel", enabled = !isSaving, action = onBack)
+            }
+        }
+        LaunchedEffect(Unit) { first.requestFocus() }
+        return
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
     NuvioScreen {
         stickyHeader {
@@ -206,6 +283,11 @@ fun ProfileEditScreen(
             )
         }
 
+        if (television) {
+            item {
+                ShieldAction(if (isSaving) "Saving…" else "Save changes", enabled = saveEnabled, action = handleSave)
+            }
+        }
         item {
             ProfileIdentityCard(
                 name = name,
@@ -473,7 +555,7 @@ fun ProfileEditScreen(
         } else {
             stringResource(Res.string.collections_editor_save_changes)
         }
-        Box(
+        if (!television) Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(top = platformPhysicalTopInset() + 4.dp, end = 18.dp)

@@ -254,7 +254,15 @@ open class MainActivity : AppCompatActivity() {
                     val isTv = (resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
                         Configuration.UI_MODE_TYPE_TELEVISION ||
                         packageManager.hasSystemFeature("android.software.leanback")
-                    CompositionLocalProvider(LocalShieldNavigation provides isTv) {
+                    CompositionLocalProvider(
+                        LocalShieldNavigation provides isTv,
+                        LocalShieldQr provides { url: String ->
+                            val matrix = com.google.zxing.qrcode.QRCodeWriter().encode(
+                                url, com.google.zxing.BarcodeFormat.QR_CODE, 1, 1
+                            )
+                            List(matrix.height) { y -> BooleanArray(matrix.width) { x -> matrix[x, y] } }
+                        },
+                    ) {
                         App()
                     }
                 }
