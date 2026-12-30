@@ -56,6 +56,8 @@ internal fun ShieldField(
     type: KeyboardType = KeyboardType.Text, done: (() -> Unit)? = null,
 ) {
     val manager = LocalFocusManager.current
+    val currentDone by rememberUpdatedState(done)
+    var reveal by remember { mutableStateOf(false) }
     var focus by remember { mutableStateOf(false) }
     OutlinedTextField(
         value = value, onValueChange = change, singleLine = true,
@@ -69,11 +71,16 @@ internal fun ShieldField(
             focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent,
             cursorColor = glow,
         ),
-        visualTransformation = if (type == KeyboardType.Password) PasswordVisualTransformation() else VisualTransformation.None,
-        keyboardOptions = KeyboardOptions(keyboardType = type, imeAction = if (done == null) ImeAction.Next else ImeAction.Done),
+        visualTransformation = if (type == KeyboardType.Password && !reveal) PasswordVisualTransformation() else VisualTransformation.None,
+        trailingIcon = if (type != KeyboardType.Password) null else ({
+            TextButton(onClick = { reveal = !reveal }, modifier = Modifier.tvHighlight()) {
+                Text(if (reveal) "Hide" else "Show", color = glow)
+            }
+        }),
+        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = type, imeAction = if (done == null) ImeAction.Next else ImeAction.Done),
         keyboardActions = KeyboardActions(
             onNext = { manager.moveFocus(FocusDirection.Down) },
-            onDone = { done?.invoke() },
+            onDone = { currentDone?.invoke() },
         ),
     )
 }
@@ -92,6 +99,7 @@ internal fun ShieldLogin(
     val ready = canEmail && email.isNotBlank() && password.isNotEmpty() && !busy && !completing
     val first = remember { FocusRequester() }
     val submitFocus = remember { FocusRequester() }
+    val passwordFocus = remember { FocusRequester() }
     val emailFocus = remember { FocusRequester() }
     val guestFocus = remember { FocusRequester() }
     LaunchedEffect(server.backendUrl, canLink, canEmail) {
@@ -169,12 +177,15 @@ internal fun ShieldLogin(
                 .verticalScroll(rememberScrollState()).padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Use your email", fontSize = 22.sp, color = Color.White)
+                Text("Sign in with email", fontSize = 22.sp, color = Color.White)
                 if (canEmail) {
-                    ShieldField(email, "Email", setEmail, Modifier.focusRequester(emailFocus), KeyboardType.Email)
-                    ShieldField(password, "Password", setPassword, type = KeyboardType.Password, done = { if (ready) submit() })
+                    ShieldField(email, "Email", setEmail, Modifier.focusRequester(emailFocus).focusProperties { down = passwordFocus }, KeyboardType.Email)
+                    ShieldField(password, "Password", setPassword, Modifier.focusRequester(passwordFocus).focusProperties {
+                        up = emailFocus
+                        if (ready) down = submitFocus
+                    }, type = KeyboardType.Password, done = { if (ready) submit() })
                     error?.let { Text(it, color = Color(0xFFFFB8AF)) }
-                    ShieldAction(if (busy) "Signing in…" else "Sign in", Modifier.focusRequester(submitFocus), ready, submit)
+                    ShieldAction(if (busy) "Signing in…" else "Sign in", Modifier.focusRequester(submitFocus).focusProperties { up = passwordFocus }, ready, submit)
                     ShieldAction("Create an account", enabled = !busy && !completing, action = register)
                 } else Text("Email sign-in is unavailable on this server.", color = Color.LightGray)
             }

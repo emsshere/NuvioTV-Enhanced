@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player.skip
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -126,7 +128,7 @@ fun MovieRecommendationCard(
                     modifier = Modifier
                         .size(24.dp)
                         .clip(CircleShape)
-                        .clickable(enabled = visible, onClick = onDismiss),
+                        .tvControl().clickable(enabled = visible, onClick = onDismiss),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -147,7 +149,7 @@ fun MovieRecommendationCard(
                         modifier = Modifier
                             .width(72.dp)
                             .clip(RoundedCornerShape(9.dp))
-                            .clickable(enabled = visible) { onOpen(preview) },
+                            .tvControl().clickable(enabled = visible) { onOpen(preview) },
                     ) {
                         AsyncImage(
                             model = preview.poster ?: preview.banner,

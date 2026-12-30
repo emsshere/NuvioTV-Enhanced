@@ -1,5 +1,7 @@
 package com.nuvio.app.core.ui
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import com.nuvio.app.core.ui.background.appGlassBackdrop
@@ -148,7 +150,7 @@ fun DialogButton(
     val contentColor = if (style == DialogButtonStyle.Secondary) tokens.colors.textPrimary else tokens.colors.onAccent
     Button(
         onClick = onClick,
-        modifier = modifier.heightIn(min = NuvioTokens.Space.s48),
+        modifier = modifier.tvControl().heightIn(min = NuvioTokens.Space.s48),
         enabled = enabled && !loading,
         shape = tokens.shapes.button,
         colors = ButtonDefaults.buttonColors(
@@ -188,7 +190,7 @@ fun DialogOption(
 ) {
     val tokens = MaterialTheme.nuvio
     Row(
-        modifier = modifier
+        modifier = modifier.tvControl()
             .fillMaxWidth()
             .clip(tokens.shapes.compactCard)
             .background(

@@ -1,5 +1,9 @@
 package com.nuvio.app.features.profiles
 
+import com.nuvio.app.tvPassive
+
+import com.nuvio.app.tvControl
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -220,7 +224,7 @@ fun ProfileEditScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(
-                Modifier.weight(0.9f).verticalScroll(rememberScrollState()),
+                Modifier.weight(0.9f).tvPassive().verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
@@ -245,7 +249,7 @@ fun ProfileEditScreen(
                 }
             }
             Column(
-                Modifier.weight(1.2f).verticalScroll(rememberScrollState()),
+                Modifier.weight(1.2f).tvPassive().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text("Add profile", color = Color.White, fontSize = 28.sp, lineHeight = 34.sp)
@@ -562,7 +566,7 @@ fun ProfileEditScreen(
                 .size(40.dp)
                 .clip(CircleShape)
                 .background(Color.White.copy(alpha = if (saveEnabled) 1f else 0.35f))
-                .then(if (saveEnabled) Modifier.clickable(onClick = handleSave) else Modifier),
+                .then(if (saveEnabled) Modifier.tvControl().clickable(onClick = handleSave) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
             if (isSaving) {

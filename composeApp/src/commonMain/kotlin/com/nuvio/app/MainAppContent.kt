@@ -700,7 +700,7 @@ internal fun MainAppContent(
         // flips initialHomeReady as soon as the first catalog section renders (often well under
         // 5s) so it always wins the race on its own. This just bounds how long a user can get
         // stuck on the loading screen if catalogs never resolve (e.g. every addon manifest fails).
-        kotlinx.coroutines.delay(if (shieldStartup) 1250L else 5000L)
+        kotlinx.coroutines.delay(if (shieldStartup) 550L else 5000L)
         if (!initialHomeReady) {
             initialHomeReady = true
             InAppLogger.info("App/Runtime", "Initial home ready (fallback timeout, catalogs still loading)")

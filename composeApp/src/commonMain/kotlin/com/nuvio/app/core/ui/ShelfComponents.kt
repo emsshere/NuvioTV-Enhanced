@@ -1,5 +1,7 @@
 package com.nuvio.app.core.ui
 
+import com.nuvio.app.tvControl
+
 import com.nuvio.app.tvScrollContainer
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -156,14 +158,14 @@ fun NuvioPosterCard(
     val focused = remember { androidx.compose.runtime.mutableStateOf(false) }
     val ring = tvCard && (focused.value || com.nuvio.app.LocalShieldCoverFocus.current)
     Column(
-        modifier = (if (tvCard) Modifier.onFocusChanged { focused.value = it.isFocused }.then(modifier) else modifier).width(cardWidth),
+        modifier = (if (tvCard) Modifier.onFocusChanged { focused.value = it.hasFocus }.then(modifier) else modifier).width(cardWidth),
         verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(shape.aspectRatio)
-                .then(if (ring) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, cardShape) else Modifier)
+                .then(if (ring) Modifier.border(4.dp, MaterialTheme.colorScheme.primary, cardShape).padding(4.dp) else Modifier)
                 .clip(cardShape)
                 .background(tokens.colors.surface)
                 .nuvioCardDepth(
@@ -256,7 +258,7 @@ fun NuvioPosterCard(
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyMedium,
-                color = tokens.colors.textPrimary,
+                color = if (ring) MaterialTheme.colorScheme.primary else tokens.colors.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -345,7 +347,7 @@ private fun NuvioViewAllPill(
                 color = tokens.colors.surface,
                 shape = RoundedCornerShape(NuvioTokens.Radius.xl),
             )
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+            .then(if (onClick != null) Modifier.tvControl().clickable(onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

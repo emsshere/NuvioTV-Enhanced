@@ -1,5 +1,7 @@
 package com.nuvio.app.features.cloud
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -110,7 +112,7 @@ fun TorboxCloudConnectDialog(
         }
         Text(
             text = stringResource(Res.string.cloud_library_torbox_api_key_hint),
-            modifier = Modifier.clickable {
+            modifier = Modifier.tvControl().clickable {
                 runCatching { uriHandler.openUri(TORBOX_API_KEY_SETTINGS_URL) }
             },
             style = MaterialTheme.typography.bodySmall,

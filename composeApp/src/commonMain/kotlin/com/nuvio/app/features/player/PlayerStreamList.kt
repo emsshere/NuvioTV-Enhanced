@@ -115,13 +115,18 @@ internal fun PlayerStreamList(
             }
             // The list opens on the stream playing now. Results keep arriving, so it may show up
             // after others; it is scrolled to then, unless the user has scrolled already.
+            val tv = com.nuvio.app.LocalShieldNavigation.current
             LaunchedEffect(currentStreamIndex) {
+                if (tv) return@LaunchedEffect
                 if (currentStreamIndex < 0 || scrolledToCurrent || userScrolledList) return@LaunchedEffect
                 scrolledToCurrent = true
                 listState.scrollToItem(currentStreamIndex)
             }
             val formatStreamSize = rememberStreamSizeLabelFormat()
-            CompositionLocalProvider(LocalStreamSizeLabelFormat provides formatStreamSize) {
+            CompositionLocalProvider(
+                LocalStreamSizeLabelFormat provides formatStreamSize,
+                com.nuvio.app.LocalShieldEntry provides if (tv) remember(listState, shownFilter) { com.nuvio.app.ShieldEntry() } else null,
+            ) {
             LazyColumn(
                 state = listState,
                 modifier = modifier.fillMaxWidth(),

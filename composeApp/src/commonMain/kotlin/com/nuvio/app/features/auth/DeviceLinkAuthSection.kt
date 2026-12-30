@@ -1,5 +1,7 @@
 package com.nuvio.app.features.auth
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -148,7 +150,7 @@ internal fun DeviceLinkAuthSection(
                     Spacer(modifier = Modifier.height(10.dp * scale))
                     Text(
                         text = stringResource(Res.string.compose_auth_link_cancel),
-                        modifier = Modifier.clickable(onClick = onCancel),
+                        modifier = Modifier.tvControl().clickable(onClick = onCancel),
                         style = MaterialTheme.typography.bodyMedium.copy(
                             color = AuthTextPrimary,
                             fontSize = (13f * scale).sp,

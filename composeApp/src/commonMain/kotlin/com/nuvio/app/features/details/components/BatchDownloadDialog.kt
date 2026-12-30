@@ -1,5 +1,7 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.tvControl
+
 import com.nuvio.app.features.details.seasonLabel
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -223,7 +225,7 @@ private fun EpisodeSelectionDialog(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable(enabled = !unavailable) {
+                            .tvControl().clickable(enabled = !unavailable) {
                                 BatchDownloadCoordinator.toggleEpisodeSelection(plan.visibleSeason, episodeNumber)
                             },
                         shape = RoundedCornerShape(8.dp),
@@ -567,7 +569,7 @@ private fun StreamOverrideDialog(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onSelect(stream) },
+                            .tvControl().clickable { onSelect(stream) },
                         shape = RoundedCornerShape(8.dp),
                         color = if (isCurrentSelection) {
                             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)

@@ -1,5 +1,7 @@
 package com.nuvio.app.core.ui
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,7 +25,7 @@ fun Chip(
     Surface(
         selected = selected,
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.tvControl(),
         enabled = enabled,
         shape = RoundedCornerShape(NuvioTokens.Radius.md),
         color = if (selected) tokens.colors.overlaySelected else Color.Transparent,

@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -61,7 +63,7 @@ internal fun SubtitleAppearanceControls(
         SubtitleStyleSection(stringResource(Res.string.subtitle_font)) {
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                    .clickable { showFonts = true }.padding(vertical = 10.dp),
+                    .tvControl().clickable { showFonts = true }.padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -197,7 +199,7 @@ private fun SubtitleColorControl(title: String, color: Color, onColorSelected: (
                     Modifier.size(32.dp).clip(CircleShape).background(swatch)
                         .border(2.dp, Color.White.copy(alpha = if (selected) 1f else 0.22f), CircleShape)
                         .semantics { contentDescription = "$title ${swatch.toStorageHexString()}" }
-                        .selectable(selected, role = Role.RadioButton, onClick = { onColorSelected(swatch) }),
+                        .tvControl().selectable(selected, role = Role.RadioButton, onClick = { onColorSelected(swatch) }),
                 )
             }
         }

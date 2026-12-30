@@ -1,5 +1,9 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.tvPanel
+import com.nuvio.app.tvPassive
+import com.nuvio.app.tvControl
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -61,7 +65,7 @@ internal fun PlayerQualityPanel(
         Box(
             modifier = modifier
                 .fillMaxSize()
-                .clickable(
+                .tvPassive().clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() },
                     onClick = onDismiss,
@@ -91,7 +95,7 @@ internal fun PlayerQualityPanel(
                             refractionAmount = 18.dp,
                         )
                         .border(tokens.borders.thin, tokens.colors.borderDefault, tokens.shapes.playerPanel)
-                        .clickable(
+                        .tvPanel().tvPassive().clickable(
                             indication = null,
                             interactionSource = remember { MutableInteractionSource() },
                             onClick = {},
@@ -221,7 +225,7 @@ private fun QualityOptionRow(
                 if (isSelected) tokens.colors.borderSelected else tokens.colors.borderSubtle,
                 tokens.shapes.compactCard,
             )
-            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (enabled) Modifier.tvControl().clickable(onClick = onClick) else Modifier)
             .padding(horizontal = NuvioTokens.Space.s14, vertical = NuvioTokens.Space.s12),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -1,5 +1,7 @@
 package com.nuvio.app.features.collection
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -277,7 +279,7 @@ fun CollectionEditorScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { CollectionEditorRepository.setPinToTop(!state.pinToTop) },
+                            .tvControl().clickable { CollectionEditorRepository.setPinToTop(!state.pinToTop) },
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -360,7 +362,7 @@ fun CollectionEditorScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { CollectionEditorRepository.setShowAllTab(!state.showAllTab) },
+                            .tvControl().clickable { CollectionEditorRepository.setShowAllTab(!state.showAllTab) },
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -1896,7 +1898,7 @@ private fun PickerOptionRow(
             .fillMaxWidth()
             .clip(rowShape)
             .background(bgColor)
-            .clickable(onClick = onClick)
+            .tvControl().clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
@@ -2166,7 +2168,7 @@ private fun FolderEditorToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) },
+            .tvControl().clickable { onCheckedChange(!checked) },
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -2368,7 +2370,7 @@ private fun FolderCatalogSourceCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(onClick = onOpenGenrePicker),
+                        .tvControl().clickable(onClick = onOpenGenrePicker),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -2602,7 +2604,7 @@ private fun GenrePickerOptionRow(
             .clip(RoundedCornerShape(10.dp))
             .background(bgColor)
             .border(1.dp, borderColor, RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
+            .tvControl().clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,

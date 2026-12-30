@@ -215,14 +215,17 @@ fun AuthScreen(
 
     val tvMode = com.nuvio.app.LocalShieldNavigation.current
     fun submitAuth() {
-        if (email.isBlank() || password.isEmpty() || (isSignUp && password.length < 6) || isLoading) return
+        val address = email.trim { it.isWhitespace() || it == '\u200B' || it == '\uFEFF' }
+        val secret = password
+        val registering = isSignUp
+        if (address.isEmpty() || secret.isEmpty() || (registering && secret.length < 6) || isLoading) return
         DeviceLinkAuthRepository.cancel()
         isLoading = true
         if (!tvMode) focusManager.clearFocus(force = true)
         scope.launch {
             try {
-                if (isSignUp) AuthRepository.signUpWithEmail(email.trim(), password)
-                else AuthRepository.signInWithEmail(email.trim(), password)
+                if (registering) AuthRepository.signUpWithEmail(address, secret)
+                else AuthRepository.signInWithEmail(address, secret)
             } finally {
                 isLoading = false
             }

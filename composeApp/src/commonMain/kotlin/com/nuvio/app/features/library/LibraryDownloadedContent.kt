@@ -1,5 +1,7 @@
 package com.nuvio.app.features.library
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -243,7 +245,7 @@ internal fun ActiveDownloadPosterCard(
                 .clip(cardShape)
                 .background(MaterialTheme.nuvio.colors.surface)
                 .nuvioCardDepth(shape = cardShape, surface = NuvioCardDepthSurface.Posters)
-                .clickable(onClick = onClick),
+                .tvControl().clickable(onClick = onClick),
         ) {
             DownloadRevealImage(
                 imageUrl = posterUrl,
@@ -371,7 +373,7 @@ private fun PauseResumeButton(
         modifier = modifier
             .size(26.dp)
             .clip(CircleShape)
-            .clickable(onClick = onClick),
+            .tvControl().clickable(onClick = onClick),
         shape = CircleShape,
         color = Color.Black.copy(alpha = 0.65f),
     ) {

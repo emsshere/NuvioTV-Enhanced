@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.animation.AnimatedVisibility
 import com.nuvio.app.features.party.OwnSeek
 import com.nuvio.app.features.party.PartyMember
@@ -622,7 +624,7 @@ private fun PartyStatusPill(
         Row(
             modifier = Modifier
                 .clip(CircleShape)
-                .clickable(onClick = onClick)
+                .tvControl().clickable(onClick = onClick)
                 .animateContentSize()
                 .padding(6.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),

@@ -1,5 +1,7 @@
 package com.nuvio.app.features.library
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -182,7 +184,7 @@ private fun CloudMatchRow(candidate: CloudTitleMeta, selected: Boolean, onClick:
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
             .background(if (selected) colors.primary.copy(alpha = 0.16f) else colors.surfaceVariant.copy(alpha = 0.4f))
-            .clickable(onClick = onClick)
+            .tvControl().clickable(onClick = onClick)
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),

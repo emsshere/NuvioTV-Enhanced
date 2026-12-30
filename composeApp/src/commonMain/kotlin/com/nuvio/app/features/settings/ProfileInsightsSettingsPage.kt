@@ -2,6 +2,8 @@
 
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.tvControl
+
 import com.nuvio.app.core.ui.background.LocalAppBackgroundActive
 import com.nuvio.app.core.ui.background.appBackgroundCover
 import com.nuvio.app.core.ui.background.appGlassBackdrop
@@ -444,7 +446,7 @@ private fun ProfileHeaderIconButton(
             .clip(CircleShape)
             .background(Color.White.copy(alpha = 0.14f))
             .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
-            .clickable(onClick = onClick),
+            .tvControl().clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -944,7 +946,7 @@ private fun ProfileMetricPill(
             .clip(RoundedCornerShape(18.dp))
             .background(Color.White.copy(alpha = 0.14f))
             .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(18.dp))
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.tvControl().clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 12.dp, vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -1148,7 +1150,7 @@ private fun ProfileInsightPosterTile(
 
     Column(
         modifier = if (onClick != null && cleanType != null && cleanId != null) {
-            Modifier.clickable {
+            Modifier.tvControl().clickable {
                 onClick(
                     MetaPreview(
                         id = cleanId,
@@ -1507,7 +1509,7 @@ private fun ProfileTasteDonutLegend(
                             .weight(1f)
                             .clip(RoundedCornerShape(8.dp))
                             .then(
-                                if (slice.isOthers) Modifier.clickable(onClick = onToggleOthers) else Modifier,
+                                if (slice.isOthers) Modifier.tvControl().clickable(onClick = onToggleOthers) else Modifier,
                             )
                             .padding(vertical = 2.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),

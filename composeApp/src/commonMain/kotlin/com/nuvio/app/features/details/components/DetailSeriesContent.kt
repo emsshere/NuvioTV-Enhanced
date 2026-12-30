@@ -1,5 +1,7 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.tvControl
+
 import com.nuvio.app.features.details.seasonLabel
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
@@ -389,7 +391,7 @@ fun DetailSeriesContent(
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable { episodesExpanded = true }
+                                        .tvControl().clickable { episodesExpanded = true }
                                         .padding(vertical = 12.dp),
                                 )
                             }
@@ -631,7 +633,7 @@ private fun SeasonViewModeToggle(
                 color = Color.White.copy(alpha = 0.2f),
                 shape = RoundedCornerShape(8.dp),
             )
-            .clickable(onClick = onClick)
+            .tvControl().clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -699,7 +701,7 @@ private fun SeasonTextChipScrollRow(
                             Modifier.background(Color.Transparent)
                         },
                     )
-                    .combinedClickable(
+                    .tvControl().combinedClickable(
                         onClick = { onSelect(season) },
                         onLongClick = onLongPress?.let { handler -> { handler(season) } },
                     )
@@ -801,7 +803,7 @@ private fun SeasonPosterButton(
     Column(
         modifier = Modifier
             .width(sizing.seasonPosterWidth)
-            .combinedClickable(
+            .tvControl().combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick,
             ),
@@ -1589,7 +1591,7 @@ private fun EpisodeListCard(
                 color = Color.White.copy(alpha = 0.1f),
                 shape = cardShape,
             )
-            .combinedClickable(
+            .tvControl().combinedClickable(
                 enabled = onClick != null || onLongPress != null,
                 onClick = { onClick?.invoke() },
                 onLongClick = onLongPress,

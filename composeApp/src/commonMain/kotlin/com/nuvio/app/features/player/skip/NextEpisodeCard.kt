@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player.skip
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -155,7 +157,7 @@ fun NextEpisodeCard(
                 .semantics {
                     if (visible) dismiss { currentOnDismiss(); true }
                 }
-                .clickable(enabled = visible) { if (isPlayable) onPlayNext() }
+                .tvControl().clickable(enabled = visible) { if (isPlayable) onPlayNext() }
                 .padding(horizontal = 9.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

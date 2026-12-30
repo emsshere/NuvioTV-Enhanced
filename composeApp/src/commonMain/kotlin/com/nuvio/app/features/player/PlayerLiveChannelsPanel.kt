@@ -1,5 +1,9 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.tvPanel
+import com.nuvio.app.tvPassive
+import com.nuvio.app.tvControl
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -174,7 +178,7 @@ fun PlayerLiveChannelsPanel(
         Box(
             modifier = modifier
                 .fillMaxSize()
-                .clickable(
+                .tvPassive().clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() },
                     onClick = onDismiss,
@@ -202,7 +206,7 @@ fun PlayerLiveChannelsPanel(
                             refractionAmount = 18.dp,
                         )
                         .border(1.dp, colorScheme.outlineVariant.copy(alpha = 0.8f), RoundedCornerShape(24.dp))
-                        .clickable(
+                        .tvPanel().tvPassive().clickable(
                             indication = null,
                             interactionSource = remember { MutableInteractionSource() },
                             onClick = {},
@@ -404,7 +408,7 @@ private fun PlayerLiveChannelFilterChip(
                 color = if (selected) colorScheme.primary.copy(alpha = 0.45f) else colorScheme.outlineVariant.copy(alpha = 0.7f),
                 shape = RoundedCornerShape(999.dp),
             )
-            .clickable(onClick = onClick)
+            .tvControl().clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Text(
@@ -437,7 +441,7 @@ private fun PlayerLiveChannelCategoryFilterChip(
                     color = if (selected) colorScheme.primary.copy(alpha = 0.45f) else colorScheme.outlineVariant.copy(alpha = 0.7f),
                     shape = RoundedCornerShape(999.dp),
                 )
-                .clickable { expanded = true }
+                .tvControl().clickable { expanded = true }
                 .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -560,7 +564,7 @@ private fun LiveChannelRow(
                     Modifier
                 },
             )
-            .clickable(onClick = onClick)
+            .tvControl().clickable(onClick = onClick)
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),

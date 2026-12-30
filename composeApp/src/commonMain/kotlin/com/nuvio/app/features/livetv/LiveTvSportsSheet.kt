@@ -1,5 +1,7 @@
 package com.nuvio.app.features.livetv
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -346,7 +348,7 @@ private fun SportsFollowButton(event: LiveTvSportsEvent, competitor: LiveTvSport
     Row(
         modifier = Modifier
             .clip(tokens.shapes.chip)
-            .clickable { LiveTvSportsFollows.toggleTeam(team) }
+            .tvControl().clickable { LiveTvSportsFollows.toggleTeam(team) }
             .heightIn(min = 40.dp)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -521,7 +523,7 @@ private fun SportsBestSource(details: String, isOpening: Boolean, onClick: () ->
             .fillMaxWidth()
             .clip(tokens.shapes.compactCard)
             .background(tokens.colors.accent)
-            .clickable(onClick = onClick)
+            .tvControl().clickable(onClick = onClick)
             .heightIn(min = 64.dp)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -574,7 +576,7 @@ private fun SportsSourceCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(enabled = onToggle != null, onClick = { onToggle?.invoke() })
+                .tvControl().clickable(enabled = onToggle != null, onClick = { onToggle?.invoke() })
                 .heightIn(min = 50.dp)
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -643,7 +645,7 @@ private fun SportsAddonCard(
             SportsRowDivider()
             Text(
                 text = stringResource(Res.string.live_tv_sports_hub_show_all_streams, choices.size),
-                modifier = Modifier.fillMaxWidth().clickable { showAll = true }.padding(horizontal = 16.dp, vertical = 14.dp),
+                modifier = Modifier.fillMaxWidth().tvControl().clickable { showAll = true }.padding(horizontal = 16.dp, vertical = 14.dp),
                 style = MaterialTheme.typography.labelLarge,
                 color = tokens.colors.accent,
                 fontWeight = FontWeight.SemiBold,
@@ -803,7 +805,7 @@ private fun SportsSourceRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .tvControl().combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .heightIn(min = if (isNested) 48.dp else 58.dp)
             .padding(start = if (isNested) 32.dp else 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -835,7 +837,7 @@ private fun SportsSourceRow(
                 modifier = Modifier
                     .clip(tokens.shapes.chip)
                     .background(tokens.colors.overlaySelected)
-                    .clickable(onClick = onOthersClick)
+                    .tvControl().clickable(onClick = onOthersClick)
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.labelMedium,
                 color = tokens.colors.textPrimary,

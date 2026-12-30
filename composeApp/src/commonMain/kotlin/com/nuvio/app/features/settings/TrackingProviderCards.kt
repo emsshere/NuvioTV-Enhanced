@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -483,7 +485,7 @@ internal fun TrackingProviderCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(
+                    .tvControl().clickable(
                         role = Role.Button,
                         onClickLabel = toggleLabel,
                         onClick = { expanded = !expanded },

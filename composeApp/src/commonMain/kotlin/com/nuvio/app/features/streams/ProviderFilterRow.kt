@@ -1,5 +1,9 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.tvPassive
+
+import com.nuvio.app.tvControl
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
@@ -106,7 +110,7 @@ internal fun ProviderFilterRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
+            .tvPassive().horizontalScroll(rememberScrollState())
             .padding(contentPadding),
         horizontalArrangement = Arrangement.spacedBy(spacing),
     ) {
@@ -292,7 +296,7 @@ private fun FilterChip(
                 refractionHeight = 8.dp,
                 staticFromBackdrop = true,
             )
-            .combinedClickable(
+            .tvControl().combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick,

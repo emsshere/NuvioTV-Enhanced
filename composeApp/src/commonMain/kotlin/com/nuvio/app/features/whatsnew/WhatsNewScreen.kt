@@ -1,5 +1,7 @@
 package com.nuvio.app.features.whatsnew
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -664,7 +666,7 @@ private fun ReleaseHistoryRow(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(onClickLabel = expansionLabel) { expanded = !expanded }
+                    .tvControl().clickable(onClickLabel = expansionLabel) { expanded = !expanded }
                     .semantics {
                         role = Role.Button
                         stateDescription = expansionLabel

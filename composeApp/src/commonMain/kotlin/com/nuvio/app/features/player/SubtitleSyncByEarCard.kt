@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -106,7 +108,7 @@ fun SubtitleSyncByEarCard(
                         .size(32.dp)
                         .clip(CircleShape)
                         .background(Color.White.copy(alpha = 0.08f))
-                        .clickable(onClick = onClose),
+                        .tvControl().clickable(onClick = onClose),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -187,7 +189,7 @@ private fun SyncByEarButton(
                 color = if (captured) Color.Transparent else Color.White.copy(alpha = 0.08f),
                 shape = shape,
             )
-            .clickable(onClick = onClick)
+            .tvControl().clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,

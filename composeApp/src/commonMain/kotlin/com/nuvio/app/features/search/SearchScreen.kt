@@ -1,5 +1,7 @@
 package com.nuvio.app.features.search
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.ui.graphics.Color
 import com.nuvio.app.core.ui.background.appBackgroundCover
 import androidx.compose.foundation.clickable
@@ -559,7 +561,7 @@ internal fun SearchRecentRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onSearchPress)
+            .tvControl().clickable(onClick = onSearchPress)
             .padding(vertical = 2.dp)
             .background(
                 color = MaterialTheme.colorScheme.background,

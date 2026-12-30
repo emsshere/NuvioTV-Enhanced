@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.clickable
@@ -417,7 +419,7 @@ private fun HeroStyleOption(
     Surface(
         modifier = modifier
             .heightIn(min = if (selected) 92.dp else 88.dp)
-            .clickable { HomeCatalogSettingsRepository.setHeroStyle(style) },
+            .tvControl().clickable { HomeCatalogSettingsRepository.setHeroStyle(style) },
         shape = RoundedCornerShape(14.dp),
         color = containerColor,
     ) {
@@ -458,7 +460,7 @@ private fun HeroSourcesDropdown(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 14.dp)
-                .clickable { onExpandedChange(!expanded) },
+                .tvControl().clickable { onExpandedChange(!expanded) },
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(

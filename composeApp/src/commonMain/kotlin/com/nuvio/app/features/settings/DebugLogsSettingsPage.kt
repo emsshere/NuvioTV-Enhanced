@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -230,7 +232,7 @@ private fun DebugLogFilterChip(
             1.dp,
             if (selected) colorScheme.primary.copy(alpha = 0.55f) else colorScheme.outlineVariant,
         ),
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier.tvControl().clickable(onClick = onClick),
     ) {
         Text(
             text = label,

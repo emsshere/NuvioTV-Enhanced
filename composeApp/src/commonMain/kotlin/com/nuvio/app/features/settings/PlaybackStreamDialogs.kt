@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -291,7 +293,7 @@ internal fun StreamAutoPlayRegexDialog(
             ) { index ->
                 val (label, pattern) = presets[index]
                 Surface(
-                    modifier = Modifier.clickable {
+                    modifier = Modifier.tvControl().clickable {
                         regex = pattern
                         regexError = null
                     },

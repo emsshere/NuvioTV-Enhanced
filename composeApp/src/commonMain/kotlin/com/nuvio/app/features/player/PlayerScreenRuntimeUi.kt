@@ -250,7 +250,8 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     val remote = remember(activeVideoId) { ShieldTransport() }
     val keyboardFocusRequester = remember { FocusRequester() }
     val keyboardShortcutsEnabled = remember {
-        derivedStateOf { !isAnyOverlayVisible && !playerControlsLocked && !isMiniPresentation }
+        derivedStateOf { !isAnyOverlayVisible && !playerControlsLocked && !isMiniPresentation &&
+            (!shield || !(showPartyPanel || showPartyChat || showSwitchEngineConfirm || showSubtitleSyncByEar)) }
     }
     val onKeyboardShortcut = rememberUpdatedState(::handleKeyboardShortcut)
     LaunchedEffect(keyboardShortcutsEnabled.value) {
@@ -496,7 +497,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             RenderPlayerModals()
             if (shield && !isInPip && keyboardShortcutsEnabled.value && errorMessage == null && !showPartyPanel) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-                    ShieldTransportBar(remote)
+                    ShieldTransportBar(remote, rememberCanRate(currentUserRatingTarget()))
                 }
             }
         }
@@ -820,42 +821,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             onQualityClick = {
                 openQualityPanel()
             },
-            onOpenInExternalPlayer = args.onOpenInExternalPlayer
-                // External players cannot be handed ClearKey keys.
-                ?.takeUnless { ServerStreams.isServerSourceId(activeProviderAddonId) || activeStream?.behaviorHints?.clearKeys != null }
-                ?.let { openExternal ->
-                {
-                    val loadedSubtitles = addonSubtitles
-                        .takeIf { it.isNotEmpty() }
-                        ?.map { sub ->
-                            SubtitleInput(
-                                url = sub.url,
-                                name = buildString {
-                                    if (!sub.addonName.isNullOrBlank()) append("[${sub.addonName}] ")
-                                    append(sub.display)
-                                },
-                                lang = sub.language,
-                            )
-                        }
-                    PlayerStreamsRepository.pauseSearchForPlayback()
-                    openExternal(
-                        ExternalPlayerPlaybackRequest(
-                            sourceUrl = activeSourceUrl,
-                            title = title,
-                            streamTitle = activeStreamTitle,
-                            sourceHeaders = activeSourceHeaders,
-                            resumePositionMs = playbackSnapshot.positionMs,
-                            durationMs = playbackSnapshot.durationMs.takeIf { it > 0L },
-                            playbackSession = playbackSession,
-                            subtitles = loadedSubtitles,
-                            season = activeSeasonNumber,
-                            episode = activeEpisodeNumber,
-                            episodeTitle = activeEpisodeTitle,
-                            contentEndSeconds = contentEndMarkerIntervals().creditsStartSeconds(),
-                        ),
-                    )
-                }
-            },
+            onOpenInExternalPlayer = externalPlaybackAction(),
             onSubmitIntroClick = if (
                 isSeries &&
                 playerSettingsUiState.introSubmitEnabled &&
@@ -1084,7 +1050,45 @@ private fun BoxScope.RenderPlaybackOverlays(
     }
 }
 
-private fun PlayerScreenRuntime.openQualityPanel() {
+internal fun PlayerScreenRuntime.externalPlaybackAction(): (() -> Unit)? =
+    args.onOpenInExternalPlayer
+        // External players cannot be handed ClearKey keys.
+        ?.takeUnless { ServerStreams.isServerSourceId(activeProviderAddonId) || activeStream?.behaviorHints?.clearKeys != null }
+        ?.let { openExternal ->
+        {
+            val loadedSubtitles = addonSubtitles
+                .takeIf { it.isNotEmpty() }
+                ?.map { sub ->
+                    SubtitleInput(
+                        url = sub.url,
+                        name = buildString {
+                            if (!sub.addonName.isNullOrBlank()) append("[${sub.addonName}] ")
+                            append(sub.display)
+                        },
+                        lang = sub.language,
+                    )
+                }
+            PlayerStreamsRepository.pauseSearchForPlayback()
+            openExternal(
+                ExternalPlayerPlaybackRequest(
+                    sourceUrl = activeSourceUrl,
+                    title = title,
+                    streamTitle = activeStreamTitle,
+                    sourceHeaders = activeSourceHeaders,
+                    resumePositionMs = playbackSnapshot.positionMs,
+                    durationMs = playbackSnapshot.durationMs.takeIf { it > 0L },
+                    playbackSession = playbackSession,
+                    subtitles = loadedSubtitles,
+                    season = activeSeasonNumber,
+                    episode = activeEpisodeNumber,
+                    episodeTitle = activeEpisodeTitle,
+                    contentEndSeconds = contentEndMarkerIntervals().creditsStartSeconds(),
+                ),
+            )
+        }
+    }
+
+internal fun PlayerScreenRuntime.openQualityPanel() {
     InAppLogger.info(
         "Player/Quality",
         "open quality panel selected=${selectedPlayerQualityId ?: "auto"} " +

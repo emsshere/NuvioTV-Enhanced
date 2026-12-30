@@ -1,5 +1,9 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.tvPassive
+
+import com.nuvio.app.tvControl
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -182,7 +186,7 @@ fun AudioTrackModal(
                         modifier = Modifier
                             .width(columnWidth)
                             .heightIn(max = panelMaxHeight)
-                            .verticalScroll(rememberScrollState()),
+                            .tvPassive().verticalScroll(rememberScrollState()),
                     ) {
                         adjustments()
                     }
@@ -194,7 +198,7 @@ fun AudioTrackModal(
                         .width(railWidth)
                         .heightIn(max = panelMaxHeight)
                         .align(Alignment.BottomStart)
-                        .verticalScroll(rememberScrollState()),
+                        .tvPassive().verticalScroll(rememberScrollState()),
                 ) {
                     AudioTracksHeader()
                     if (audioTracks.isEmpty()) {
@@ -304,7 +308,7 @@ private fun NightModeSection(
                 AudioChip(
                     label = nightModeLevelLabel(level),
                     checked = selected,
-                    interaction = Modifier.selectable(
+                    interaction = Modifier.tvControl().selectable(
                         selected = selected,
                         role = Role.RadioButton,
                         onClick = { onModeChanged(level) },
@@ -480,7 +484,7 @@ private fun AudioTrackRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(if (isSelected) tokens.colors.accent else Color.Transparent)
-            .clickable(onClick = onClick)
+            .tvControl().clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,

@@ -1,5 +1,9 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.tvPanel
+import com.nuvio.app.tvPassive
+import com.nuvio.app.tvControl
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -95,7 +99,7 @@ internal fun PlayerSidePanel(
                     if (modal) {
                         Modifier
                             .background(Color.Black.copy(alpha = 0.34f))
-                            .clickable(
+                            .tvPassive().clickable(
                                 interactionSource = backgroundInteraction,
                                 indication = null,
                                 onClick = onDismiss,
@@ -126,7 +130,7 @@ internal fun PlayerSidePanel(
                         refractionHeight = 10.dp,
                         refractionAmount = 18.dp,
                     )
-                    .clickable(
+                    .tvPanel().tvPassive().clickable(
                         interactionSource = panelInteraction,
                         indication = null,
                         onClick = {},
@@ -185,7 +189,7 @@ internal fun PlayerDialogButton(
             .alpha(if (enabled) 1f else tokens.opacity.disabled)
             .clip(RoundedCornerShape(12.dp))
             .background(tokens.colors.surfaceCard)
-            .clickable(enabled = enabled, onClick = onClick)
+            .tvControl().clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -282,7 +286,7 @@ private fun AddonFilterChip(
                 if (hasError) tokens.colors.danger.copy(alpha = 0.7f) else tokens.colors.borderDefault,
                 RoundedCornerShape(20.dp),
             )
-            .clickable(onClick = onClick)
+            .tvControl().clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
         if (icon != null) {

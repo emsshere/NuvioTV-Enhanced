@@ -1,5 +1,7 @@
 package com.nuvio.app.features.party
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -271,7 +273,7 @@ internal fun MessageRow(
                 modifier = Modifier
                     .padding(top = 4.dp)
                     .clip(RoundedCornerShape(6.dp))
-                    .clickable { PartyChat.retry(message.key) }
+                    .tvControl().clickable { PartyChat.retry(message.key) }
                     .padding(horizontal = 4.dp, vertical = 2.dp),
                 style = MaterialTheme.typography.labelSmall,
                 color = tokens.colors.danger,
@@ -326,7 +328,7 @@ private fun NewMessagesButton(
             modifier = Modifier
                 .clip(CircleShape)
                 .background(tokens.colors.accent)
-                .clickable(onClick = onClick)
+                .tvControl().clickable(onClick = onClick)
                 .padding(start = 12.dp, end = 14.dp, top = 7.dp, bottom = 7.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -429,7 +431,7 @@ private fun SendButton(
             .size(CONTROL_SIZE)
             .clip(CircleShape)
             .background(background)
-            .clickable(enabled = enabled, onClick = onClick),
+            .tvControl().clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -540,7 +542,7 @@ private fun RowScope.PartyTab(
             .weight(1f)
             .fillMaxHeight()
             .clip(RoundedCornerShape(9.dp))
-            .clickable(onClick = onClick),
+            .tvControl().clickable(onClick = onClick),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {

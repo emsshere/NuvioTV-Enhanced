@@ -1,5 +1,7 @@
 package com.nuvio.app.core.ui
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -60,7 +62,7 @@ fun NuvioDropdownChip(
             .background(tokens.colors.surface)
             .then(
                 if (enabled) {
-                    Modifier.clickable { isSheetVisible = true }
+                    Modifier.tvControl().clickable { isSheetVisible = true }
                 } else {
                     Modifier
                 },

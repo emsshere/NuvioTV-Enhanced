@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -136,7 +138,7 @@ fun SubtitleStylePanel(
         Text(
             text = stringResource(Res.string.subtitle_reset_appearance),
             modifier = Modifier.clip(RoundedCornerShape(12.dp))
-                .clickable { onStyleChanged(style.resetAppearance()) }
+                .tvControl().clickable { onStyleChanged(style.resetAppearance()) }
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             color = Color.White,
             style = MaterialTheme.typography.bodyMedium,
@@ -246,7 +248,7 @@ private fun SubtitleStepperButton(
             .size(40.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(Color.White.copy(alpha = 0.08f))
-            .clickable(
+            .tvControl().clickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
                 enabled = enabled,
@@ -336,7 +338,7 @@ private fun SubtitleAutoSyncSection(
                                 if (isHighlighted) Color.White.copy(alpha = 0.14f)
                                 else Color.White.copy(alpha = 0.06f)
                             )
-                            .clickable { onCueSelected(cue) }
+                            .tvControl().clickable { onCueSelected(cue) }
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.Top,
@@ -375,7 +377,7 @@ internal fun SubtitleTextAction(
             .alpha(if (enabled) 1f else tokens.opacity.disabled)
             .clip(RoundedCornerShape(12.dp))
             .background(Color.White.copy(alpha = 0.08f))
-            .clickable(enabled = enabled, onClick = onClick)
+            .tvControl().clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Text(
@@ -403,7 +405,7 @@ private fun SubtitleSyncByEarAction(
                 color = tokens.colors.accent.copy(alpha = 0.45f),
                 shape = RoundedCornerShape(14.dp),
             )
-            .clickable(onClick = onClick)
+            .tvControl().clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -287,7 +289,7 @@ internal fun LazyListScope.usenetSortingContent(isTablet: Boolean) {
                 draft.sort.forEachIndexed { index, sort ->
                     SettingsGroupDivider(isTablet = isTablet)
                     Row(
-                        modifier = Modifier.fillMaxWidth().clickable { choice = SortingChoice.PriorityKey(index) }
+                        modifier = Modifier.fillMaxWidth().tvControl().clickable { choice = SortingChoice.PriorityKey(index) }
                             .padding(start = if (isTablet) 20.dp else 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -619,7 +621,7 @@ private fun ConditionEditor(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 stringResource(Res.string.usenet_ranking_condition, (position + 1).toString()) + " · " + fieldLabel(condition.field),
-                modifier = Modifier.weight(1f).clickable(onClick = onField).padding(vertical = 8.dp),
+                modifier = Modifier.weight(1f).tvControl().clickable(onClick = onField).padding(vertical = 8.dp),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.nuvio.colors.accent,
                 fontWeight = FontWeight.Medium,

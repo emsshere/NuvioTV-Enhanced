@@ -147,9 +147,11 @@ object AuthRepository {
 
     suspend fun signInWithEmail(email: String, password: String): Result<Unit> = runCatching {
         _error.value = null
+        val address = email
+        val secret = password
         SupabaseProvider.client.auth.signInWith(Email) {
-            this.email = email
-            this.password = password
+            this.email = address
+            this.password = secret
         }
         trustNextSessionWithoutValidation = true
     }.onFailure { e ->

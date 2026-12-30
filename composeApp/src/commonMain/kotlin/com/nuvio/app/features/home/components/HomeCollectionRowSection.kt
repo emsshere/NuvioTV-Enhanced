@@ -1,5 +1,7 @@
 package com.nuvio.app.features.home.components
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -178,7 +180,7 @@ private fun CollectionFolderCard(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .posterCardClickable(onClick = onClick, onLongClick = null),
+                            .tvControl().posterCardClickable(onClick = onClick, onLongClick = null),
                     )
                 }
             }

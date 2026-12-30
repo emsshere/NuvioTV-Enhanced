@@ -779,6 +779,19 @@ internal fun AppGate(
                 ) {
                     onBack?.invoke()
                 }
+                // Warm the last unlocked profile while the chooser is on screen.
+                LaunchedEffect(shieldStartup, authState, profileState.profiles) {
+                    if (!shieldStartup || profileSelectionLoading) return@LaunchedEffect
+                    val user = (authState as? AuthState.Authenticated)?.userId ?: return@LaunchedEffect
+                    val last = profileState.profiles.firstOrNull {
+                        it.userId == user && it.profileIndex == ProfileRepository.activeProfileId && !it.pinEnabled
+                    } ?: return@LaunchedEffect
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                        com.nuvio.app.features.home.HomeRepository.preloadSnapshotFor(
+                            "${last.userId}|${last.id}|${last.profileIndex}"
+                        )
+                    }
+                }
                 ProfileSelectionScreen(
                     onProfileSelected = { profile, tapCenter ->
                         if (

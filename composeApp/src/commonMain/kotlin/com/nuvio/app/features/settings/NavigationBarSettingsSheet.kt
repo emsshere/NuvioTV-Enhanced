@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -216,7 +218,7 @@ internal fun NavigationBarSettingsSheet(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable(role = Role.Button) {
+                                .tvControl().clickable(role = Role.Button) {
                                     defaultIconColorExpanded = !defaultIconColorExpanded
                                 }
                                 .padding(horizontal = 20.dp, vertical = 12.dp),

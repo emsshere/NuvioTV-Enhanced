@@ -3,6 +3,7 @@ package com.nuvio.app.features.settings
 import com.nuvio.app.tvScrollContainer
 
 import com.nuvio.app.tvCategory
+import androidx.compose.ui.focus.focusRequester
 
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.foundation.layout.navigationBars
@@ -1041,6 +1042,10 @@ private fun TabletSettingsScreen(
     LaunchedEffect(page) {
         if (page.opensInlineOnTablet) {
             selectedCategory = page.category.name
+            if (tv) {
+                androidx.compose.runtime.withFrameNanos { }
+                runCatching { group.pane.requestFocus() }
+            }
         }
     }
 
@@ -1166,6 +1171,7 @@ private fun TabletSettingsScreen(
                 itemSpacing = 18.dp,
                 modifier = Modifier
                     .fillMaxSize()
+                    .then(if (tv) Modifier.focusRequester(group.pane) else Modifier)
                     .tvScrollContainer()
                     .nestedScroll(rootSearchRevealConnection),
                 contentPadding = PaddingValues(

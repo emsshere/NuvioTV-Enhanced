@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -71,7 +73,7 @@ internal fun AppearanceThemeSelector(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { expanded = !expanded }
+                .tvControl().clickable { expanded = !expanded }
                 .padding(
                     horizontal = if (isTablet) NuvioTokens.Space.s20 else NuvioTokens.Space.s16,
                     vertical = if (isTablet) NuvioTokens.Space.s16 else NuvioTokens.Space.s14,
@@ -183,7 +185,7 @@ private fun ThemeChip(
     Column(
         modifier = modifier
             .clip(tokens.shapes.compactCard)
-            .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick)
+            .tvControl().selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = NuvioTokens.Space.s4, vertical = NuvioTokens.Space.s8),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

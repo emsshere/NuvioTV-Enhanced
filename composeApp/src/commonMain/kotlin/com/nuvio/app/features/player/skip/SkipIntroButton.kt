@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player.skip
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.Animatable
@@ -198,7 +200,7 @@ fun SkipIntroButton(
                 .semantics {
                     if (swipeEnabled) dismiss { currentOnDismiss(); true }
                 }
-                .clickable(enabled = canSkip) { onSkip() },
+                .tvControl().clickable(enabled = canSkip) { onSkip() },
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),

@@ -1,5 +1,7 @@
 package com.nuvio.app.core.ui
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.ui.layout.layout
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
@@ -245,7 +247,7 @@ fun NuvioScreenHeader(
                 horizontalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap),
             ) {
                 if (onBack != null) {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = onBack, modifier = Modifier.tvControl()) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = stringResource(Res.string.action_back),
@@ -307,7 +309,7 @@ fun NuvioActionLabel(
         text = text,
         modifier = modifier.then(
             if (onClick != null) {
-                Modifier.clickable(onClick = onClick)
+                Modifier.tvControl().clickable(onClick = onClick)
             } else {
                 Modifier
             }
@@ -327,7 +329,7 @@ fun NuvioIconActionButton(
 ) {
     val tokens = MaterialTheme.nuvio
     IconButton(
-        modifier = modifier
+        modifier = modifier.tvControl()
             .background(
                 color = tokens.colors.background.copy(alpha = 0.001f),
                 shape = tokens.shapes.avatar,
@@ -359,6 +361,7 @@ fun NuvioBackButton(
     Box(
         modifier = modifier
             .size(buttonSize)
+            .tvControl()
             .clip(shape)
             .background(containerColor)
             .clickable(onClick = onClick),
@@ -389,7 +392,7 @@ fun NuvioPrimaryButton(
     }
     Button(
         onClick = onClick,
-        modifier = modifier
+        modifier = modifier.tvControl()
             .fillMaxWidth()
             .height(NuvioTokens.Space.s48 + NuvioTokens.Space.s4)
             .clip(tokens.shapes.button)

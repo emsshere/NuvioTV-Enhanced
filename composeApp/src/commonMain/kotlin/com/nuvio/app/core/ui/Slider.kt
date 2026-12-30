@@ -1,5 +1,7 @@
 package com.nuvio.app.core.ui
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -56,7 +58,7 @@ fun Slider(
         onValueChangeFinished = onValueChangeFinished,
         enabled = enabled,
         interactionSource = interactionSource,
-        modifier = modifier,
+        modifier = modifier.tvControl(),
         thumb = {
             Box(
                 Modifier

@@ -1,5 +1,9 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.tvPassive
+
+import com.nuvio.app.tvControl
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -126,7 +130,7 @@ internal fun AnimeEnhancementPanel(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .verticalScroll(rememberScrollState()),
+                    .tvPassive().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 AnimeEnhancementToggleRow(
@@ -154,7 +158,7 @@ internal fun AnimeEnhancementPanel(
                             fontSize = 13.sp,
                         )
                         Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            modifier = Modifier.fillMaxWidth().tvPassive().horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -192,6 +196,6 @@ private fun AnimeEnhancementToggleRow(
             Text(text = title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
             Text(text = description, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(modifier = Modifier.tvControl(), checked = checked, onCheckedChange = onCheckedChange)
     }
 }

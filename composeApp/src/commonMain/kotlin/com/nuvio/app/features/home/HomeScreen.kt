@@ -1157,12 +1157,12 @@ fun HomeScreen(
 
         val fixedHero = shieldSeed != null && homeSettingsUiState.heroEnabled
         val homeViewportHeight = maxHeight
-        val bannerHeight = (homeViewportHeight * .42f).coerceIn(165.dp, 280.dp)
+        val bannerHeight = (homeViewportHeight * .45f).coerceIn(170.dp, 310.dp)
         Column(Modifier.fillMaxSize()) {
         if (fixedHero && shieldSeed != null) androidx.compose.runtime.key(activeProfileId) {
             ShieldHomeBanner(shieldTargets?.takeIf { it.owner == activeProfileId }, shieldSeed, bannerHeight)
         }
-        DynamicArtworkBackground(artworkUrl = activeHeroArtworkUrl) {
+        DynamicArtworkBackground(artworkUrl = if (fixedHero) null else activeHeroArtworkUrl) {
             NuvioScreen(
                 modifier = Modifier.fillMaxSize().then(heroStretchModifier),
                 horizontalPadding = 0.dp,

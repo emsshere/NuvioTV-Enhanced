@@ -1,5 +1,7 @@
 package com.nuvio.app.features.ratings
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -149,7 +151,7 @@ fun UserRatingPlayerOverlay(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = 0.65f))
-            .clickable(
+            .tvControl().clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
                 onClick = onDismiss,
@@ -160,7 +162,7 @@ fun UserRatingPlayerOverlay(
             modifier = Modifier
                 .widthIn(max = 520.dp)
                 .fillMaxWidth(0.9f)
-                .clickable(
+                .tvControl().clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() },
                     onClick = {},
@@ -388,7 +390,7 @@ private fun UserRatingScale(
                             else -> MaterialTheme.colorScheme.surfaceVariant
                         },
                     )
-                    .clickable(enabled = enabled, role = Role.Button) { onSelect(value) }
+                    .tvControl().clickable(enabled = enabled, role = Role.Button) { onSelect(value) }
                     .semantics { contentDescription = label },
                 contentAlignment = Alignment.Center,
             ) {

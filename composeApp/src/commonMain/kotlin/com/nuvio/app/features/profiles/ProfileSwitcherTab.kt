@@ -1,5 +1,7 @@
 package com.nuvio.app.features.profiles
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -247,7 +249,7 @@ fun ProfileSwitcherTab(
     Box(
         modifier = modifier
             .onGloballyPositioned { triggerCoordinates = it }
-            .clickable(
+            .tvControl().clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick,
@@ -624,7 +626,7 @@ private fun PopupAddProfileBubble(
                 scaleY = itemScale.value
             }
             .clip(tokens.shapes.compactCard)
-            .clickable(
+            .tvControl().clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick,
@@ -718,7 +720,7 @@ private fun PopupProfileBubble(
                 scaleY = itemScale.value * pressScale
             }
             .clip(tokens.shapes.compactCard)
-            .clickable(
+            .tvControl().clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick,

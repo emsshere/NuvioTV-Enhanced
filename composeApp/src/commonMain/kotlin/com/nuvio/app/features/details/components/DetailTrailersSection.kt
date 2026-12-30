@@ -1,5 +1,7 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -120,7 +122,7 @@ fun DetailTrailersSection(
                         tonalElevation = 0.dp,
                         modifier = Modifier
                             .clip(RoundedCornerShape(sizing.selectorRadius))
-                            .clickable { menuExpanded = true },
+                            .tvControl().clickable { menuExpanded = true },
                     ) {
                         Row(
                             modifier = Modifier.padding(
@@ -232,7 +234,7 @@ private fun TrailerCard(
                     shape = RoundedCornerShape(cornerRadius),
                     surface = NuvioCardDepthSurface.Trailers,
                 )
-                .clickable(onClick = onClick),
+                .tvControl().clickable(onClick = onClick),
         ) {
             AsyncImage(
                 model = if (trailer.url != null) {

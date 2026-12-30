@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player.skip
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -182,7 +184,7 @@ fun SubmitIntroDialog(
                         .height(48.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .clickable(enabled = !isSubmitting, onClick = onDismiss),
+                        .tvControl().clickable(enabled = !isSubmitting, onClick = onDismiss),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -197,7 +199,7 @@ fun SubmitIntroDialog(
                         .height(48.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(MaterialTheme.colorScheme.primary)
-                        .clickable(enabled = !isSubmitting) {
+                        .tvControl().clickable(enabled = !isSubmitting) {
                             val start = parseTimeToSeconds(startTimeStr)
                             val end = parseTimeToSeconds(endTimeStr)
                             if (start != null && end != null && end > start) {
@@ -256,7 +258,7 @@ private fun SegmentTypeButton(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
             .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(onClick = onClick)
+            .tvControl().clickable(onClick = onClick)
             .padding(vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -327,7 +329,7 @@ private fun TimeInputRow(
                 .height(48.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                .clickable(onClick = onCapture)
+                .tvControl().clickable(onClick = onCapture)
                 .padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center
         ) {

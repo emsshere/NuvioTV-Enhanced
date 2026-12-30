@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -186,7 +188,7 @@ private fun SettingsProfileCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onClick)
+                .tvControl().clickable(onClick = onClick)
                 .padding(horizontal = if (isTablet) 20.dp else 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

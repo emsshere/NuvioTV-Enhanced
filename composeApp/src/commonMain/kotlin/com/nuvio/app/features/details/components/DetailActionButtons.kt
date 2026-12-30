@@ -1,6 +1,7 @@
 package com.nuvio.app.features.details.components
 
 import com.nuvio.app.tvDetailButton
+import com.nuvio.app.tvScrollContainer
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -269,7 +270,7 @@ fun DetailActionButtons(
                     Box(
                         modifier = Modifier
                             .size(iconButtonSize)
-                            .clickable(role = Role.Button) {
+                            .tvDetailButton(play = false).clickable(role = Role.Button) {
                                 hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 actionsExpanded = !actionsExpanded
                             },
@@ -314,7 +315,7 @@ fun DetailActionButtons(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(role = Role.Button, onClick = onDownloadClick)
+                        .tvDetailButton(play = false).clickable(role = Role.Button, onClick = onDownloadClick)
                         .height(buttonHeight),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
@@ -614,7 +615,7 @@ private fun DetailIconActionRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(if (layout.fits) Modifier else Modifier.horizontalScroll(rememberScrollState())),
+                .then(if (layout.fits) Modifier else Modifier.tvScrollContainer().horizontalScroll(rememberScrollState())),
             horizontalArrangement = Arrangement.spacedBy(
                 space = layout.spacing,
                 alignment = horizontalAlignment,

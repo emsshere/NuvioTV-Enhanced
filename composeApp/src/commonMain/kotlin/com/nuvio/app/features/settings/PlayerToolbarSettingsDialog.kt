@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -390,7 +392,7 @@ private fun <T> SegmentedSelectorRow(
                     .background(
                         if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
                     )
-                    .clickable { onSelect(option) }
+                    .tvControl().clickable { onSelect(option) }
                     .padding(horizontal = 8.dp, vertical = 5.dp),
                 contentAlignment = Alignment.Center,
             ) {

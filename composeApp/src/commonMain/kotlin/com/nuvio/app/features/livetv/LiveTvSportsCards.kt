@@ -1,5 +1,7 @@
 package com.nuvio.app.features.livetv
 
+import com.nuvio.app.tvControl
+
 import com.nuvio.app.core.ui.nuvioScreenSideBleed
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.background
@@ -105,7 +107,7 @@ private fun SportsDayCell(name: String, number: String, isSelected: Boolean, onC
             .widthIn(min = 50.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(if (isSelected) tokens.colors.accent else tokens.colors.surface)
-            .clickable(onClick = onClick)
+            .tvControl().clickable(onClick = onClick)
             .padding(horizontal = 9.dp, vertical = 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -145,7 +147,7 @@ internal fun SportsLiveRow(
                 text = stringResource(Res.string.live_tv_sports_hub_see_all, total),
                 modifier = Modifier
                     .clip(tokens.shapes.compactCard)
-                    .clickable(onClick = onSeeAll)
+                    .tvControl().clickable(onClick = onSeeAll)
                     .padding(horizontal = 8.dp, vertical = 10.dp),
                 style = MaterialTheme.typography.labelLarge,
                 color = tokens.colors.accent,
@@ -172,7 +174,7 @@ private fun SportsLiveCard(event: LiveTvSportsEvent, hideScores: Boolean, onClic
             .heightIn(min = 122.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(LiveTvTileColor)
-            .clickable(onClick = onClick)
+            .tvControl().clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -322,7 +324,7 @@ internal fun SportsGroupHeader(group: LiveTvSportsGroup, isExpanded: Boolean, on
         modifier = Modifier
             .fillMaxWidth()
             .liveTvCardSegment(isLast = !isExpanded)
-            .clickable(onClick = onClick)
+            .tvControl().clickable(onClick = onClick)
             .heightIn(min = 52.dp)
             .padding(start = 12.dp, end = if (league != null) 4.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -381,7 +383,7 @@ internal fun SportsEventRow(
         modifier = Modifier
             .fillMaxWidth()
             .liveTvCardSegment(isFirst = false, isLast = isLast)
-            .clickable(onClick = onClick),
+            .tvControl().clickable(onClick = onClick),
     ) {
         Box(Modifier.fillMaxWidth().height(SportsDivider).background(tokens.colors.borderSubtle))
         Row(

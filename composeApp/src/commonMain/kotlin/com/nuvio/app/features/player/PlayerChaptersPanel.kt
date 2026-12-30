@@ -1,5 +1,9 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.tvPanel
+import com.nuvio.app.tvPassive
+import com.nuvio.app.tvControl
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -88,7 +92,7 @@ internal fun PlayerChaptersPanel(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.34f))
-                .clickable(
+                .tvPassive().clickable(
                     interactionSource = backgroundInteraction,
                     indication = null,
                     onClick = onDismiss,
@@ -118,7 +122,7 @@ internal fun PlayerChaptersPanel(
                             fallback = tokens.colors.surfaceElevated,
                             backdropOpacity = 1f,
                         )
-                        .clickable(
+                        .tvPanel().tvPassive().clickable(
                             interactionSource = panelInteraction,
                             indication = null,
                             onClick = {},
@@ -183,7 +187,7 @@ private fun ChapterRow(
             .clip(shape)
             .background(Color.White.copy(alpha = 0.08f))
             .then(if (isCurrent) Modifier.border(2.dp, tokens.colors.focusRing, shape) else Modifier)
-            .clickable(onClick = onClick)
+            .tvControl().clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Row(

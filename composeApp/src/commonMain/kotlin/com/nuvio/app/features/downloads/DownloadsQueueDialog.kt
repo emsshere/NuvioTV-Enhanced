@@ -1,5 +1,7 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.tvControl
+
 import com.nuvio.app.features.details.seasonLabel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -477,7 +479,7 @@ private fun SeasonFolderHeader(
             .fillMaxWidth()
             .padding(start = 12.dp)
             .clip(RoundedCornerShape(8.dp))
-            .clickable(onClick = onToggleCollapsed),
+            .tvControl().clickable(onClick = onToggleCollapsed),
         shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
@@ -530,7 +532,7 @@ private fun FilterPill(
     Surface(
         modifier = Modifier
             .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick),
+            .tvControl().clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
         color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
@@ -556,7 +558,7 @@ private fun ActionPill(
     Surface(
         modifier = modifier
             .clip(RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick),
+            .tvControl().clickable(onClick = onClick),
         shape = RoundedCornerShape(8.dp),
         color = if (isDestructive) {
             MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f)
@@ -600,7 +602,7 @@ private fun ActiveDownloadQueueRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .clickable { onSelectedChange(!isSelected) },
+            .tvControl().clickable { onSelectedChange(!isSelected) },
         shape = RoundedCornerShape(10.dp),
         color = if (isSelected) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.2f)

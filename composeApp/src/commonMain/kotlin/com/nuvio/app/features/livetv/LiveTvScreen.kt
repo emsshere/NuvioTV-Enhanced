@@ -1,5 +1,9 @@
 package com.nuvio.app.features.livetv
 
+import com.nuvio.app.tvPassive
+
+import com.nuvio.app.tvControl
+
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.infiniteRepeatable
@@ -1021,7 +1025,7 @@ private fun LiveTvChannelGridCell(
     Column(
         modifier = modifier
             .clip(tokens.shapes.compactCard)
-            .clickable(onClick = onPlayClick)
+            .tvControl().clickable(onClick = onPlayClick)
             .padding(bottom = 4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -1039,7 +1043,7 @@ private fun LiveTvChannelGridCell(
                     .size(28.dp)
                     .clip(RoundedCornerShape(99.dp))
                     .background(Color.Black.copy(alpha = 0.45f))
-                    .clickable(onClick = onFavoriteClick),
+                    .tvControl().clickable(onClick = onFavoriteClick),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -1102,7 +1106,7 @@ private fun LiveTvRecentRow(
                 text = stringResource(Res.string.live_tv_action_clear_recents),
                 modifier = Modifier
                     .clip(tokens.shapes.compactCard)
-                    .clickable(onClick = onClear)
+                    .tvControl().clickable(onClick = onClear)
                     .padding(horizontal = 8.dp, vertical = 12.dp),
                 style = MaterialTheme.typography.labelLarge,
                 color = tokens.colors.accent,
@@ -1138,7 +1142,7 @@ private fun LiveTvSectionTabs(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
+            .tvPassive().horizontalScroll(rememberScrollState())
             .padding(top = 4.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(20.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1148,7 +1152,7 @@ private fun LiveTvSectionTabs(
             Column(
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
-                    .clickable { onSelected(item) }
+                    .tvControl().clickable { onSelected(item) }
                     .padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -1222,7 +1226,7 @@ private fun LiveTvChannelControls(
                 modifier = Modifier
                     .nuvioScreenSideBleed()
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
+                    .tvPassive().horizontalScroll(rememberScrollState())
                     .padding(horizontal = LiveTvScreenHorizontalPadding),
                 horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1323,7 +1327,7 @@ private fun LiveTvFilterRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
+            .tvPassive().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1364,7 +1368,7 @@ private fun LiveTvFilterChip(
                     shape = tokens.shapes.chip,
                 ),
             )
-            .clickable(onClick = onClick)
+            .tvControl().clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
         verticalAlignment = Alignment.CenterVertically,
@@ -1401,7 +1405,7 @@ private fun LiveTvCategoryFilterChip(
                     color = if (selected) Color.Transparent else tokens.colors.borderSubtle,
                     shape = shape,
                 )
-                .clickable { expanded = true }
+                .tvControl().clickable { expanded = true }
                 .padding(horizontal = 16.dp, vertical = 9.dp),
             horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
             verticalAlignment = Alignment.CenterVertically,
@@ -1676,7 +1680,7 @@ private fun LiveTvChannelCard(
         modifier = Modifier
             .fillMaxWidth()
             .liveTvCardSegment(isFirst = isFirst, isLast = isLast)
-            .clickable(onClick = onPlayClick),
+            .tvControl().clickable(onClick = onPlayClick),
     ) {
         if (!isFirst) Box(Modifier.fillMaxWidth().height(1.dp).background(tokens.colors.borderSubtle))
         Row(
@@ -1719,7 +1723,7 @@ private fun LiveTvChannelCard(
                     .size(40.dp)
                     .clip(tokens.shapes.avatar)
                     .background(tokens.colors.overlaySelected)
-                    .clickable(onClick = onPlayClick),
+                    .tvControl().clickable(onClick = onPlayClick),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

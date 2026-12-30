@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -72,7 +74,7 @@ internal fun ThemeColorPicker(
                     Modifier
                         .size(NuvioTokens.Space.s48)
                         .clip(CircleShape)
-                        .selectable(color == swatch, role = Role.RadioButton, onClick = { onColorChanged(swatch) })
+                        .tvControl().selectable(color == swatch, role = Role.RadioButton, onClick = { onColorChanged(swatch) })
                         .semantics { contentDescription = formatHexColor(swatch) }
                         .padding(NuvioTokens.Space.s6)
                         .border(

@@ -1,5 +1,7 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -151,7 +153,7 @@ internal fun SmartStreamControls(
                         refractionHeight = 8.dp,
                         staticFromBackdrop = true,
                     )
-                    .combinedClickable(
+                    .tvControl().combinedClickable(
                         onClick = { onPlay(best.stream) },
                         onLongClick = { showBest = true },
                     )
@@ -258,7 +260,7 @@ internal fun SmartStreamControls(
                                     staticFromBackdrop = true,
                                 )
                                 .border(1.dp, colors.accent.copy(alpha = 0.55f), CircleShape)
-                                .clickable(onClick = chip.remove)
+                                .tvControl().clickable(onClick = chip.remove)
                                 .padding(start = 12.dp, end = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -284,7 +286,7 @@ internal fun SmartStreamControls(
                     color = colors.textSecondary,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .clickable { updateFilters { SmartStreamFilters() } }
+                        .tvControl().clickable { updateFilters { SmartStreamFilters() } }
                         .padding(horizontal = 8.dp, vertical = 8.dp),
                 )
             }
@@ -343,7 +345,7 @@ private fun SmartBarButton(
                 staticFromBackdrop = true,
             )
             .then(if (highlighted) Modifier.border(1.dp, colors.accent.copy(alpha = 0.55f), shape) else Modifier)
-            .clickable(onClick = onClick)
+            .tvControl().clickable(onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -478,7 +480,7 @@ private fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChec
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .clickable { onCheckedChange(!checked) }
+            .tvControl().clickable { onCheckedChange(!checked) }
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -531,7 +533,7 @@ private fun <T> Segmented(
                     .height(34.dp)
                     .clip(RoundedCornerShape(9.dp))
                     .background(if (isSelected) colors.accent else Color.Transparent)
-                    .clickable { onSelect(option) },
+                    .tvControl().clickable { onSelect(option) },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -575,7 +577,7 @@ private fun <T> ChipSection(
                             if (isSelected) colors.accent.copy(alpha = 0.6f) else colors.borderDefault,
                             CircleShape,
                         )
-                        .clickable { onToggle(option) }
+                        .tvControl().clickable { onToggle(option) }
                         .padding(horizontal = 14.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -600,7 +602,7 @@ private fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier 
             .height(52.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(colors.accent)
-            .clickable(onClick = onClick),
+            .tvControl().clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -624,7 +626,7 @@ private fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifie
             .height(52.dp)
             .clip(RoundedCornerShape(14.dp))
             .border(1.dp, colors.borderDefault, RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick),
+            .tvControl().clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -649,7 +651,7 @@ private fun SmartSortSheet(state: SmartStreamsState, onDismiss: () -> Unit) {
                         .fillMaxWidth()
                         .heightIn(min = 62.dp)
                         .background(if (isSelected) colors.accent.copy(alpha = 0.12f) else Color.Transparent)
-                        .clickable {
+                        .tvControl().clickable {
                             SmartStreamSettingsRepository.update { it.copy(sortMode = mode) }
                             close()
                         }
@@ -794,7 +796,7 @@ internal fun SmartStreamPreferencesSheet(onDismiss: () -> Unit) {
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)
                             .background(if (isSelected) colors.accent.copy(alpha = 0.12f) else Color.Transparent)
-                            .clickable { SmartStreamSettingsRepository.update { it.copy(sortMode = mode) } }
+                            .tvControl().clickable { SmartStreamSettingsRepository.update { it.copy(sortMode = mode) } }
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),

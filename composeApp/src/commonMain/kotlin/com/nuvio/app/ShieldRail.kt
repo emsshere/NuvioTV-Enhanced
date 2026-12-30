@@ -7,6 +7,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.composed
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -154,7 +155,7 @@ internal fun ShieldRail(
                         .onPreviewKeyEvent { event ->
                             if (event.type != KeyEventType.KeyDown) false
                             else when (event.key) {
-                                Key.DirectionRight -> { open(tab ?: selected); true }
+                                Key.DirectionRight -> { if (!nav.enter(selected)) nav.focus(nav.content); true }
                                 Key.DirectionLeft -> true
                                 Key.DirectionUp -> index == -1
                                 Key.DirectionDown -> index == tabs.lastIndex
@@ -227,7 +228,7 @@ internal fun ShieldTile(
 internal fun ShieldBanner(item: ShieldPreview, height: androidx.compose.ui.unit.Dp) {
     var displayed by remember { mutableStateOf(item) }
     LaunchedEffect(item) {
-        kotlinx.coroutines.delay(85)
+        kotlinx.coroutines.delay(60)
         displayed = item
     }
     val info = remember(displayed) {
@@ -244,7 +245,7 @@ internal fun ShieldBanner(item: ShieldPreview, height: androidx.compose.ui.unit.
         ).filter { it.isNotBlank() }.distinct().joinToString("  ·  ")
         displayed.copy(art = row?.background ?: meta?.background ?: displayed.art,
             logo = displayed.logo ?: meta?.logo, subtitle = line,
-            description = displayed.description?.takeIf { it.isNotBlank() } ?: episode?.overview ?: meta?.description)
+            description = episode?.overview?.takeIf { it.isNotBlank() } ?: displayed.description?.takeIf { it.isNotBlank() } ?: meta?.description)
     }
     Box(Modifier.fillMaxWidth().height(height).background(Color(0xFF0D0E17))) {
         androidx.compose.animation.Crossfade(targetState = info.art, animationSpec = androidx.compose.animation.core.tween(150)) { art ->
@@ -252,9 +253,9 @@ internal fun ShieldBanner(item: ShieldPreview, height: androidx.compose.ui.unit.
                 modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop, animateIfPossible = false)
         }
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(
-            Color(0xFF0D0E17), Color(0xDC0D0E17), Color.Transparent, Color.Transparent)))
-            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, Color(0xFF0D0E17)))))
-        Column(Modifier.fillMaxHeight().fillMaxWidth(.56f).padding(horizontal = 24.dp, vertical = 10.dp),
+            Color(0xFA090A12), Color(0xCE090A12), Color(0x38090A12), Color.Transparent)))
+            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, MaterialTheme.colorScheme.background))))
+        Column(Modifier.fillMaxHeight().fillMaxWidth(.62f).padding(horizontal = 24.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
             val logo = info.logo
             if (!logo.isNullOrBlank()) NuvioAsyncImage(imageUrl = logo, contentDescription = info.title,
@@ -275,6 +276,7 @@ internal fun shieldPosterAction(click: (() -> Unit)?, hold: (() -> Unit)?): Modi
     Modifier.combinedClickable(onClick = { click?.invoke() }, onLongClick = hold)
 
 internal class ShieldSettingsTargets {
+    val pane = FocusRequester()
     val rows = linkedSetOf<FocusRequester>()
     var category: FocusRequester? = null
 }
@@ -333,7 +335,7 @@ internal fun Modifier.tvCategory(
         scope.launch {
             repeat(12) {
                 withFrameNanos { }
-                if (group.rows.toList().any { nav.focus(it) }) return@launch
+                if (group.rows.toList().any { nav.focus(it) } || nav.focus(group.pane)) return@launch
             }
         }
     }
@@ -381,16 +383,24 @@ internal val LocalShieldDetails = staticCompositionLocalOf<ShieldDetails?> { nul
 @Composable
 internal fun Modifier.tvDetailBack(targets: ShieldDetails?): Modifier {
     if (targets == null) return this
+    val scope = rememberCoroutineScope()
     return focusRequester(targets.back).onPreviewKeyEvent {
         if (it.type != KeyEventType.KeyDown || it.key != Key.DirectionDown) false
         else {
-            if (!targets.focus(targets.play) && !targets.focus(targets.actions.firstOrNull())) {
-                targets.entry.claimed = false
+            if (targets.focus(targets.play)) true
+            else {
                 targets.revealPlay()
+                scope.launch {
+                    repeat(10) {
+                        withFrameNanos { }
+                        if (targets.focus(targets.play)) return@launch
+                    }
+                    targets.actions.toList().any { targets.focus(it) }
+                }
+                false
             }
-            true
         }
-    }.tvHighlight()
+    }
 }
 
 @Composable
@@ -495,4 +505,23 @@ internal fun ShieldExit(title: String, message: String, yes: String, no: String,
         }
         LaunchedEffect(Unit) { withFrameNanos { }; cancel.requestFocus() }
     }
+}
+
+// Use these in modifier builders shared with touch layouts.
+internal fun Modifier.tvControl(): Modifier = composed { this.tvHighlight() }
+
+internal fun Modifier.tvPassive(): Modifier = composed {
+    if (LocalShieldNavigation.current) this.focusProperties { canFocus = false } else this
+}
+
+internal fun Modifier.tvPanel(): Modifier = composed {
+    if (!LocalShieldNavigation.current) return@composed this
+    val pane = remember { FocusRequester() }
+    LaunchedEffect(pane) {
+        repeat(12) {
+            withFrameNanos { }
+            if (runCatching { pane.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+        }
+    }
+    this.focusRequester(pane).focusGroup()
 }

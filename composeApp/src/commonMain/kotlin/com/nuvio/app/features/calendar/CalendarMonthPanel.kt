@@ -1,5 +1,7 @@
 package com.nuvio.app.features.calendar
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -269,7 +271,7 @@ private fun MonthCell(cell: CalendarMonthCell, selected: Boolean, wideArtwork: B
             .clip(shape)
             .background(if (cell.inMonth) colors.surfaceCard else Color.Transparent)
             .then(if (selected) Modifier.border(2.dp, colors.accent, shape) else Modifier)
-            .clickable(onClick = onClick),
+            .tvControl().clickable(onClick = onClick),
     ) {
         if (artwork != null) {
             AsyncImage(
