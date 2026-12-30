@@ -833,7 +833,9 @@ internal fun StreamList(
         listState.scrollToItem(0)
     }
 
-    CompositionLocalProvider(LocalStreamSizeLabelFormat provides formatStreamSize) {
+    val tvEntry = remember(listState) { com.nuvio.app.ShieldEntry() }
+    CompositionLocalProvider(LocalStreamSizeLabelFormat provides formatStreamSize,
+        com.nuvio.app.LocalShieldEntry provides tvEntry) {
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxWidth(),

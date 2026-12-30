@@ -1,5 +1,7 @@
 package com.nuvio.app.features.library
 
+import com.nuvio.app.tvScrollContainer
+
 import com.nuvio.app.tvSource
 import com.nuvio.app.tvLibraryPoster
 
@@ -740,7 +742,7 @@ fun LibraryScreen(
             }
 
             NuvioScreen(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().tvScrollContainer(),
                 horizontalPadding = 0.dp,
                 topPadding = 0.dp,
                 listState = listState,
@@ -2286,7 +2288,7 @@ private fun LazyListScope.librarySections(
                 ?.let { source -> onSectionViewAllClick?.let { { it(source, sortOption) } } },
             viewAllPillSize = NuvioViewAllPillSize.Compact,
             key = { entry -> entry.globalKey },
-            animatePlacement = true,
+            animatePlacement = !com.nuvio.app.LocalShieldNavigation.current,
         ) { entry ->
             val item = entry.item
             val activeDownload = activeDownloadItemFor?.invoke(item)

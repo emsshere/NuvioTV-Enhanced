@@ -1,5 +1,6 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.tvEntry
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
@@ -125,6 +126,7 @@ internal fun StreamCard(
                     Modifier
                 },
             )
+            .tvEntry(enabled, com.nuvio.app.LocalShieldEntry.current)
             .combinedClickable(
                 enabled = enabled,
                 onClick = onClick,

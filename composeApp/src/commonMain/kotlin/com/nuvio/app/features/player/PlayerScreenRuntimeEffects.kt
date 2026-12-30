@@ -570,6 +570,7 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
         folded,
         controlsVisible,
         controlsActivityTick,
+        shieldMenuOpen,
         isScrubbingTimeline,
         isTouchingTimeline,
         snapshotSignals.isPlaying,
@@ -581,7 +582,7 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
         errorMessage,
     ) {
         if (
-            !controlsVisible ||
+            !controlsVisible || shieldMenuOpen ||
             isScrubbingTimeline ||
             isTouchingTimeline ||
             !playbackSnapshot.isPlaying ||

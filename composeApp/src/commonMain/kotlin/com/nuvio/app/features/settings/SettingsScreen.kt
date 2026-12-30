@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.tvScrollContainer
+
 import com.nuvio.app.tvCategory
 
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -1061,6 +1063,7 @@ private fun TabletSettingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .tvScrollContainer()
                     .verticalScroll(rememberScrollState())
                     .padding(top = sidebarTopOffset)
                     .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp),
@@ -1163,6 +1166,7 @@ private fun TabletSettingsScreen(
                 itemSpacing = 18.dp,
                 modifier = Modifier
                     .fillMaxSize()
+                    .tvScrollContainer()
                     .nestedScroll(rootSearchRevealConnection),
                 contentPadding = PaddingValues(
                     start = 40.dp,

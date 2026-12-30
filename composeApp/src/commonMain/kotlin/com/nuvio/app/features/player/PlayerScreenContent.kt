@@ -227,7 +227,7 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
         }
         CompositionLocalProvider(
             LocalLiquidGlassBackdrop provides rememberVideoFrameBackdrop(
-                enabled = !runtime.isMiniPresentation && isLiquidGlassSupported() && !hdrVideo,
+                enabled = !com.nuvio.app.LocalShieldNavigation.current && !runtime.isMiniPresentation && isLiquidGlassSupported() && !hdrVideo,
             ),
             LocalPlayerControlGlassEnabled provides playerSettingsUiState.playerControlGlassEnabled,
             LocalPlayerAvoidDisplayCutout provides playerSettingsUiState.avoidDisplayCutout,

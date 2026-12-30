@@ -1,8 +1,5 @@
 package com.nuvio.app
 
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +33,7 @@ internal class ShieldTargets {
     var search: FocusRequester? = null
     var category: FocusRequester? = null
     var source: FocusRequester? = null
+    var sort: FocusRequester? = null
     val library = linkedMapOf<String, FocusRequester>()
     val positions = mutableMapOf<Pair<Int, Int>, FocusRequester>()
     var libraryLast: String? = null
@@ -66,7 +64,7 @@ internal class ShieldTargets {
 
     fun enter(tab: AppScreenTab): Boolean {
         if (tab == AppScreenTab.Settings) return focus(category)
-        if (tab == AppScreenTab.Library) return focusLibrary() || focus(source)
+        if (tab == AppScreenTab.Library) return (libraryLast != null && focusLibrary()) || focus(source) || focusLibrary()
         if (tab == AppScreenTab.Search && focus(search)) return true
         if (tab == AppScreenTab.Home) {
             if (focus(last?.let { cards[it] })) return true
@@ -88,8 +86,8 @@ internal fun ShieldRail(
     val avatars by AvatarRepository.avatars.collectAsState()
     val active = profileState.activeProfile
     val accent = MaterialTheme.colorScheme.primary
-    val width by animateDpAsState(if (nav.expanded) 198.dp else 64.dp, tween(105))
-    val showText = nav.expanded && width > 136.dp
+    val width = if (nav.expanded) 198.dp else 64.dp
+    val showText = nav.expanded
     val avatar = remember { FocusRequester() }
     LaunchedEffect(selected) {
         if (nav.pending == selected || nav.returning || selected == AppScreenTab.Home) {
@@ -125,7 +123,7 @@ internal fun ShieldRail(
         Modifier.zIndex(5f).width(width).fillMaxHeight()
             .background(Color(0xFF101019))
             .onFocusChanged { nav.expanded = it.hasFocus }
-            .focusGroup().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 16.dp),
+            .focusGroup().padding(horizontal = 8.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
     ) {
         for (index in -1 until tabs.size) {
@@ -253,6 +251,10 @@ internal class ShieldSettingsTargets {
 internal val LocalShieldSettings = staticCompositionLocalOf<ShieldSettingsTargets?> { null }
 
 @Composable
+internal fun Modifier.tvScrollContainer(): Modifier =
+    if (LocalShieldNavigation.current) focusProperties { canFocus = false }.focusGroup() else this
+
+@Composable
 internal fun Modifier.tvHighlight(): Modifier {
     if (!LocalShieldNavigation.current) return this
     var active by remember { mutableStateOf(false) }
@@ -319,6 +321,45 @@ internal fun Modifier.tvCategory(
 }
 
 @Composable
+internal fun Modifier.tvSort(): Modifier {
+    val nav = LocalShieldTargets.current ?: return this
+    val target = remember { FocusRequester() }
+    DisposableEffect(nav, target) {
+        nav.sort = target
+        onDispose { if (nav.sort === target) nav.sort = null }
+    }
+    return focusRequester(target).onPreviewKeyEvent {
+        if (it.type != KeyEventType.KeyDown) false else when (it.key) {
+            Key.DirectionUp -> nav.focus(nav.source)
+            Key.DirectionDown -> nav.focusLibrary()
+            Key.DirectionLeft -> nav.focus(nav.rail[AppScreenTab.Library])
+            else -> false
+        }
+    }.tvHighlight()
+}
+
+internal class ShieldEntry {
+    var claimed = false
+}
+
+internal val LocalShieldEntry = staticCompositionLocalOf<ShieldEntry?> { null }
+
+@Composable
+internal fun Modifier.tvEntry(enabled: Boolean, entry: ShieldEntry?): Modifier {
+    if (!LocalShieldNavigation.current || !enabled) return this
+    val target = remember { FocusRequester() }
+    LaunchedEffect(entry, target) {
+        if (entry == null || entry.claimed) return@LaunchedEffect
+        withFrameNanos { }
+        if (!entry.claimed && runCatching { target.requestFocus() }.getOrDefault(false)) entry.claimed = true
+    }
+    var focused by remember { mutableStateOf(false) }
+    return focusRequester(target).onFocusChanged { focused = it.isFocused }
+        .then(if (focused) Modifier.background(Color.Black.copy(alpha = .38f), RoundedCornerShape(14.dp))
+            .border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(14.dp)) else Modifier)
+}
+
+@Composable
 internal fun Modifier.tvSource(first: Boolean): Modifier {
     val nav = LocalShieldTargets.current ?: return this
     val target = remember { FocusRequester() }
@@ -329,7 +370,7 @@ internal fun Modifier.tvSource(first: Boolean): Modifier {
     return this.focusRequester(target).onPreviewKeyEvent {
         if (it.type != KeyEventType.KeyDown) false else when (it.key) {
             Key.DirectionLeft -> first && nav.focus(nav.rail[AppScreenTab.Library])
-            Key.DirectionDown -> nav.focusLibrary()
+            Key.DirectionDown -> nav.focus(nav.sort) || nav.focusLibrary()
             else -> false
         }
     }.tvHighlight()
@@ -358,7 +399,7 @@ internal fun Modifier.tvLibraryPoster(id: String, column: Int, row: Int): Modifi
         if (it.type != KeyEventType.KeyDown) false else when (it.key) {
             Key.DirectionLeft -> if (column == 0) nav.focus(nav.rail[AppScreenTab.Library]) else nav.focus(nav.positions[row to (column - 1)])
             Key.DirectionRight -> nav.focus(nav.positions[row to (column + 1)])
-            Key.DirectionUp -> if (row > 0) vertical(row - 1) else false
+            Key.DirectionUp -> if (row > 0) vertical(row - 1) else nav.focus(nav.sort) || nav.focus(nav.source)
             Key.DirectionDown -> vertical(row + 1)
             else -> false
         }

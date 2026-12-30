@@ -157,7 +157,9 @@ fun HomeScreen(
         state.addons.enabledAddons().toHomeAddonSignals()
     }
     val homeUiState by HomeRepository.uiState.collectAsStateWithLifecycle()
-    HomeHeroMetaLoadEffect(homeUiState.heroItems)
+    if (!com.nuvio.app.LocalShieldNavigation.current || homeUiState.sections.isEmpty()) {
+        HomeHeroMetaLoadEffect(homeUiState.heroItems)
+    }
     val homeSettingsUiState by remember {
         HomeCatalogSettingsRepository.snapshot()
         HomeCatalogSettingsRepository.uiState
@@ -1161,7 +1163,7 @@ fun HomeScreen(
             ) {
                 if (shieldSeed != null && homeSettingsUiState.heroEnabled) {
                     item(key = "home_hero", contentType = "hero") {
-                        com.nuvio.app.ShieldBanner(shieldTargets?.preview ?: shieldSeed)
+                        ShieldHomeBanner(shieldTargets, shieldSeed)
                     }
                 } else if (showHeroSlot) {
                     item(key = "home_hero", contentType = "hero") {
@@ -2462,3 +2464,8 @@ private fun List<ManagedAddon>.toHomeAddonSignals(): HomeAddonSignals =
     )
 
 private const val HeroArtworkReadyTimeoutMs = 1_500L
+
+@androidx.compose.runtime.Composable
+private fun ShieldHomeBanner(targets: com.nuvio.app.ShieldTargets?, seed: com.nuvio.app.ShieldPreview) {
+    com.nuvio.app.ShieldBanner(targets?.preview ?: seed)
+}

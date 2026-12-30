@@ -1,5 +1,6 @@
 package com.nuvio.app.features.library
 
+import com.nuvio.app.tvSort
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -161,6 +162,7 @@ internal fun LibrarySavedControls(
 
         FacetSlot(fillWidth) {
             NuvioDropdownChip(
+                modifier = if (layoutMode == LibraryLayoutMode.HORIZONTAL && sortOptions.size > 1) Modifier.tvSort() else Modifier,
                 title = stringResource(Res.string.library_filter_sort),
                 label = librarySortOptionLabel(sortOption),
                 selectedKey = sortOption.name,
@@ -196,7 +198,7 @@ internal fun LibrarySavedControls(
                 }
             } else {
                 Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    modifier = if (com.nuvio.app.LocalShieldNavigation.current && layoutMode == LibraryLayoutMode.HORIZONTAL) Modifier else Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     leadingChips(false)

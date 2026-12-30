@@ -628,8 +628,11 @@ private fun ExoPlayerSurface(
         // Bluetooth headphones and speakers are stereo: decode audio with FFmpeg and mix surround
         // down to a clean 2.0, so dialogue keeps its level against music and effects.
         val bluetoothOutput = context.isMediaOutputBluetooth()
+        val tvStereo = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK) ==
+            android.content.res.Configuration.UI_MODE_TYPE_TELEVISION && !playerSettings.androidAudioPassthroughEnabled &&
+            !playerSettings.tunnelingEnabled && !playerSettings.downmixEnabled
         val audioDownmix = when {
-            bluetoothOutput -> FfmpegAudioDownmix(
+            bluetoothOutput || tvStereo -> FfmpegAudioDownmix(
                 channels = AudioOutputChannels.CHANNELS_2_0,
                 normalize = !playerSettings.maintainOriginalAudioOnDownmix,
             )
@@ -647,7 +650,7 @@ private fun ExoPlayerSurface(
             audioAmplificationDbProvider = audioAmplificationDb::get,
             nightModeProvider = nightMode::get,
             audioDownmix = audioDownmix,
-            preferAppAudioDecoder = bluetoothOutput,
+            preferAppAudioDecoder = bluetoothOutput || tvStereo,
             centerMixLevelDbProvider = centerMixLevelDb::get,
             onFfmpegAudioRenderer = ffmpegAudioRenderer::set,
             shouldNormalizeCuePositionProvider = {

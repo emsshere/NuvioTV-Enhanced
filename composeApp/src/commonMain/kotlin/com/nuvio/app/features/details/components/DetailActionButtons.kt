@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.tvEntry
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -680,6 +681,7 @@ internal fun DetailIconAction(
         Box(
             modifier = Modifier
                 .size(size)
+                .tvEntry(true, null)
                 .combinedClickable(
                     onClick = onClick,
                     onLongClick = onLongClick,
@@ -732,6 +734,7 @@ private fun PlayButton(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .tvEntry(playEnabled, androidx.compose.runtime.remember { com.nuvio.app.ShieldEntry() })
                     .combinedClickable(
                         enabled = playEnabled,
                         onClick = {

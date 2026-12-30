@@ -174,7 +174,8 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     val fold = LocalFold.current?.takeIf { !isInPip }
     val videoModifier = if (fold != null) Modifier.fillMaxWidth().height(fold.top) else Modifier.fillMaxSize()
     val panelModifier = if (fold != null) Modifier.fillMaxSize().padding(top = fold.bottom) else Modifier.fillMaxSize()
-    val playbackGesturesEnabled = initialLoadCompleted && errorMessage == null
+    val shield = com.nuvio.app.LocalShieldNavigation.current
+    val playbackGesturesEnabled = !shield && initialLoadCompleted && errorMessage == null
 
     LaunchedEffect(activeSourceUrl, activeSourceAudioUrl, activeSourceHeaders, activeTorrentInfoHash) {
         val resolvingSourceUrl = activeSourceUrl
@@ -246,6 +247,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         }
     }
 
+    val remote = remember(activeVideoId) { ShieldTransport() }
     val keyboardFocusRequester = remember { FocusRequester() }
     val keyboardShortcutsEnabled = remember {
         derivedStateOf { !isAnyOverlayVisible && !playerControlsLocked && !isMiniPresentation }
@@ -265,11 +267,8 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             .padding(end = partyPanelInset)
             .clipToBounds()
             .onSizeChanged { layoutSize = it }
-            .playerKeyboardShortcuts(
-                focusRequester = keyboardFocusRequester,
-                enabledState = keyboardShortcutsEnabled,
-                onShortcutState = onKeyboardShortcut,
-            )
+            .then(if (shield) Modifier.shieldRemote(runtime, remote, keyboardFocusRequester, keyboardShortcutsEnabled)
+                else Modifier.playerKeyboardShortcuts(keyboardFocusRequester, keyboardShortcutsEnabled, onKeyboardShortcut))
             .playerSurfaceTapGestures(
                 layoutSize = layoutSize,
                 playbackGesturesEnabled = playbackGesturesEnabled,
@@ -454,7 +453,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             )
         }
 
-        RenderPlayerControls(
+        if (!shield || showParentalGuide) RenderPlayerControls(
             isEpisode = isEpisode,
             folded = fold != null,
             modifier = panelModifier,
@@ -495,6 +494,11 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 panelVisible = showPartyPanel && !isInPip,
             )
             RenderPlayerModals()
+            if (shield && !isInPip && keyboardShortcutsEnabled.value && errorMessage == null && !showPartyPanel) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                    ShieldTransportBar(remote)
+                }
+            }
         }
     }
 }

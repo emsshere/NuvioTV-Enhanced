@@ -178,7 +178,7 @@ internal fun AppGate(
     val shieldStartup = LocalShieldNavigation.current
     val gateScope = rememberCoroutineScope()
     var gateScreen by rememberSaveable { mutableStateOf(AppGateScreen.Loading.name) }
-    var introHoldElapsed by rememberSaveable { mutableStateOf(false) }
+    var introHoldElapsed by rememberSaveable { mutableStateOf(shieldStartup) }
     val playLaunchIntro = remember { !introHoldElapsed }
     LaunchedEffect(Unit) {
         kotlinx.coroutines.delay(if (playLaunchIntro) AppLaunchIntroMaxDurationMs else AppIntroMinDurationMs)
