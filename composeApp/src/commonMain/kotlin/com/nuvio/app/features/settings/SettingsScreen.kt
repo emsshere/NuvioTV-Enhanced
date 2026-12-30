@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.tvCategory
+
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.rememberScrollState
@@ -1024,8 +1026,11 @@ private fun TabletSettingsScreen(
 ) {
     var selectedCategory by rememberSaveable { mutableStateOf(SettingsCategory.Look.name) }
     val activeCategory = settingsCategoryForName(selectedCategory)
+    val tv = com.nuvio.app.LocalShieldTargets.current != null
+    val group = remember { com.nuvio.app.ShieldSettingsTargets() }
+    val buttons = remember { SettingsCategory.entries.map { androidx.compose.ui.focus.FocusRequester() } }
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val topOffset = max(statusBarPadding + 24.dp, 48.dp) + 64.dp
+    val topOffset = if (tv) 24.dp else max(statusBarPadding + 24.dp, 48.dp) + 64.dp
     val isCompactHeight = with(LocalDensity.current) {
         LocalWindowInfo.current.containerSize.height.toDp()
     } < 500.dp
@@ -1044,10 +1049,11 @@ private fun TabletSettingsScreen(
 
     val saveableStateHolder = rememberSaveableStateHolder()
 
+    androidx.compose.runtime.CompositionLocalProvider(com.nuvio.app.LocalShieldSettings provides if (tv) group else null) {
     Row(modifier = Modifier.fillMaxSize()) {
         Surface(
             modifier = Modifier
-                .width(280.dp)
+                .width(if (tv) 218.dp else 280.dp)
                 .fillMaxSize()
                 .appGlassBackdrop(RectangleShape),
             color = MaterialTheme.colorScheme.surface,
@@ -1072,8 +1078,15 @@ private fun TabletSettingsScreen(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                 Spacer(modifier = Modifier.height(10.dp))
-                SettingsCategory.entries.forEach { category ->
+                SettingsCategory.entries.forEachIndexed { index, category ->
                     SettingsSidebarItem(
+                        tvControl = if (!tv) null else Modifier.tvCategory(
+                            buttons[index], buttons.getOrNull(index - 1), buttons.getOrNull(index + 1),
+                            category == activeCategory,
+                        ) {
+                            selectedCategory = category.name
+                            if (page != SettingsPage.Root) onPageChange(SettingsPage.Root)
+                        },
                         label = stringResource(category.labelRes),
                         icon = category.icon,
                         selected = category == activeCategory,
@@ -1111,6 +1124,9 @@ private fun TabletSettingsScreen(
             }
 
             val listState = rememberLazyListState()
+            LaunchedEffect(activeCategory) {
+                if (tv && page == SettingsPage.Root) listState.scrollToItem(0)
+            }
             ScreenActivityEffect(listState) { screenActive ->
                 if (!screenActive) listState.stopScroll()
             }
@@ -1407,4 +1423,5 @@ private fun TabletSettingsScreen(
         }
         }
     }
+}
 }

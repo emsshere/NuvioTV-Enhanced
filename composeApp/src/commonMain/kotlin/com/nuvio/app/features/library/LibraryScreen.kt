@@ -1,5 +1,8 @@
 package com.nuvio.app.features.library
 
+import com.nuvio.app.tvSource
+import com.nuvio.app.tvLibraryPoster
+
 import com.nuvio.app.features.settings.librarySourceModeLabel
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.rounded.ArrowDropDown
@@ -1260,7 +1263,7 @@ private fun LibrarySourceSwitch(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
-            modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+            modifier = if (com.nuvio.app.LocalShieldNavigation.current) Modifier.weight(1f) else Modifier.weight(1f).horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1398,6 +1401,7 @@ private fun LibraryChip(
     Surface(
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
+            .tvSource(trailingIcon == Icons.Rounded.ArrowDropDown)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(18.dp),
         color = if (selected) colorScheme.primaryContainer else colorScheme.surfaceContainerLow,
@@ -2303,6 +2307,8 @@ private fun LazyListScope.librarySections(
                         item.toPosterPreview(releaseInfoFor, posterPattern)
                     }
                     HomePosterCard(
+                        modifier = Modifier.tvLibraryPoster(entry.globalKey,
+                            section.previewEntries.indexOf(entry), displaySections.indexOf(section)),
                         item = posterItem,
                         isWatched = WatchingState.isPosterWatched(
                             watchedKeys = watchedKeys,

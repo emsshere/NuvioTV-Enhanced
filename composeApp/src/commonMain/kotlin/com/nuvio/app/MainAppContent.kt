@@ -689,6 +689,7 @@ internal fun MainAppContent(
         if (ownsAppRuntime && rootContentReady) InAppLogger.info("App/Startup", "home ready")
     }
 
+    val shieldStartup = LocalShieldNavigation.current
     LaunchedEffect(appContentGeneration) {
         if (!ownsAppRuntime) return@LaunchedEffect
         InAppLogger.info("App/Runtime", "Starting main app runtime services")
@@ -699,7 +700,7 @@ internal fun MainAppContent(
         // flips initialHomeReady as soon as the first catalog section renders (often well under
         // 5s) so it always wins the race on its own. This just bounds how long a user can get
         // stuck on the loading screen if catalogs never resolve (e.g. every addon manifest fails).
-        kotlinx.coroutines.delay(5_000)
+        kotlinx.coroutines.delay(if (shieldStartup) 1250L else 5000L)
         if (!initialHomeReady) {
             initialHomeReady = true
             InAppLogger.info("App/Runtime", "Initial home ready (fallback timeout, catalogs still loading)")
@@ -2652,7 +2653,16 @@ internal fun MainAppContent(
                 onPendingChange = { pendingTrackingRemoval = it },
             )
 
-            NuvioStatusModal(
+            if (LocalShieldNavigation.current) {
+                if (showExitConfirmation) ShieldExit(
+                    title = stringResource(Res.string.app_exit_title),
+                    message = stringResource(Res.string.app_exit_message),
+                    yes = stringResource(Res.string.action_yes),
+                    no = stringResource(Res.string.action_no),
+                    dismiss = { showExitConfirmation = false },
+                    exit = { showExitConfirmation = false; platformExitApp() },
+                )
+            } else NuvioStatusModal(
                 title = stringResource(Res.string.app_exit_title),
                 message = stringResource(Res.string.app_exit_message),
                 isVisible = showExitConfirmation,

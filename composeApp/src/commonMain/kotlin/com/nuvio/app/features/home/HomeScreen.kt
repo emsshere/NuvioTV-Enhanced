@@ -1094,7 +1094,8 @@ fun HomeScreen(
     }
     val heroArtworkReady = shieldSeed != null || !showHeroSlot || homeUiState.heroItems.isEmpty() ||
         heroArtworkSettled || heroArtworkWaitElapsed
-    val initialContentReady = (hasRenderableHomeRows && heroArtworkReady) ||
+    val initialContentReady = (shieldTargets != null && continueWatchingPreferences.isVisible && continueWatchingItems.isNotEmpty()) ||
+        (hasRenderableHomeRows && heroArtworkReady) ||
         (showNoSources && !isInitialHomeContentLoading)
     var initialContentReported by remember { mutableStateOf(false) }
 

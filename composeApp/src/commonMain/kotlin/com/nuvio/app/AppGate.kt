@@ -175,6 +175,7 @@ internal fun AppGate(
         )
     }
 
+    val shieldStartup = LocalShieldNavigation.current
     val gateScope = rememberCoroutineScope()
     var gateScreen by rememberSaveable { mutableStateOf(AppGateScreen.Loading.name) }
     var introHoldElapsed by rememberSaveable { mutableStateOf(false) }
@@ -264,7 +265,7 @@ internal fun AppGate(
         } else {
             ProfileTransitionMinDurationMs
         }
-        kotlinx.coroutines.delay(minDuration)
+        kotlinx.coroutines.delay(if (shieldStartup) 160L else minDuration)
         profileTransitionMinDurationElapsed = true
     }
 
