@@ -107,6 +107,30 @@ import kotlinx.coroutines.launch
 
 open class MainActivity : AppCompatActivity() {
     private val startupScope = MainScope()
+    private val shieldKeys = com.nuvio.app.features.player.ShieldKeyDispatcher()
+    private val handledDowns = mutableSetOf<Int>()
+
+    // The native player surface can own focus before Compose receives its first key.
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        val code = event.keyCode
+        if (event.action == android.view.KeyEvent.ACTION_UP && handledDowns.remove(code)) return true
+        val handler = shieldKeys.handler ?: return super.dispatchKeyEvent(event)
+        if (event.action != android.view.KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(event)
+        if (event.repeatCount == 0) handledDowns.remove(code)
+        val key = when (code) {
+            android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER,
+            android.view.KeyEvent.KEYCODE_NUMPAD_ENTER -> androidx.compose.ui.input.key.Key.DirectionCenter
+            android.view.KeyEvent.KEYCODE_DPAD_UP -> androidx.compose.ui.input.key.Key.DirectionUp
+            android.view.KeyEvent.KEYCODE_DPAD_DOWN -> androidx.compose.ui.input.key.Key.DirectionDown
+            android.view.KeyEvent.KEYCODE_DPAD_LEFT -> androidx.compose.ui.input.key.Key.DirectionLeft
+            android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> androidx.compose.ui.input.key.Key.DirectionRight
+            else -> return super.dispatchKeyEvent(event)
+        }
+        if (event.repeatCount > 0 && code in handledDowns && key == androidx.compose.ui.input.key.Key.DirectionCenter) return true
+        if (!handler(key)) return super.dispatchKeyEvent(event)
+        handledDowns.add(code)
+        return true
+    }
     private var contentShown = false
     private var intentsReady = false
     private var launchAnimationLoading = false
@@ -256,6 +280,7 @@ open class MainActivity : AppCompatActivity() {
                         packageManager.hasSystemFeature("android.software.leanback")
                     CompositionLocalProvider(
                         LocalShieldNavigation provides isTv,
+                            com.nuvio.app.features.player.LocalShieldKeys provides if (isTv) shieldKeys else null,
                         LocalShieldQr provides { url: String ->
                             val matrix = com.google.zxing.qrcode.QRCodeWriter().encode(
                                 url, com.google.zxing.BarcodeFormat.QR_CODE, 1, 1

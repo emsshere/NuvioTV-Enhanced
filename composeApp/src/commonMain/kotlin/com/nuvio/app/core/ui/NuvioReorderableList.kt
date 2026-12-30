@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
+import com.nuvio.app.tvPassive
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -168,7 +169,7 @@ fun NuvioReorderableLazyColumn(
         val density = LocalDensity.current
         LazyColumn(
             state = state,
-            modifier = modifier,
+            modifier = modifier.tvPassive(),
             contentPadding = contentPadding,
             verticalArrangement = Arrangement.spacedBy(itemSpacing),
         ) {

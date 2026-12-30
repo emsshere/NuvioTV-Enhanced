@@ -98,6 +98,7 @@ import com.nuvio.app.core.ui.ArtworkBackdrop
 import com.nuvio.app.core.ui.LocalOnBackdrop
 import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.tvDetailBack
+import com.nuvio.app.tvPassive
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.verticalBarWidth
 import com.nuvio.app.core.ui.NuvioCardDepthSurface
@@ -1263,7 +1264,7 @@ fun MetaDetailsScreen(
                                     state = listState,
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .nestedScroll(heroStretchState.nestedScrollConnection)
+                                        .tvPassive().nestedScroll(heroStretchState.nestedScrollConnection)
                                         .zIndex(1f),
                                 ) {
                                     item(key = "detail-hero") {
@@ -2585,7 +2586,7 @@ private fun ConfiguredMetaSections(
                     onSaveLongClick = onSaveLongClick,
                     onPlayFromStartClick = onPlayFromStartClick,
                     onPlayExternallyClick = onPlayExternallyClick,
-                    iconActionRow = settings.iconActionRow,
+                    iconActionRow = com.nuvio.app.LocalShieldNavigation.current || settings.iconActionRow,
                     userRating = userRating,
                     onRateClick = onRateClick,
                 )

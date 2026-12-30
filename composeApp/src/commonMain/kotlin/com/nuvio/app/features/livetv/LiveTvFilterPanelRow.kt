@@ -1,5 +1,7 @@
 package com.nuvio.app.features.livetv
 
+import com.nuvio.app.tvPassive
+
 import com.nuvio.app.tvControl
 
 import androidx.compose.foundation.background
@@ -76,7 +78,7 @@ internal fun LiveTvFilterPanelRow(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier.horizontalScroll(rememberScrollState()),
+        modifier = modifier.tvPassive().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -296,7 +298,7 @@ private fun LiveTvCategoryOptionsSheet(
         // a list capped at a fixed 420dp, which overflowed any short viewport — landscape phones
         // and tablets clipped the bottom of the panel with no way to scroll to it.
         LazyColumn(
-            modifier = Modifier
+            modifier = Modifier.tvPassive()
                 .align(Alignment.CenterHorizontally)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                 .widthIn(max = tokens.components.sheetMaxWidth)

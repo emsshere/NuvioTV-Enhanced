@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.tvPassive
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -229,7 +231,7 @@ private fun FilterCategoryDialog(key: UsenetCriterion, options: List<FilterOptio
         )
         else -> DialogSurface(onDismissRequest = onDismiss, title = stringResource(key.titleRes)) {
             LazyColumn(
-                modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                modifier = Modifier.tvPassive().fillMaxWidth().weight(1f, fill = false),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(FilterField.entries) { entry ->
@@ -269,7 +271,7 @@ private fun FilterValuesDialog(title: String, hint: String, options: List<Filter
     DialogSurface(onDismissRequest = onDismiss, title = title, message = hint) {
         LazyColumn(
             state = rememberLazyListState(),
-            modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+            modifier = Modifier.tvPassive().fillMaxWidth().weight(1f, fill = false),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(options) { option ->
@@ -300,7 +302,7 @@ private fun <T> OrderDialog(title: String, items: List<T>, label: @Composable (T
     onReorder: (List<T>) -> Unit, onDismiss: () -> Unit) {
     DialogSurface(onDismissRequest = onDismiss, title = title) {
         LazyColumn(
-            modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+            modifier = Modifier.tvPassive().fillMaxWidth().weight(1f, fill = false),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             itemsIndexed(items) { index, item ->
@@ -416,7 +418,7 @@ private fun CriteriaDialog(options: List<UsenetCriterion>, selected: List<Usenet
     DialogSurface(onDismissRequest = onDismiss, title = stringResource(Res.string.usenet_sort_criteria),
         message = stringResource(Res.string.usenet_sort_criteria_hint)) {
         LazyColumn(
-            modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+            modifier = Modifier.tvPassive().fillMaxWidth().weight(1f, fill = false),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(options) { option ->

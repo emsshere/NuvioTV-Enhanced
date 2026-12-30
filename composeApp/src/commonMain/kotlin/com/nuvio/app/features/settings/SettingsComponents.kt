@@ -334,7 +334,7 @@ internal fun SettingsClickableRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .tvSettingsRow(enabled)
+            .tvSettingsRow(enabled, title)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = horizontalPadding, vertical = verticalPadding)
             .alpha(if (enabled) NuvioTokens.Opacity.visible else tokens.opacity.medium),
@@ -369,7 +369,7 @@ internal fun SettingsNavigationRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .tvSettingsRow(enabled)
+            .tvSettingsRow(enabled, title)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = horizontalPadding, vertical = verticalPadding)
             .alpha(if (enabled) NuvioTokens.Opacity.visible else tokens.opacity.medium),
@@ -451,7 +451,7 @@ internal fun SettingsSwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .tvSettingsRow(enabled)
+            .tvSettingsRow(enabled, title)
             .clickable(enabled = enabled) { onCheckedChange(!checked) }
             .padding(horizontal = horizontalPadding, vertical = verticalPadding),
         horizontalArrangement = Arrangement.Start,

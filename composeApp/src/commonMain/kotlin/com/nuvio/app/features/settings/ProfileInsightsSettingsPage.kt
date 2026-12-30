@@ -2,6 +2,8 @@
 
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.tvPassive
+
 import com.nuvio.app.tvControl
 
 import com.nuvio.app.core.ui.background.LocalAppBackgroundActive
@@ -897,7 +899,7 @@ private fun ProfileMetricPillRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .profileHorizontalEdgeFade(edgeInset)
-                    .horizontalScroll(rememberScrollState()),
+                    .tvPassive().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(ProfileMetricPillGap),
             ) {
                 Spacer(modifier = Modifier.width((edgeInset - ProfileMetricPillGap).coerceAtLeast(0.dp)))

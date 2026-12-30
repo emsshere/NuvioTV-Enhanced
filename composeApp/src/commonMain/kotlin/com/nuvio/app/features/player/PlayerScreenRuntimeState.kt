@@ -387,7 +387,9 @@ internal class PlayerScreenRuntime(
     var wasAutoSubtitleVolumeMuted by mutableStateOf(false)
     var autoSubtitleMuteActivationJob by mutableStateOf<Job?>(null)
 
-    val isAnyOverlayVisible: Boolean
+    val isAnyOverlayVisible: Boolean get() = showParentalGuide || hasInteractiveOverlay
+
+    val hasInteractiveOverlay: Boolean
         get() = showAudioModal ||
             showSubtitleModal ||
             showVideoSettingsModal ||
@@ -405,7 +407,6 @@ internal class PlayerScreenRuntime(
             showMatchPanel ||
             showLiveChannelsPanel ||
             showSubmitIntroModal ||
-            showParentalGuide ||
             episodeStreamsPanelState.showStreams
 
     var lastSyncedSettingsResizeMode: PlayerResizeMode? = null

@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.tvPassive
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -38,7 +40,7 @@ internal fun LanguageSelectionDialog(
         title = title,
     ) {
         LazyColumn(
-            modifier = Modifier
+            modifier = Modifier.tvPassive()
                 .fillMaxWidth()
                 .heightIn(max = 420.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -86,7 +88,7 @@ internal fun <T> SettingsChoiceDialog(
         )
         LazyColumn(
             state = listState,
-            modifier = Modifier
+            modifier = Modifier.tvPassive()
                 .fillMaxWidth()
                 .weight(1f, fill = false),
             verticalArrangement = Arrangement.spacedBy(8.dp),

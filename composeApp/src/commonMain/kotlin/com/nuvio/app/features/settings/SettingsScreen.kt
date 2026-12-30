@@ -422,7 +422,7 @@ fun SettingsScreen(
 
         if (isSelectedTab || page == SettingsPage.Root) {
             pageStateHolder.SaveableStateProvider("content") {
-                if (maxWidth >= 768.dp) {
+                if (com.nuvio.app.LocalShieldNavigation.current || maxWidth >= 768.dp) {
                     TabletSettingsScreen(
                         page = page,
                         scrollToTopRequests = scrollToTopRequests,
@@ -1029,7 +1029,8 @@ private fun TabletSettingsScreen(
 ) {
     var selectedCategory by rememberSaveable { mutableStateOf(SettingsCategory.Look.name) }
     val activeCategory = settingsCategoryForName(selectedCategory)
-    val tv = com.nuvio.app.LocalShieldTargets.current != null
+    val tv = com.nuvio.app.LocalShieldNavigation.current
+    val paneActive = LocalScreenActive.current
     val group = remember { com.nuvio.app.ShieldSettingsTargets() }
     val buttons = remember { SettingsCategory.entries.map { androidx.compose.ui.focus.FocusRequester() } }
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -1039,13 +1040,19 @@ private fun TabletSettingsScreen(
     } < 500.dp
     val sidebarTopOffset = if (isCompactHeight) max(statusBarPadding + 12.dp, 24.dp) else topOffset
 
-    LaunchedEffect(page) {
-        if (page.opensInlineOnTablet) {
+    LaunchedEffect(page, activeCategory, paneActive) {
+        if (page.opensInlineOnTablet && activeCategory != page.category) {
             selectedCategory = page.category.name
-            if (tv) {
-                androidx.compose.runtime.withFrameNanos { }
-                runCatching { group.pane.requestFocus() }
-            }
+            return@LaunchedEffect
+        }
+        if (!tv || !paneActive) return@LaunchedEffect
+        val wasNested = group.previous.isNotEmpty() && group.previous != SettingsPage.Root.name
+        group.previous = page.name
+        group.pageKey = activeCategory.name + "/" + page.name
+        if (!wasNested && page == SettingsPage.Root) return@LaunchedEffect
+        repeat(24) {
+            androidx.compose.runtime.withFrameNanos { }
+            if (group.enter() || (it >= 6 && runCatching { group.pane.requestFocus() }.getOrDefault(false))) return@LaunchedEffect
         }
     }
 
@@ -1133,7 +1140,7 @@ private fun TabletSettingsScreen(
 
             val listState = rememberLazyListState()
             LaunchedEffect(activeCategory) {
-                if (tv && page == SettingsPage.Root) listState.scrollToItem(0)
+                if (tv && page == SettingsPage.Root && group.history[activeCategory.name + "/" + page.name] == null) listState.scrollToItem(0)
             }
             ScreenActivityEffect(listState) { screenActive ->
                 if (!screenActive) listState.stopScroll()

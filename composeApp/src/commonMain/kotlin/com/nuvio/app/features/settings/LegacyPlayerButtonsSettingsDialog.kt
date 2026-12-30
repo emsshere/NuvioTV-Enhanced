@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.tvPassive
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -88,7 +90,7 @@ internal fun <B : Enum<B>> LegacyPlayerButtonsSettingsDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = 460.dp)
-                .verticalScroll(rememberScrollState()),
+                .tvPassive().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             LegacyPlayerButtonsEditorContent(

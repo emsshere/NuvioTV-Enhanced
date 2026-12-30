@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.tvPassive
+
 import com.nuvio.app.tvControl
 
 import androidx.compose.foundation.BorderStroke
@@ -203,7 +205,7 @@ private fun DebugLogFilterRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(horizontalScrollState),
+                .tvPassive().horizontalScroll(horizontalScrollState),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             options.forEach { option ->
@@ -261,8 +263,8 @@ private fun DebugLogTextPanel(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = if (isTablet) 320.dp else 260.dp, max = if (isTablet) 560.dp else 420.dp)
-                .horizontalScroll(horizontalScrollState)
-                .verticalScroll(verticalScrollState)
+                .tvPassive().horizontalScroll(horizontalScrollState)
+                .tvPassive().verticalScroll(verticalScrollState)
                 .padding(horizontal = if (isTablet) 20.dp else 16.dp, vertical = 16.dp),
         ) {
             Text(

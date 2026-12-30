@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.tvPassive
+
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -253,7 +255,7 @@ private fun TabBarBehaviorBottomSheet(
         sheetState = sheetState,
     ) {
         LazyColumn(
-            modifier = Modifier
+            modifier = Modifier.tvPassive()
                 .fillMaxWidth()
                 .padding(bottom = 16.dp),
         ) {

@@ -27,16 +27,20 @@ import com.nuvio.app.features.profiles.*
 internal val LocalShieldNavigation = staticCompositionLocalOf { false }
 internal val LocalShieldTargets = staticCompositionLocalOf<ShieldTargets?> { null }
 
+internal val LocalShieldRatingItem = compositionLocalOf<com.nuvio.app.features.home.MetaPreview?> { null }
 internal val LocalShieldCoverFocus = compositionLocalOf { false }
 
 internal data class ShieldPreview(
     val title: String, val art: String?, val subtitle: String?,
     val description: String? = null, val logo: String? = null,
     val resume: com.nuvio.app.features.watchprogress.ContinueWatchingItem? = null,
+    val catalog: com.nuvio.app.features.home.MetaPreview? = null,
 )
 internal class ShieldTargets {
     val rail = AppScreenTab.entries.associateWith { FocusRequester() }
     val content = FocusRequester()
+    var currentTab by mutableStateOf(AppScreenTab.Home)
+    var live: FocusRequester? = null
     var search: FocusRequester? = null
     var category: FocusRequester? = null
     var source: FocusRequester? = null
@@ -71,6 +75,7 @@ internal class ShieldTargets {
         requester != null && runCatching { requester.requestFocus() }.getOrDefault(false)
 
     fun enter(tab: AppScreenTab): Boolean {
+        if (tab == AppScreenTab.LiveTv && focus(live)) return true
         if (tab == AppScreenTab.Settings) return focus(category)
         if (tab == AppScreenTab.Library) return (libraryLast != null && focusLibrary()) || focus(source) || focusLibrary()
         if (tab == AppScreenTab.Search && focus(search)) return true
@@ -94,6 +99,7 @@ internal fun ShieldRail(
     val avatars by AvatarRepository.avatars.collectAsState()
     val active = profileState.activeProfile
     val accent = MaterialTheme.colorScheme.primary
+    SideEffect { nav.currentTab = selected }
     val width = if (nav.expanded) 198.dp else 64.dp
     val showText = nav.expanded
     val avatar = remember { FocusRequester() }
@@ -197,7 +203,7 @@ internal fun ShieldTile(
     val poster = id.startsWith("catalog:")
     val scale = if (focused) 1.02f else 1f
     LaunchedEffect(focused, preview) {
-        if (focused && nav != null && nav.last == id) nav.preview = preview
+        if (focused && nav != null && nav.currentTab == AppScreenTab.Home && nav.last == id) nav.preview = preview
     }
     DisposableEffect(nav, id, click != null) {
         if (click != null) nav?.cards?.put(id, target)
@@ -209,14 +215,14 @@ internal fun ShieldTile(
             .focusRequester(target)
             .onFocusChanged {
                 focused = it.isFocused
-                if (focused && nav != null) {
+                if (focused && nav != null && nav.currentTab == AppScreenTab.Home) {
                     nav.last = id
                     nav.preview = preview
                 }
             }
             .onPreviewKeyEvent {
                 first && it.type == KeyEventType.KeyDown && it.key == Key.DirectionLeft &&
-                    nav?.focus(nav.rail[AppScreenTab.Home]) == true
+                    nav?.focus(nav.rail[nav.currentTab]) == true
             }
             .then(if (focused && !poster) Modifier.border(4.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(14.dp)) else Modifier)
             .combinedClickable(enabled = click != null, onClick = { click?.invoke() }, onLongClick = hold)
@@ -231,17 +237,17 @@ internal fun ShieldBanner(item: ShieldPreview, height: androidx.compose.ui.unit.
         kotlinx.coroutines.delay(60)
         displayed = item
     }
-    val info = remember(displayed) {
+    val type = displayed.resume?.parentMetaType ?: displayed.catalog?.type.orEmpty()
+    val id = displayed.resume?.parentMetaId ?: displayed.catalog?.id.orEmpty()
+    val meta = shieldMetadata(type, id, displayed.catalog?.imdbRating)
+    val rating = shieldRatings(displayed.catalog, meta)
+    val info = remember(displayed, meta) {
         val row = displayed.resume
-        val meta = row?.let {
-            com.nuvio.app.features.details.MetaDetailsRepository.peek(it.parentMetaType, it.parentMetaId)
-        }
         val episode = meta?.videos?.firstOrNull { it.id == row?.videoId }
         val line = listOfNotNull(
             if (row?.seasonNumber != null && row.episodeNumber != null) "S${row.seasonNumber} E${row.episodeNumber}" else null,
             row?.episodeTitle ?: episode?.title,
             meta?.genres?.firstOrNull(), meta?.releaseInfo, displayed.subtitle,
-            meta?.imdbRating?.takeIf { it.isNotBlank() }?.let { "IMDb $it" },
         ).filter { it.isNotBlank() }.distinct().joinToString("  ·  ")
         displayed.copy(art = row?.background ?: meta?.background ?: displayed.art,
             logo = displayed.logo ?: meta?.logo, subtitle = line,
@@ -264,8 +270,10 @@ internal fun ShieldBanner(item: ShieldPreview, height: androidx.compose.ui.unit.
                 fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!info.subtitle.isNullOrBlank()) Text(info.subtitle.orEmpty(), color = Color.White,
                 fontSize = 14.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (rating.isNotEmpty()) Text(rating, color = Color(0xFFFFDC81), fontWeight = FontWeight.Bold,
+                fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             info.description?.let { Text(it, color = Color(0xFFE2E3EA), fontSize = 15.sp,
-                lineHeight = 19.sp, maxLines = if (height < 195.dp) 2 else 3, overflow = TextOverflow.Ellipsis) }
+                lineHeight = 19.sp, maxLines = if (height < 195.dp && rating.isNotEmpty()) 1 else if (height < 215.dp) 2 else 3, overflow = TextOverflow.Ellipsis) }
         }
     }
 }
@@ -278,6 +286,15 @@ internal fun shieldPosterAction(click: (() -> Unit)?, hold: (() -> Unit)?): Modi
 internal class ShieldSettingsTargets {
     val pane = FocusRequester()
     val rows = linkedSetOf<FocusRequester>()
+    val labels = mutableMapOf<FocusRequester, String>()
+    val history = mutableMapOf<String, String>()
+    var pageKey = ""
+    var previous = ""
+    fun enter(): Boolean {
+        val wanted = history[pageKey]
+        val target = rows.firstOrNull { labels[it] == wanted } ?: rows.firstOrNull() ?: return false
+        return runCatching { target.requestFocus() }.getOrDefault(false)
+    }
     var category: FocusRequester? = null
 }
 internal val LocalShieldSettings = staticCompositionLocalOf<ShieldSettingsTargets?> { null }
@@ -298,15 +315,21 @@ internal fun Modifier.tvHighlight(): Modifier {
 }
 
 @Composable
-internal fun Modifier.tvSettingsRow(enabled: Boolean): Modifier {
+internal fun Modifier.tvSettingsRow(enabled: Boolean, label: String = ""): Modifier {
     if (!LocalShieldNavigation.current || !enabled) return this
     val group = LocalShieldSettings.current
     val target = remember { FocusRequester() }
-    DisposableEffect(target, group) {
+    DisposableEffect(target, group, label) {
         group?.rows?.add(target)
-        onDispose { group?.rows?.remove(target) }
+        group?.labels?.put(target, label)
+        onDispose {
+            group?.rows?.remove(target)
+            group?.labels?.remove(target)
+        }
     }
-    return this.focusRequester(target).onPreviewKeyEvent {
+    return this.focusRequester(target).onFocusChanged {
+        if (it.isFocused && group != null) group.history[group.pageKey] = label
+    }.onPreviewKeyEvent {
         it.type == KeyEventType.KeyDown && it.key == Key.DirectionLeft &&
             group?.category?.requestFocus() == true
     }.tvHighlight()
@@ -317,8 +340,8 @@ internal fun Modifier.tvCategory(
     target: FocusRequester, previous: FocusRequester?, next: FocusRequester?,
     selected: Boolean, choose: () -> Unit,
 ): Modifier {
-    val nav = LocalShieldTargets.current ?: return this
-    val group = LocalShieldSettings.current ?: return this
+    val nav = LocalShieldTargets.current ?: return this.tvHighlight().clickable { choose() }
+    val group = LocalShieldSettings.current ?: return this.tvHighlight().clickable { choose() }
     val scope = rememberCoroutineScope()
     DisposableEffect(selected, nav, target, group) {
         if (selected) {
@@ -335,7 +358,7 @@ internal fun Modifier.tvCategory(
         scope.launch {
             repeat(12) {
                 withFrameNanos { }
-                if (group.rows.toList().any { nav.focus(it) } || nav.focus(group.pane)) return@launch
+                if (group.enter() || (it >= 5 && nav.focus(group.pane))) return@launch
             }
         }
     }
@@ -404,18 +427,31 @@ internal fun Modifier.tvDetailBack(targets: ShieldDetails?): Modifier {
 }
 
 @Composable
-internal fun Modifier.tvDetailButton(play: Boolean, enabled: Boolean = true): Modifier {
-    val targets = LocalShieldDetails.current
-    if (targets == null || !enabled) return this
+internal fun Modifier.tvDetailButton(play: Boolean, enabled: Boolean = true, activate: (() -> Unit)? = null): Modifier {
+    if (!LocalShieldNavigation.current || !enabled) return this
+    val targets = LocalShieldDetails.current ?: return this.tvHighlight()
     val target = remember(targets, play) { if (play) targets.play else FocusRequester() }
     DisposableEffect(target) {
         if (!play) targets.actions.add(target)
         onDispose { targets.actions.remove(target) }
     }
-    return focusRequester(target).onPreviewKeyEvent {
-        if (it.type != KeyEventType.KeyDown) false else when (it.key) {
+    var pressed by remember(target) { mutableStateOf(false) }
+    return focusRequester(target).onFocusChanged { if (!it.isFocused) pressed = false }.onPreviewKeyEvent {
+        if (activate != null && (it.key == Key.DirectionCenter || it.key == Key.Enter || it.key == Key.NumPadEnter)) {
+            if (it.type == KeyEventType.KeyDown) pressed = true
+            else if (it.type == KeyEventType.KeyUp && pressed) {
+                pressed = false
+                activate()
+            }
+            true
+        } else if (it.type != KeyEventType.KeyDown) false else when (it.key) {
             Key.DirectionUp -> if (play) targets.focus(targets.back) else targets.focus(targets.play)
-            Key.DirectionDown -> play && targets.focus(targets.actions.firstOrNull())
+            Key.DirectionDown -> play && targets.actions.toList().any { targets.focus(it) }
+            Key.DirectionLeft, Key.DirectionRight -> {
+                val actions = targets.actions.toList()
+                val index = actions.indexOf(target)
+                !play && index >= 0 && targets.focus(actions.getOrNull(index + if (it.key == Key.DirectionLeft) -1 else 1))
+            }
             else -> false
         }
     }.tvEntry(enabled, if (play) targets.entry else null)
@@ -524,4 +560,54 @@ internal fun Modifier.tvPanel(): Modifier = composed {
         }
     }
     this.focusRequester(pane).focusGroup()
+}
+
+@Composable
+internal fun Modifier.tvLiveTab(selected: Boolean): Modifier {
+    val nav = LocalShieldTargets.current ?: return this
+    val tab = remember { FocusRequester() }
+    DisposableEffect(nav, selected, tab) {
+        if (selected) nav.live = tab
+        onDispose { if (nav.live === tab) nav.live = null }
+    }
+    return focusRequester(tab)
+}
+
+@Composable
+internal fun shieldMetadata(type: String, id: String, imdb: String?): com.nuvio.app.features.details.MetaDetails? {
+    val repo = com.nuvio.app.features.details.MetaDetailsRepository
+    var details by remember(type, id) { mutableStateOf(repo.peek(type, id)) }
+    LaunchedEffect(type, id, imdb) {
+        if (type.isBlank() || id.isBlank()) return@LaunchedEffect
+        kotlinx.coroutines.delay(360)
+        try {
+            val settings = com.nuvio.app.features.mdblist.MdbListSettingsRepository.snapshot()
+            val base = details ?: if (imdb.isNullOrBlank() || settings.isActive) repo.fetch(type, id) else null
+            details = base
+            val service = com.nuvio.app.features.mdblist.MdbListMetadataService
+            if (base != null && base.externalRatings.isEmpty() && service.shouldFetchForMeta(base, id, settings)) {
+                details = service.enrichMeta(base, id, settings)
+            }
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            // Keep the catalog metadata when a provider is offline.
+        }
+    }
+    return details
+}
+
+internal fun shieldRatings(item: com.nuvio.app.features.home.MetaPreview?, meta: com.nuvio.app.features.details.MetaDetails?): String {
+    val ratings = linkedMapOf<String, String>()
+    (meta?.imdbRating ?: item?.imdbRating)?.takeIf { it.isNotBlank() }?.let { ratings["IMDb"] = it }
+    for (score in meta?.externalRatings.orEmpty() + item?.externalRatings.orEmpty()) {
+        val label = when (score.source.lowercase()) {
+            "imdb" -> "IMDb"
+            "tomatoes" -> "RT"
+            "metacritic" -> "Metacritic"
+            else -> score.source.uppercase()
+        }
+        if (label !in ratings) ratings[label] = score.value.toString().removeSuffix(".0")
+    }
+    return ratings.entries.take(4).joinToString("   ·   ") { it.key + " " + it.value }
 }

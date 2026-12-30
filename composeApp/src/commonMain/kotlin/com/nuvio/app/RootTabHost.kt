@@ -87,7 +87,7 @@ private fun RootTabPane(
             Box(
                 Modifier.fillMaxSize()
                     .graphicsLayer()
-                    .focusProperties { canFocus = active }
+                    .then(if (active && LocalShieldNavigation.current) Modifier else Modifier.focusProperties { canFocus = active })
                     .pointerInput(active) {
                         if (!active) {
                             awaitPointerEventScope {

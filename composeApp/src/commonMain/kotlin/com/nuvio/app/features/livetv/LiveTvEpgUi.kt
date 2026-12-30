@@ -3,6 +3,7 @@ package com.nuvio.app.features.livetv
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import com.nuvio.app.tvControl
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -131,7 +132,7 @@ internal fun LiveTvEpgNowNext(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.tvControl().clickable(onClick = onClick) else Modifier)
             .padding(vertical = 2.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -326,7 +327,7 @@ private fun LiveTvEpgProgramRow(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(if (hasDescription) Modifier.clickable { expanded = !expanded } else Modifier)
+                .then(if (hasDescription) Modifier.tvControl().clickable { expanded = !expanded } else Modifier)
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {

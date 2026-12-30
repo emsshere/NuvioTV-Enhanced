@@ -1,6 +1,8 @@
 package com.nuvio.app.core.ui
 
 import com.nuvio.app.tvControl
+import com.nuvio.app.tvPanel
+import com.nuvio.app.tvPassive
 
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -114,7 +116,7 @@ fun NuvioModalBottomSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
+                    .tvPassive().verticalScroll(rememberScrollState()),
                 content = content,
             )
         }
@@ -155,7 +157,7 @@ fun NuvioModalBottomSheet(
                 Column(
                     modifier = modifier
                         .padding(NuvioTokens.Space.s10)
-                        .appGlassBackdrop(SheetShape)
+                        .tvPanel().appGlassBackdrop(SheetShape)
                         .clip(SheetShape)
                         .nuvioSheetSurface(
                             backdrop = sheetBackdrop?.backdrop,

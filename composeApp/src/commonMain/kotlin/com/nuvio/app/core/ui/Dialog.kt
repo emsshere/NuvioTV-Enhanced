@@ -1,6 +1,8 @@
 package com.nuvio.app.core.ui
 
 import com.nuvio.app.tvControl
+import com.nuvio.app.tvPanel
+import com.nuvio.app.tvPassive
 
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -73,7 +75,7 @@ fun DialogSurface(
         ) {
             Column(
                 modifier = Modifier
-                    .then(if (scrollContent) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                    .tvPanel().then(if (scrollContent) Modifier.tvPassive().verticalScroll(rememberScrollState()) else Modifier)
                     .padding(tokens.spacing.dialogPadding),
                 verticalArrangement = Arrangement.spacedBy(tokens.spacing.listGap),
             ) {

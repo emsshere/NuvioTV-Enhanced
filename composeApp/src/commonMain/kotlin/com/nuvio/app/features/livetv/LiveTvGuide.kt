@@ -3,6 +3,8 @@ package com.nuvio.app.features.livetv
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import com.nuvio.app.tvControl
+import com.nuvio.app.tvPassive
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -73,7 +75,7 @@ internal fun LiveTvGuideTimeRuler(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .horizontalScroll(scrollState),
+                .tvPassive().horizontalScroll(scrollState),
         ) {
             Box(
                 modifier = Modifier
@@ -158,7 +160,7 @@ private fun LiveTvGuideRow(
                 .width(LiveTvGuideChannelColumnWidth)
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(10.dp))
-                .clickable(onClick = onChannelClick)
+                .tvControl().clickable(onClick = onChannelClick)
                 .padding(end = 6.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -201,7 +203,7 @@ private fun LiveTvGuideRow(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .horizontalScroll(scrollState),
+                .tvPassive().horizontalScroll(scrollState),
         ) {
             Box(
                 modifier = Modifier
@@ -223,7 +225,7 @@ private fun LiveTvGuideRow(
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(10.dp))
                             .background(if (airing) tokens.colors.overlaySelected else LiveTvTileColor)
-                            .clickable { onProgramClick(program) }
+                            .tvControl().clickable { onProgramClick(program) }
                             .padding(horizontal = 8.dp, vertical = 6.dp),
                         verticalArrangement = Arrangement.Center,
                     ) {

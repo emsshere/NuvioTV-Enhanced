@@ -2,6 +2,10 @@ package com.nuvio.app.features.home.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +15,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -138,6 +143,12 @@ private fun PosterGridTile(
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
 ) {
+    val tv = com.nuvio.app.LocalShieldNavigation.current
+    val focused = remember(item.id, item.type) { androidx.compose.runtime.mutableStateOf(false) }
+    val reveal = remember { BringIntoViewRequester() }
+    androidx.compose.runtime.LaunchedEffect(focused.value) {
+        if (tv && focused.value) reveal.bringIntoView()
+    }
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -146,6 +157,10 @@ private fun PosterGridTile(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(item.posterShape.posterGridAspectRatio())
+                .then(if (tv) Modifier.bringIntoViewRequester(reveal)
+                    .onFocusChanged { focused.value = it.isFocused } else Modifier)
+                .then(if (focused.value) Modifier.border(4.dp, MaterialTheme.colorScheme.primary,
+                    RoundedCornerShape(cornerRadiusDp.dp)) else Modifier)
                 .clip(RoundedCornerShape(cornerRadiusDp.dp))
                 .background(MaterialTheme.colorScheme.surface)
                 .nuvioCardDepth(
@@ -185,6 +200,18 @@ private fun PosterGridTile(
                 isWatched = isWatched,
                 isInLibrary = LocalLibraryMembershipLookup.current.contains(item.id, item.type),
             )
+            if (focused.value) {
+                val meta = com.nuvio.app.shieldMetadata(item.type, item.id, item.imdbRating)
+                val rating = com.nuvio.app.shieldRatings(item, meta)
+                if (rating.isNotEmpty()) Text(
+                    rating, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(6.dp)
+                        .background(androidx.compose.ui.graphics.Color(0xE0101018), RoundedCornerShape(6.dp))
+                        .padding(4.dp),
+                    color = androidx.compose.ui.graphics.Color.White,
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
         }
         if (!hideLabels) {
             Text(

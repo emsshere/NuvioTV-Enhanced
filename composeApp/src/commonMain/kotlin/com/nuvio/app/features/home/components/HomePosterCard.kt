@@ -29,21 +29,23 @@ fun HomePosterCard(
     val images = item.homePosterImages(posterCardStyle, useLandscapeBackdropMode)
 
     val shield = com.nuvio.app.LocalShieldNavigation.current && onClick != null
-    NuvioPosterCard(
-        title = item.name,
-        imageUrl = images.imageUrl,
-        modifier = if (shield) modifier.then(com.nuvio.app.shieldPosterAction(onClick, onLongClick)) else modifier,
-        fallbackImageUrl = images.fallbackImageUrl,
-        shape = images.shape,
-        detailLine = if (isLandscapeMode || posterCardStyle.hideLabelsEnabled) null else item.releaseInfo?.let { formatReleaseDateForDisplay(it) },
-        showTitleBelow = !posterCardStyle.hideLabelsEnabled,
-        bottomLeftLogoUrl = if (isLandscapeMode && showLandscapeOverlay && effectiveLandscapePoster.isNullOrBlank()) item.logo else null,
-        bottomLeftText = if (isLandscapeMode && showLandscapeOverlay && effectiveLandscapePoster.isNullOrBlank() && item.logo.isNullOrBlank() && !posterCardStyle.hideLabelsEnabled) item.name else null,
-        isWatched = isWatched,
-        isInLibrary = isInLibrary ?: LocalLibraryMembershipLookup.current.contains(item.id, item.type),
-        onClick = if (shield) null else onClick,
-        onLongClick = if (shield) null else onLongClick,
-    )
+    androidx.compose.runtime.CompositionLocalProvider(com.nuvio.app.LocalShieldRatingItem provides item) {
+        NuvioPosterCard(
+            title = item.name,
+            imageUrl = images.imageUrl,
+            modifier = if (shield) modifier.then(com.nuvio.app.shieldPosterAction(onClick, onLongClick)) else modifier,
+            fallbackImageUrl = images.fallbackImageUrl,
+            shape = images.shape,
+            detailLine = if (isLandscapeMode || posterCardStyle.hideLabelsEnabled) null else item.releaseInfo?.let { formatReleaseDateForDisplay(it) },
+            showTitleBelow = !posterCardStyle.hideLabelsEnabled,
+            bottomLeftLogoUrl = if (isLandscapeMode && showLandscapeOverlay && effectiveLandscapePoster.isNullOrBlank()) item.logo else null,
+            bottomLeftText = if (isLandscapeMode && showLandscapeOverlay && effectiveLandscapePoster.isNullOrBlank() && item.logo.isNullOrBlank() && !posterCardStyle.hideLabelsEnabled) item.name else null,
+            isWatched = isWatched,
+            isInLibrary = isInLibrary ?: LocalLibraryMembershipLookup.current.contains(item.id, item.type),
+            onClick = if (shield) null else onClick,
+            onLongClick = if (shield) null else onLongClick,
+        )
+    }
 }
 
 internal data class HomePosterImages(

@@ -3,6 +3,7 @@ package com.nuvio.app.features.livetv
 import com.nuvio.app.tvPassive
 
 import com.nuvio.app.tvControl
+import com.nuvio.app.tvLiveTab
 
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Animatable
@@ -583,7 +584,7 @@ fun LiveTvScreen(
                             NuvioIconActionButton(
                                 icon = Icons.Rounded.Refresh,
                                 contentDescription = stringResource(Res.string.action_retry),
-                                modifier = Modifier.graphicsLayer { rotationZ = refreshRotation() },
+                                modifier = Modifier.tvLiveTab(!uiState.hasPlaylist).graphicsLayer { rotationZ = refreshRotation() },
                                 onClick = {
                                     if (isSectionRefreshing) return@NuvioIconActionButton
                                     pendingRefreshSection = section
@@ -1152,7 +1153,7 @@ private fun LiveTvSectionTabs(
             Column(
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
-                    .tvControl().clickable { onSelected(item) }
+                    .tvLiveTab(isSelected).tvControl().clickable { onSelected(item) }
                     .padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -1299,7 +1300,7 @@ private fun LiveTvSearchField(
                         tint = MaterialTheme.nuvio.colors.textMuted,
                     )
                 } else {
-                    IconButton(onClick = { onQueryChange("") }) {
+                    IconButton(modifier = Modifier.tvControl(), onClick = { onQueryChange("") }) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
                             contentDescription = null,
@@ -1711,7 +1712,7 @@ private fun LiveTvChannelCard(
                     )
                 }
             }
-            IconButton(onClick = onFavoriteClick) {
+            IconButton(modifier = Modifier.tvControl(), onClick = onFavoriteClick) {
                 Icon(
                     imageVector = if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                     contentDescription = null,

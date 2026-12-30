@@ -1073,7 +1073,7 @@ fun HomeScreen(
         continueWatchingItems.firstOrNull()?.takeIf { continueWatchingPreferences.isVisible }?.let {
             com.nuvio.app.ShieldPreview(it.title, it.background ?: it.poster ?: it.imageUrl, null, it.pauseDescription, it.logo, it)
         } ?: homeUiState.sections.firstNotNullOfOrNull { it.items.firstOrNull() }?.let {
-            com.nuvio.app.ShieldPreview(it.name, it.banner ?: it.landscapePoster ?: it.poster, it.releaseInfo, it.description, it.logo)
+            com.nuvio.app.ShieldPreview(it.name, it.banner ?: it.landscapePoster ?: it.poster, it.releaseInfo, it.description, it.logo, catalog = it)
         }
     val showHeroSlot = shouldShowHomeHeroSlot(
         heroEnabled = homeSettingsUiState.heroEnabled,

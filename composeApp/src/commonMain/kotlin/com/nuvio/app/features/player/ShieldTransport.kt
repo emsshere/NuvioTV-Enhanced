@@ -24,6 +24,36 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.PlatformBackHandler
 
+internal class ShieldKeyDispatcher {
+    var handler: ((Key) -> Boolean)? = null
+}
+
+internal val LocalShieldKeys = staticCompositionLocalOf<ShieldKeyDispatcher?> { null }
+
+@Composable
+internal fun PlayerScreenRuntime.BindShieldRemote(remote: ShieldTransport, enabled: State<Boolean>) {
+    val dispatcher = LocalShieldKeys.current ?: return
+    DisposableEffect(dispatcher, remote, this) {
+        val handler: (Key) -> Boolean = { key ->
+            if (showParentalGuide && !hasInteractiveOverlay && !showPartyPanel && !showPartyChat &&
+                !showSwitchEngineConfirm && !showSubtitleSyncByEar && !playerControlsLocked && !isMiniPresentation && errorMessage == null) {
+                showParentalGuide = false
+                controlsVisible = true
+                controlsActivityTick++
+                remote.timeline = false
+                remote.button = 0
+                true
+            } else if (!enabled.value || errorMessage != null || showPartyPanel || isMiniPresentation) false
+            else {
+                navigate(remote, key, key == Key.DirectionCenter)
+                true
+            }
+        }
+        dispatcher.handler = handler
+        onDispose { if (dispatcher.handler === handler) dispatcher.handler = null }
+    }
+}
+
 internal class ShieldTransport {
     var button by mutableStateOf(0)
     var timeline by mutableStateOf(false)

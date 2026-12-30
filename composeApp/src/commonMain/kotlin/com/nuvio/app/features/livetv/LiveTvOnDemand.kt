@@ -2,6 +2,8 @@ package com.nuvio.app.features.livetv
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import com.nuvio.app.tvControl
+import com.nuvio.app.tvPassive
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -330,7 +332,7 @@ internal fun LiveTvOnDemandControls(
                 Row(
                     modifier = Modifier
                         .weight(1f)
-                        .horizontalScroll(rememberScrollState())
+                        .tvPassive().horizontalScroll(rememberScrollState())
                         .padding(horizontal = LiveTvScreenHorizontalPadding),
                     horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
                 ) {
@@ -402,7 +404,7 @@ private fun LiveTvVodPosterCell(
     Column(
         modifier = modifier
             .clip(tokens.shapes.compactCard)
-            .clickable(onClick = onClick)
+            .tvControl().clickable(onClick = onClick)
             .padding(bottom = 4.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -565,7 +567,7 @@ internal fun LiveTvSeriesSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
+                            .tvPassive().horizontalScroll(rememberScrollState())
                             .padding(horizontal = 20.dp),
                         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
                     ) {

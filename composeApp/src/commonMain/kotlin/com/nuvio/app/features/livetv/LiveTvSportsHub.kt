@@ -2,6 +2,7 @@ package com.nuvio.app.features.livetv
 
 import com.nuvio.app.core.ui.nuvioScreenSideBleed
 import androidx.compose.foundation.clickable
+import com.nuvio.app.tvControl
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -401,7 +402,7 @@ internal fun LiveTvGroupHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .tvControl().clickable(onClick = onClick)
             .heightIn(min = 52.dp)
             .padding(start = 12.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -596,7 +597,7 @@ private fun SportsTeamRow(team: LiveTvSportsTeam, isFollowed: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { LiveTvSportsFollows.toggleTeam(team) }
+            .tvControl().clickable { LiveTvSportsFollows.toggleTeam(team) }
             .padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),

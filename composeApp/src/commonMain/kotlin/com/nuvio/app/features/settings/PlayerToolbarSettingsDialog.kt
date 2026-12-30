@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.tvPassive
+
 import com.nuvio.app.tvControl
 
 import androidx.compose.foundation.background
@@ -166,7 +168,7 @@ internal fun PlayerToolbarEditorContent(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
+                    .tvPassive().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 if (noteText != null) {
@@ -210,7 +212,7 @@ internal fun PlayerToolbarEditorContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState()),
+                        .tvPassive().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     layout.entries.forEachIndexed { index, entry ->

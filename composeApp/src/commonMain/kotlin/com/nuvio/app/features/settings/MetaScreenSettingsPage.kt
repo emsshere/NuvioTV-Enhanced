@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.tvPassive
+
 import com.nuvio.app.tvControl
 
 import androidx.compose.animation.AnimatedVisibility
@@ -308,7 +310,7 @@ private fun MetaSectionReorderableList(
     }
 
     LazyColumn(
-        modifier = Modifier
+        modifier = Modifier.tvPassive()
             .fillMaxWidth()
             .heightIn(max = if (isTablet) 820.dp else 640.dp),
         state = lazyListState,

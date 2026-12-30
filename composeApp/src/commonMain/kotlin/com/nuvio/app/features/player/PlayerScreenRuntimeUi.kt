@@ -249,13 +249,15 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
 
     val remote = remember(activeVideoId) { ShieldTransport() }
     val keyboardFocusRequester = remember { FocusRequester() }
-    val keyboardShortcutsEnabled = remember {
+    val keyboardShortcutsEnabled = remember(runtime, shield) {
         derivedStateOf { !isAnyOverlayVisible && !playerControlsLocked && !isMiniPresentation &&
             (!shield || !(showPartyPanel || showPartyChat || showSwitchEngineConfirm || showSubtitleSyncByEar)) }
     }
     val onKeyboardShortcut = rememberUpdatedState(::handleKeyboardShortcut)
-    LaunchedEffect(keyboardShortcutsEnabled.value) {
+    if (shield && !isInPip) BindShieldRemote(remote, keyboardShortcutsEnabled)
+    LaunchedEffect(keyboardShortcutsEnabled.value, remote, if (shield) initialLoadCompleted else false) {
         if (keyboardShortcutsEnabled.value) {
+            if (shield) androidx.compose.runtime.withFrameNanos { }
             runCatching { keyboardFocusRequester.requestFocus() }
         }
     }

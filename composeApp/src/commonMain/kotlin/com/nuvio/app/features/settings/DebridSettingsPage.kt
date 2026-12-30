@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.tvPassive
+
 import com.nuvio.app.tvControl
 
 import androidx.compose.foundation.clickable
@@ -1057,7 +1059,7 @@ private fun <T> DebridSingleChoiceDialog(
         title = title,
     ) {
         LazyColumn(
-            modifier = Modifier
+            modifier = Modifier.tvPassive()
                 .fillMaxWidth()
                 .heightIn(max = 420.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1093,7 +1095,7 @@ private fun <T> DebridMultiChoiceDialog(
         title = title,
     ) {
         LazyColumn(
-            modifier = Modifier
+            modifier = Modifier.tvPassive()
                 .fillMaxWidth()
                 .heightIn(max = 420.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),

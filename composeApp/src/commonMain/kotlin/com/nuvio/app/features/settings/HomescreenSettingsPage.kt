@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.tvPassive
+
 import com.nuvio.app.tvControl
 
 import androidx.compose.animation.AnimatedVisibility
@@ -598,7 +600,7 @@ private fun HomescreenCatalogList(
 
     SettingsGroup(isTablet = isTablet) {
         LazyColumn(
-            modifier = Modifier
+            modifier = Modifier.tvPassive()
                 .fillMaxWidth()
                 .heightIn(max = if (isTablet) 900.dp else 680.dp),
             state = lazyListState,

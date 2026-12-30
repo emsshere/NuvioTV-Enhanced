@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.tvPassive
+
 import com.nuvio.app.tvControl
 
 import androidx.compose.foundation.layout.Arrangement
@@ -514,7 +516,7 @@ private fun BadgeUrlManagerDialog(
             )
         } else {
             LazyColumn(
-                modifier = Modifier
+                modifier = Modifier.tvPassive()
                     .fillMaxWidth()
                     .heightIn(max = 300.dp),
                 verticalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap),
@@ -687,7 +689,7 @@ private fun BadgePreviewDialog(
             )
         } else {
             LazyColumn(
-                modifier = Modifier
+                modifier = Modifier.tvPassive()
                     .fillMaxWidth()
                     .heightIn(max = 460.dp),
                 verticalArrangement = Arrangement.spacedBy(tokens.spacing.railGap),

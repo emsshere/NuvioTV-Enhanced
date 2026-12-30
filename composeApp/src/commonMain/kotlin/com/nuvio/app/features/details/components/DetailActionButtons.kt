@@ -515,7 +515,7 @@ fun TabletDetailHeroActions(
     val playShape = RoundedCornerShape(40.dp)
     val resolvedPlayLabel = if (playEnabled) playLabel else stringResource(Res.string.playback_unavailable)
 
-    if (landscape) {
+    if (landscape && !com.nuvio.app.LocalShieldNavigation.current) {
         Row(
             modifier = modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(TabletHeroActionGap),
@@ -682,7 +682,7 @@ internal fun DetailIconAction(
         Box(
             modifier = Modifier
                 .size(size)
-                .tvDetailButton(play = false)
+                .tvDetailButton(play = false, activate = if (onLongClick == null) onClick else null)
                 .combinedClickable(
                     onClick = onClick,
                     onLongClick = onLongClick,

@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.tvPassive
+
 import com.nuvio.app.tvControl
 
 import androidx.compose.foundation.background
@@ -588,7 +590,7 @@ private fun ContributorsCard(
             )
             contributors.isEmpty() -> EmptyState(label = stringResource(Res.string.community_empty_contributors))
             else -> LazyColumn(
-                modifier = Modifier
+                modifier = Modifier.tvPassive()
                     .fillMaxWidth()
                     .heightIn(max = 480.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -626,7 +628,7 @@ private fun SupportersCard(
             )
             supporters.isEmpty() -> EmptyState(label = stringResource(Res.string.community_empty_supporters))
             else -> LazyColumn(
-                modifier = Modifier
+                modifier = Modifier.tvPassive()
                     .fillMaxWidth()
                     .heightIn(max = 480.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
