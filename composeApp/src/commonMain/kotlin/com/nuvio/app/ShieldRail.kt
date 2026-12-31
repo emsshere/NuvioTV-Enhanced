@@ -312,6 +312,7 @@ internal class ShieldSettingsTargets {
     val history = mutableMapOf<String, String>()
     var pageKey = ""
     var previous = ""
+    val categoryActions = mutableMapOf<FocusRequester, () -> Unit>()
     var sidebarFocused: FocusRequester? = null
     fun enter(): Boolean {
         val wanted = history[pageKey]
@@ -389,17 +390,20 @@ internal fun Modifier.tvCategory(
             if (group.category === target) group.category = null
         }
     }
-    var focused by remember(target) { mutableStateOf(false) }
     val latestChoose by rememberUpdatedState(choose)
-    // Let focus move immediately without composing every category passed on a held key.
-    LaunchedEffect(focused, selected) {
-        if (focused && !selected) {
-            kotlinx.coroutines.delay(90)
-            if (group.sidebarFocused === target) latestChoose()
+    DisposableEffect(target, group) {
+        group.categoryActions[target] = { latestChoose() }
+        onDispose {
+            group.categoryActions.remove(target)
+            if (group.sidebarFocused === target) group.sidebarFocused = null
         }
     }
-    DisposableEffect(target, group) {
-        onDispose { if (group.sidebarFocused === target) group.sidebarFocused = null }
+    // Compose can move focus to the first sidebar item while replacing a pane.
+    // Only an intentional navigation event may change the selected category.
+    fun moveTo(destination: FocusRequester?) {
+        if (destination != null && nav.focus(destination)) {
+            group.categoryActions[destination]?.invoke()
+        }
     }
     fun enterRows() {
         if (!selected) choose()
@@ -414,16 +418,15 @@ internal fun Modifier.tvCategory(
     }
     return this.focusRequester(target)
         .onFocusChanged {
-            focused = it.isFocused
-            if (focused) group.sidebarFocused = target
+            if (it.isFocused) group.sidebarFocused = target
             else if (group.sidebarFocused === target) group.sidebarFocused = null
         }
         .onPreviewKeyEvent {
             if (it.type != KeyEventType.KeyDown) false else when (it.key) {
                 Key.DirectionLeft -> nav.focus(nav.rail[AppScreenTab.Settings])
                 Key.DirectionRight -> { enterRows(); true }
-                Key.DirectionDown -> { nav.focus(next); true }
-                Key.DirectionUp -> { nav.focus(previous); true }
+                Key.DirectionDown -> { moveTo(next); true }
+                Key.DirectionUp -> { moveTo(previous); true }
                 else -> false
             }
         }.tvHighlight().clickable { enterRows() }

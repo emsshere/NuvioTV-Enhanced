@@ -33,8 +33,8 @@ internal data class GitHubAssetDto(
 internal class NoChannelReleaseException : IllegalStateException()
 
 internal const val GITHUB_API_BASE = "https://api.github.com"
-internal const val GITHUB_OWNER = "luqmanfadlli"
-internal const val GITHUB_REPO = "NuvioMobile-Enhanced"
+internal const val GITHUB_OWNER = "emsshere"
+internal const val GITHUB_REPO = "NuvioTV-Enhanced"
 
 internal object AppUpdaterRepository {
     private val json = Json {
@@ -48,7 +48,7 @@ internal object AppUpdaterRepository {
             url = "$GITHUB_API_BASE/repos/$GITHUB_OWNER/$GITHUB_REPO/${releasePath(channel)}",
             headers = mapOf(
                 "Accept" to "application/vnd.github+json",
-                "User-Agent" to "NuvioMobile",
+                "User-Agent" to GITHUB_REPO,
             ),
             body = "",
         )
@@ -96,16 +96,19 @@ internal object AppUpdaterRepository {
         supportedAbis: List<String>,
     ): GitHubAssetDto? {
         val extension = AppUpdaterPlatform.packageExtension
-        val apkAssets = assets.filter { asset ->
-            asset.name.endsWith(".$extension", ignoreCase = true) ||
-                (extension == "apk" && asset.contentType == "application/vnd.android.package-archive")
+        val prefix = "https://github.com/$GITHUB_OWNER/$GITHUB_REPO/releases/download/"
+        val packages = assets.filter { asset ->
+            asset.browserDownloadUrl.startsWith(prefix) &&
+                asset.name.endsWith(".$extension", ignoreCase = true)
         }
-        for (abi in supportedAbis) {
-            apkAssets.firstOrNull { it.name.contains(abi, ignoreCase = true) }?.let { return it }
+        if (extension != "apk") return packages.firstOrNull()
+
+        for (abi in supportedAbis.filter { it.isNotBlank() }) {
+            val suffix = if (abi.equals("x86", ignoreCase = true)) "(?![_-]64)" else ""
+            val pattern = Regex("(^|[._-])${Regex.escape(abi)}$suffix([._-]|$)", RegexOption.IGNORE_CASE)
+            packages.firstOrNull { pattern.containsMatchIn(it.name) }?.let { return it }
         }
-        return apkAssets.firstOrNull { asset ->
-            val name = asset.name.lowercase()
-            name.contains("universal") || name.contains("all")
-        } ?: apkAssets.firstOrNull()
+        val universal = Regex("(^|[._-])(universal|all)([._-]|$)", RegexOption.IGNORE_CASE)
+        return packages.firstOrNull { universal.containsMatchIn(it.name) }
     }
 }

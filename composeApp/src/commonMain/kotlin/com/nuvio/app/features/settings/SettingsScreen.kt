@@ -1056,7 +1056,7 @@ private fun TabletSettingsScreen(
         if (page == SettingsPage.Root && (!wasNested || group.sidebarFocused != null)) return@LaunchedEffect
         repeat(12) {
             androidx.compose.runtime.withFrameNanos { }
-            if (group.sidebarFocused != null) return@LaunchedEffect
+            if (page == SettingsPage.Root && group.sidebarFocused != null) return@LaunchedEffect
             if (group.enter() || (it >= 6 && runCatching { group.pane.requestFocus() }.getOrDefault(false))) return@LaunchedEffect
         }
     }

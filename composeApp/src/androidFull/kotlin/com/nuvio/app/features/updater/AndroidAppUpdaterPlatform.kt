@@ -25,9 +25,9 @@ import java.util.concurrent.TimeUnit
 
 object AndroidAppUpdaterPlatform {
     private const val preferencesName = "nuvio_updater"
-    private const val ignoredTagKey = "ignored_release_tag"
+    private const val ignoredTagKey = "tv_ignored_release_tag"
     private const val updateChannelKey = "update_channel"
-    private const val whatsNewCacheKey = "whats_new_cache"
+    private const val whatsNewCacheKey = "tv_whats_new_cache"
 
     private val httpClient = OkHttpClient.Builder()
         .dns(com.nuvio.app.core.network.NuvioDns)
@@ -121,6 +121,12 @@ object AndroidAppUpdaterPlatform {
                 }
             }
 
+            @Suppress("DEPRECATION")
+            val archive = context.packageManager.getPackageArchiveInfo(destination.absolutePath, 0)
+            if (archive?.packageName != context.packageName) {
+                destination.delete()
+                error("This APK does not match the installed TV app.")
+            }
             destination.absolutePath
         }
     }
