@@ -14,14 +14,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.input.key.*
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.launch
-import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.features.profiles.*
 
 internal val LocalShieldNavigation = staticCompositionLocalOf { false }
@@ -53,6 +54,7 @@ internal class ShieldTargets {
     var last: String? = null
     var owner by mutableStateOf<Int?>(null)
     var preview by mutableStateOf<ShieldPreview?>(null)
+    var bannerEnabled by mutableStateOf(false)
     var pending by mutableStateOf<AppScreenTab?>(null)
     var expanded by mutableStateOf(false)
     var returning = false
@@ -195,15 +197,17 @@ internal fun ShieldRail(
 @Composable
 internal fun ShieldTile(
     id: String, first: Boolean, preview: ShieldPreview,
-    click: (() -> Unit)?, hold: (() -> Unit)?, content: @Composable () -> Unit,
+    click: (() -> Unit)?, hold: (() -> Unit)?,
+    neighbors: () -> List<String?>, content: @Composable () -> Unit,
 ) {
     val nav = LocalShieldTargets.current
     val target = remember(id) { FocusRequester() }
     var focused by remember(id) { mutableStateOf(false) }
     val poster = id.startsWith("catalog:")
     val scale = if (focused) 1.02f else 1f
-    LaunchedEffect(focused, preview) {
-        if (focused && nav != null && nav.currentTab == AppScreenTab.Home && nav.last == id) nav.preview = preview
+    if (focused && nav != null && nav.currentTab == AppScreenTab.Home) {
+        SideEffect { if (nav.last == id) nav.preview = preview }
+        if (nav.bannerEnabled) ShieldNeighborArtwork(id, neighbors)
     }
     DisposableEffect(nav, id, click != null) {
         if (click != null) nav?.cards?.put(id, target)
@@ -231,16 +235,12 @@ internal fun ShieldTile(
 }
 
 @Composable
-internal fun ShieldBanner(item: ShieldPreview, height: androidx.compose.ui.unit.Dp) {
-    var displayed by remember { mutableStateOf(item) }
-    LaunchedEffect(item) {
-        kotlinx.coroutines.delay(60)
-        displayed = item
-    }
+internal fun ShieldBanner(displayed: ShieldPreview, height: androidx.compose.ui.unit.Dp) {
+    // Publish local text in the focus frame. Only metadata enrichment needs a delay.
     val type = displayed.resume?.parentMetaType ?: displayed.catalog?.type.orEmpty()
     val id = displayed.resume?.parentMetaId ?: displayed.catalog?.id.orEmpty()
     val meta = shieldMetadata(type, id, displayed.catalog?.imdbRating)
-    val rating = shieldRatings(displayed.catalog, meta)
+    val rating = remember(displayed.catalog, meta) { shieldRatings(displayed.catalog, meta) }
     val info = remember(displayed, meta) {
         val row = displayed.resume
         val episode = meta?.videos?.firstOrNull { it.id == row?.videoId }
@@ -254,20 +254,13 @@ internal fun ShieldBanner(item: ShieldPreview, height: androidx.compose.ui.unit.
             description = episode?.overview?.takeIf { it.isNotBlank() } ?: displayed.description?.takeIf { it.isNotBlank() } ?: meta?.description)
     }
     Box(Modifier.fillMaxWidth().height(height).background(Color(0xFF0D0E17))) {
-        androidx.compose.animation.Crossfade(targetState = info.art, animationSpec = androidx.compose.animation.core.tween(150)) { art ->
-            if (!art.isNullOrBlank()) NuvioAsyncImage(imageUrl = art, contentDescription = info.title,
-                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop, animateIfPossible = false)
-        }
+        ShieldBackdrop(info.art)
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(
             Color(0xFA090A12), Color(0xCE090A12), Color(0x38090A12), Color.Transparent)))
             .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, MaterialTheme.colorScheme.background))))
         Column(Modifier.fillMaxHeight().fillMaxWidth(.62f).padding(horizontal = 24.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
-            val logo = info.logo
-            if (!logo.isNullOrBlank()) NuvioAsyncImage(imageUrl = logo, contentDescription = info.title,
-                modifier = Modifier.width(190.dp).height(58.dp), contentScale = ContentScale.Fit, animateIfPossible = false)
-            else Text(info.title, color = Color.White, fontSize = 29.sp, lineHeight = 32.sp,
-                fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            ShieldTitle(info.title, info.logo)
             if (!info.subtitle.isNullOrBlank()) Text(info.subtitle.orEmpty(), color = Color.White,
                 fontSize = 14.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (rating.isNotEmpty()) Text(rating, color = Color(0xFFFFDC81), fontWeight = FontWeight.Bold,
@@ -290,6 +283,7 @@ internal class ShieldSettingsTargets {
     val history = mutableMapOf<String, String>()
     var pageKey = ""
     var previous = ""
+    var sidebarFocused: FocusRequester? = null
     fun enter(): Boolean {
         val wanted = history[pageKey]
         val target = rows.firstOrNull { labels[it] == wanted } ?: rows.firstOrNull() ?: return false
@@ -307,11 +301,24 @@ internal fun Modifier.tvScrollContainer(): Modifier =
 internal fun Modifier.tvHighlight(): Modifier {
     if (!LocalShieldNavigation.current) return this
     var active by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(12.dp)
     val color = MaterialTheme.colorScheme.primary
-    return this.onFocusChanged { active = it.isFocused }
-        .then(if (active) Modifier.background(color.copy(alpha = .22f), shape)
-            .border(3.dp, color, shape) else Modifier)
+    // Read focus in the draw phase. Moving the D-pad only invalidates the two rings.
+    return this.onFocusChanged { active = it.isFocused }.drawWithContent {
+        val radius = CornerRadius(12.dp.toPx())
+        if (active) drawRoundRect(color.copy(alpha = .22f), cornerRadius = radius)
+        drawContent()
+        if (active) {
+            val stroke = 3.dp.toPx()
+            val inset = stroke / 2f
+            drawRoundRect(
+                color = color,
+                topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
+                size = androidx.compose.ui.geometry.Size((size.width - stroke).coerceAtLeast(0f), (size.height - stroke).coerceAtLeast(0f)),
+                cornerRadius = radius,
+                style = Stroke(stroke),
+            )
+        }
+    }
 }
 
 @Composable
@@ -353,17 +360,35 @@ internal fun Modifier.tvCategory(
             if (group.category === target) group.category = null
         }
     }
+    var focused by remember(target) { mutableStateOf(false) }
+    val latestChoose by rememberUpdatedState(choose)
+    // Let focus move immediately without composing every category passed on a held key.
+    LaunchedEffect(focused, selected) {
+        if (focused && !selected) {
+            kotlinx.coroutines.delay(90)
+            if (group.sidebarFocused === target) latestChoose()
+        }
+    }
+    DisposableEffect(target, group) {
+        onDispose { if (group.sidebarFocused === target) group.sidebarFocused = null }
+    }
     fun enterRows() {
-        choose()
+        if (!selected) choose()
+        if (selected && group.enter()) return
         scope.launch {
             repeat(12) {
                 withFrameNanos { }
-                if (group.enter() || (it >= 5 && nav.focus(group.pane))) return@launch
+                if (group.sidebarFocused !== target) return@launch
+                if (group.category === target && (group.enter() || (it >= 3 && nav.focus(group.pane)))) return@launch
             }
         }
     }
     return this.focusRequester(target)
-        .onFocusChanged { if (it.isFocused && !selected) choose() }
+        .onFocusChanged {
+            focused = it.isFocused
+            if (focused) group.sidebarFocused = target
+            else if (group.sidebarFocused === target) group.sidebarFocused = null
+        }
         .onPreviewKeyEvent {
             if (it.type != KeyEventType.KeyDown) false else when (it.key) {
                 Key.DirectionLeft -> nav.focus(nav.rail[AppScreenTab.Settings])
@@ -579,7 +604,7 @@ internal fun shieldMetadata(type: String, id: String, imdb: String?): com.nuvio.
     var details by remember(type, id) { mutableStateOf(repo.peek(type, id)) }
     LaunchedEffect(type, id, imdb) {
         if (type.isBlank() || id.isBlank()) return@LaunchedEffect
-        kotlinx.coroutines.delay(360)
+        kotlinx.coroutines.delay(260)
         try {
             val settings = com.nuvio.app.features.mdblist.MdbListSettingsRepository.snapshot()
             val base = details ?: if (imdb.isNullOrBlank() || settings.isActive) repo.fetch(type, id) else null

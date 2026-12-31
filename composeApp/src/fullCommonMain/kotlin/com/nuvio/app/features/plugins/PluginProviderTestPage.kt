@@ -1,5 +1,6 @@
 package com.nuvio.app.features.plugins
 
+import com.nuvio.app.tvControl
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -439,7 +440,7 @@ internal fun PluginProviderTestPage(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
+                                .tvControl().clickable {
                                     selectedIds = if (scraper.id in selection) {
                                         selection - scraper.id
                                     } else {
@@ -450,7 +451,7 @@ internal fun PluginProviderTestPage(
                         ) {
                             Checkbox(
                                 checked = scraper.id in selection,
-                                onCheckedChange = { checked ->
+                                onCheckedChange = if (com.nuvio.app.LocalShieldNavigation.current) null else { checked ->
                                     selectedIds = if (checked) selection + scraper.id else selection - scraper.id
                                 },
                             )
@@ -532,7 +533,7 @@ internal fun PluginProviderTestPage(
                 item(key = "row-${row.scraper.id}") {
                     val expanded = expandedRows[row.scraper.id] == true
                     NuvioSurfaceCard(
-                        modifier = Modifier.clickable(
+                        modifier = Modifier.tvControl().clickable(
                             enabled = row.results.isNotEmpty() || row.error != null,
                         ) { expandedRows[row.scraper.id] = !expanded },
                     ) {
@@ -656,7 +657,7 @@ private fun PluginTestTitleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.tvControl().clickable(onClick = onClick) else Modifier)
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

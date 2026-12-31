@@ -13,6 +13,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -99,7 +101,8 @@ internal fun AppGate(
     nativeProfileSwitcherController: NativeProfileSwitcherController?,
     appGateController: AppGateController?,
 ) {
-    PreloadAppBrandWordmark()
+    val shieldStartup = LocalShieldNavigation.current
+    if (!shieldStartup) PreloadAppBrandWordmark()
     if (bypassAppGate) {
         MainAppContent(
             initialTab = initialTab,
@@ -139,7 +142,7 @@ internal fun AppGate(
         InAppLogger.info("App/Runtime", "Starting network/profile/avatar services")
         NetworkStatusRepository.ensureStarted()
         MemberAccessRepository.ensureStarted()
-        ProfileRepository.loadCachedProfiles()
+        if (!shieldStartup || !ProfileRepository.state.value.isLoaded) ProfileRepository.loadCachedProfiles()
         AvatarRepository.fetchAvatars()
     }
 
@@ -175,7 +178,6 @@ internal fun AppGate(
         )
     }
 
-    val shieldStartup = LocalShieldNavigation.current
     val gateScope = rememberCoroutineScope()
     var gateScreen by rememberSaveable { mutableStateOf(AppGateScreen.Loading.name) }
     var introHoldElapsed by rememberSaveable { mutableStateOf(shieldStartup) }
@@ -250,13 +252,22 @@ internal fun AppGate(
     }
 
     fun afterProfilePreload(profile: NuvioProfile, select: () -> Unit) {
-        ThemeSettingsRepository.applyProfileTheme(profile.profileIndex)
+        if (!shieldStartup) ThemeSettingsRepository.applyProfileTheme(profile.profileIndex)
         gateScope.launch {
             kotlinx.coroutines.coroutineScope {
-                if (shieldStartup) launch(kotlinx.coroutines.Dispatchers.Default) {
-                    com.nuvio.app.features.home.HomeRepository.preloadSnapshotFor(
-                        "${profile.userId}|${profile.id}|${profile.profileIndex}"
-                    )
+                if (shieldStartup) {
+                    launch {
+                        com.nuvio.app.features.library.LibraryRepository.prepareProfile(profile.profileIndex)
+                    }
+                    // A catalog refresh invalidates late disk restores. Prepare a different
+                    // profile's snapshot before selection, alongside its watch history.
+                    if (profile != ProfileRepository.state.value.activeProfile) {
+                        launch(kotlinx.coroutines.Dispatchers.Default) {
+                            com.nuvio.app.features.home.HomeRepository.preloadSnapshotFor(
+                                "${profile.userId}|${profile.id}|${profile.profileIndex}"
+                            )
+                        }
+                    }
                 }
                 ProfileRepository.preload(profile.profileIndex)
             }
@@ -272,7 +283,7 @@ internal fun AppGate(
         } else {
             ProfileTransitionMinDurationMs
         }
-        kotlinx.coroutines.delay(if (shieldStartup) 160L else minDuration)
+        if (!shieldStartup) kotlinx.coroutines.delay(minDuration)
         profileTransitionMinDurationElapsed = true
     }
 
@@ -625,13 +636,19 @@ internal fun AppGate(
             },
             label = "app_gate",
             transitionSpec = {
-                (fadeIn(tween(400)) + scaleIn(tween(400), initialScale = 0.94f))
-                    .togetherWith(fadeOut(tween(250)))
+                if (shieldStartup) {
+                    androidx.compose.animation.EnterTransition.None.togetherWith(androidx.compose.animation.ExitTransition.None)
+                } else {
+                    (fadeIn(tween(400)) + scaleIn(tween(400), initialScale = 0.94f))
+                        .togetherWith(fadeOut(tween(250)))
+                }
             },
         ) { currentGate ->
             when (currentGate) {
                 AppGateScreen.Loading.name -> {
-                    if (introOverlayHidden) {
+                    if (shieldStartup) {
+                        ShieldLoadingScreen()
+                    } else if (introOverlayHidden) {
                         AppIntroContent(modifier = Modifier.fillMaxSize())
                     } else {
                         Box(modifier = Modifier.fillMaxSize().background(LaunchBackgroundColor))
@@ -755,12 +772,12 @@ internal fun AppGate(
 
         androidx.compose.animation.AnimatedVisibility(
             visibleState = profileOverlayState,
-            enter = if (skipProfileSelectionEnterAnimation) {
+            enter = if (shieldStartup || skipProfileSelectionEnterAnimation) {
                 androidx.compose.animation.EnterTransition.None
             } else {
                 fadeIn(tween(400))
             },
-            exit = fadeOut(tween(400)),
+            exit = fadeOut(tween(if (shieldStartup) 85 else 400)),
             modifier = Modifier
                 .fillMaxSize()
                 .zIndex(NuvioTokens.Z.dialog),
@@ -779,20 +796,8 @@ internal fun AppGate(
                 ) {
                     onBack?.invoke()
                 }
-                // Warm the last unlocked profile while the chooser is on screen.
-                LaunchedEffect(shieldStartup, authState, profileState.profiles) {
-                    if (!shieldStartup || profileSelectionLoading) return@LaunchedEffect
-                    val user = (authState as? AuthState.Authenticated)?.userId ?: return@LaunchedEffect
-                    val last = profileState.profiles.firstOrNull {
-                        it.userId == user && it.profileIndex == ProfileRepository.activeProfileId && !it.pinEnabled
-                    } ?: return@LaunchedEffect
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                        com.nuvio.app.features.home.HomeRepository.preloadSnapshotFor(
-                            "${last.userId}|${last.id}|${last.profileIndex}"
-                        )
-                    }
-                }
-                ProfileSelectionScreen(
+                val showChooser = gateScreen == AppGateScreen.ProfileSelection.name && !profileSelectionTransitionActive
+                if (!shieldStartup || showChooser) ProfileSelectionScreen(
                     onProfileSelected = { profile, tapCenter ->
                         if (
                             !profileSelectionLoading &&
@@ -845,10 +850,12 @@ internal fun AppGate(
                         gateScreen != AppGateScreen.Main.name,
                     modifier = Modifier.fillMaxSize(),
                 )
-                androidx.compose.animation.AnimatedVisibility(
+                if (shieldStartup) {
+                    if (profileSelectionTransitionActive) ShieldLoadingScreen()
+                } else androidx.compose.animation.AnimatedVisibility(
                     visible = profileSelectionTransitionActive,
                     enter = fadeIn(tween(180)),
-                    exit = fadeOut(tween(if (shieldStartup) 120 else 450)),
+                    exit = fadeOut(tween(450)),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     AppLoadingContent(
@@ -864,5 +871,17 @@ internal fun AppGate(
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun ShieldLoadingScreen() {
+    Box(
+        modifier = Modifier.fillMaxSize().background(LaunchBackgroundColor),
+        contentAlignment = Alignment.Center,
+    ) {
+        com.nuvio.app.features.settings.AppBrandWordmark(
+            modifier = Modifier.height(44.dp),
+        )
     }
 }

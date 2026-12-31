@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -51,7 +53,7 @@ internal fun SignInCodeCard(shownCode: String, copyText: String, waiting: String
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable {
+            .tvControl().clickable {
                 clipboard.setText(AnnotatedString(copyText))
                 copied = true
             },

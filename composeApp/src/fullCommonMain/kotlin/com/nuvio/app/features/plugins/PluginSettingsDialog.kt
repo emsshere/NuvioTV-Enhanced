@@ -1,5 +1,7 @@
 package com.nuvio.app.features.plugins
 
+import com.nuvio.app.tvScrollContainer
+import com.nuvio.app.tvControl
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -64,7 +66,7 @@ fun PluginSettingsDialog(
         Column(
             modifier = Modifier
                 .weight(1f, fill = false)
-                .verticalScroll(rememberScrollState()),
+                .tvScrollContainer().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             layout.forEach { element ->
@@ -120,7 +122,7 @@ fun PluginSettingsDialog(
                             Box {
                                 OutlinedButton(
                                     onClick = { expanded = true },
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier.fillMaxWidth().tvControl(),
                                     shape = RoundedCornerShape(14.dp),
                                     contentPadding = PaddingValues(16.dp)
                                 ) {
@@ -179,6 +181,7 @@ fun PluginSettingsDialog(
                                 }
                             }
                             Switch(
+                                modifier = Modifier.tvControl(),
                                 checked = value,
                                 onCheckedChange = { currentSettings[key] = JsonPrimitive(it) }
                             )

@@ -1,5 +1,7 @@
 package com.nuvio.app.features.plugins
 
+import com.nuvio.app.tvControl
+
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import com.nuvio.app.core.ui.Chip
@@ -160,6 +162,7 @@ fun PluginsSettingsPageContent(
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Switch(
+                    modifier = Modifier.tvControl(),
                     checked = uiState.pluginsEnabled,
                     onCheckedChange = { PluginRepository.setPluginsEnabled(it) },
                 )
@@ -189,6 +192,7 @@ fun PluginsSettingsPageContent(
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Switch(
+                    modifier = Modifier.tvControl(),
                     checked = uiState.groupStreamsByRepository,
                     onCheckedChange = { PluginRepository.setGroupStreamsByRepository(it) },
                 )
@@ -436,7 +440,7 @@ fun PluginsSettingsPageContent(
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (scraper.hasSettings) {
-                                IconButton(onClick = {
+                                IconButton(modifier = Modifier.tvControl(), onClick = {
                                     coroutineScope.launch {
                                         val layout = PluginRuntime.getPluginSettingsLayout(scraper.code, scraper.id)
                                         if (layout != null) {
@@ -453,6 +457,7 @@ fun PluginsSettingsPageContent(
                                 }
                             }
                             Switch(
+                                modifier = Modifier.tvControl(),
                                 checked = scraper.enabled,
                                 onCheckedChange = { PluginRepository.toggleScraper(scraper.id, it) },
                                 enabled = scraper.manifestEnabled,

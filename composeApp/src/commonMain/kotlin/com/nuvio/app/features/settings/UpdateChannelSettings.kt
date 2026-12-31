@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.tvControl
+import com.nuvio.app.tvScrollContainer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -61,11 +63,11 @@ internal fun UpdateChannelSettingsRow(isTablet: Boolean) {
             title = stringResource(Res.string.updates_channel_title),
         ) {
             Column(
-                modifier = Modifier.selectableGroup().verticalScroll(rememberScrollState()),
+                modifier = Modifier.selectableGroup().tvScrollContainer().verticalScroll(rememberScrollState()),
             ) {
                 UpdateChannel.entries.forEach { option ->
                     Row(
-                        modifier = Modifier.fillMaxWidth().selectable(
+                        modifier = Modifier.fillMaxWidth().tvControl().selectable(
                             selected = option == channel,
                             role = Role.RadioButton,
                             onClick = {

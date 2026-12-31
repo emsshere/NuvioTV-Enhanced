@@ -939,18 +939,21 @@ private fun rememberSettingsRootSearchRevealConnection(
     searchVisible: Boolean,
     onReveal: () -> Unit,
 ): NestedScrollConnection {
+    val tv = com.nuvio.app.LocalShieldNavigation.current
     val revealThresholdPx = with(LocalDensity.current) { SettingsSearchRevealThreshold.toPx() }
     val currentOnReveal by rememberUpdatedState(onReveal)
     var pullDistancePx by remember(page) { mutableStateOf(0f) }
     var revealTriggered by remember(page) { mutableStateOf(false) }
 
-    return remember(page, listState, query, searchVisible, revealThresholdPx) {
+    return remember(page, listState, query, searchVisible, revealThresholdPx, tv) {
         object : NestedScrollConnection {
             override fun onPostScroll(
                 consumed: Offset,
                 available: Offset,
                 source: NestedScrollSource,
             ): Offset {
+                // Only a deliberate pull should open Search, never a focus scroll.
+                if (tv && source != NestedScrollSource.UserInput) return Offset.Zero
                 val isRootAtTop = page == SettingsPage.Root &&
                     listState.firstVisibleItemIndex == 0 &&
                     listState.firstVisibleItemScrollOffset == 0
@@ -1049,9 +1052,10 @@ private fun TabletSettingsScreen(
         val wasNested = group.previous.isNotEmpty() && group.previous != SettingsPage.Root.name
         group.previous = page.name
         group.pageKey = activeCategory.name + "/" + page.name
-        if (!wasNested && page == SettingsPage.Root) return@LaunchedEffect
-        repeat(24) {
+        if (page == SettingsPage.Root && (!wasNested || group.sidebarFocused != null)) return@LaunchedEffect
+        repeat(12) {
             androidx.compose.runtime.withFrameNanos { }
+            if (group.sidebarFocused != null) return@LaunchedEffect
             if (group.enter() || (it >= 6 && runCatching { group.pane.requestFocus() }.getOrDefault(false))) return@LaunchedEffect
         }
     }
@@ -1116,7 +1120,9 @@ private fun TabletSettingsScreen(
             }
         }
 
-        saveableStateHolder.SaveableStateProvider(page.name) {
+        // Preserve the scroll anchor for each TV category as well as each nested page.
+        val paneKey = if (tv) activeCategory.name + "/" + page.name else page.name
+        saveableStateHolder.SaveableStateProvider(paneKey) {
             if (page == SettingsPage.WhatsNew) {
                 WhatsNewSettingsScreen(onBack = onNavigateBack)
             } else {
@@ -1139,9 +1145,6 @@ private fun TabletSettingsScreen(
             }
 
             val listState = rememberLazyListState()
-            LaunchedEffect(activeCategory) {
-                if (tv && page == SettingsPage.Root && group.history[activeCategory.name + "/" + page.name] == null) listState.scrollToItem(0)
-            }
             ScreenActivityEffect(listState) { screenActive ->
                 if (!screenActive) listState.stopScroll()
             }
@@ -1174,7 +1177,9 @@ private fun TabletSettingsScreen(
             ProfileInsightsPullToRefresh(enabled = page == SettingsPage.Profile) {
             NuvioReorderableLazyColumn(
                 state = listState,
-                onReorder = ::moveSettingsListRow,
+                onReorder = if (!tv || page == SettingsPage.Addons || page == SettingsPage.Catalogs ||
+                    page == SettingsPage.Homescreen || page == SettingsPage.MdbListRatings
+                ) ::moveSettingsListRow else null,
                 itemSpacing = 18.dp,
                 modifier = Modifier
                     .fillMaxSize()

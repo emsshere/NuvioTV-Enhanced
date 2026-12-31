@@ -102,9 +102,10 @@ fun ProfileSelectionScreen(
     var isEditMode by remember { mutableStateOf(false) }
     var biometricAuthenticating by remember { mutableStateOf(false) }
 
-    val titleAlpha = remember { Animatable(0f) }
-    val titleOffset = remember { Animatable(20f) }
-    val manageAlpha = remember { Animatable(0f) }
+    val tvChooser = LocalShieldNavigation.current
+    val titleAlpha = remember { Animatable(if (tvChooser) 1f else 0f) }
+    val titleOffset = remember { Animatable(if (tvChooser) 0f else 20f) }
+    val manageAlpha = remember { Animatable(if (tvChooser) 1f else 0f) }
     // Drives the fade-out of everything below the header once a profile is tapped (Netflix-style
     // transition into AppLoadingContent). A plain Animatable rather than AnimatedVisibility's
     // built-in enter/exit so the supporter badge next to the wordmark — rendered as a sibling, not
@@ -179,6 +180,7 @@ fun ProfileSelectionScreen(
     }
 
     LaunchedEffect(Unit) {
+        if (tvChooser) return@LaunchedEffect
         launch { titleAlpha.animateTo(1f, tween(600, easing = FastOutSlowInEasing)) }
         launch { titleOffset.animateTo(0f, tween(600, easing = FastOutSlowInEasing)) }
         delay(300)
@@ -449,18 +451,12 @@ private fun ProfileAvatarCard(
         profileAvatarImageUrl(profile, avatarItem)
     }
 
-    val animAlpha = remember { Animatable(0f) }
     val tvProfile = LocalShieldNavigation.current
-    val animScale = remember { Animatable(0.85f) }
-    val animOffset = remember { Animatable(30f) }
+    val animAlpha = remember { Animatable(if (tvProfile) 1f else 0f) }
+    val animScale = remember { Animatable(if (tvProfile) 1f else 0.85f) }
+    val animOffset = remember { Animatable(if (tvProfile) 0f else 30f) }
 
-    LaunchedEffect(Unit) {
-        if (tvProfile) {
-            animAlpha.snapTo(1f)
-            animScale.snapTo(1f)
-            animOffset.snapTo(0f)
-            return@LaunchedEffect
-        }
+    if (!tvProfile) LaunchedEffect(Unit) {
         delay(animDelay.toLong() + 150)
         launch { animAlpha.animateTo(1f, tween(450, easing = FastOutSlowInEasing)) }
         launch { animScale.animateTo(1f, tween(500, easing = FastOutSlowInEasing)) }
@@ -640,18 +636,12 @@ private fun AddProfileCard(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    val animAlpha = remember { Animatable(0f) }
     val tvProfile = LocalShieldNavigation.current
-    val animScale = remember { Animatable(0.85f) }
-    val animOffset = remember { Animatable(30f) }
+    val animAlpha = remember { Animatable(if (tvProfile) 1f else 0f) }
+    val animScale = remember { Animatable(if (tvProfile) 1f else 0.85f) }
+    val animOffset = remember { Animatable(if (tvProfile) 0f else 30f) }
 
-    LaunchedEffect(Unit) {
-        if (tvProfile) {
-            animAlpha.snapTo(1f)
-            animScale.snapTo(1f)
-            animOffset.snapTo(0f)
-            return@LaunchedEffect
-        }
+    if (!tvProfile) LaunchedEffect(Unit) {
         delay(animDelay.toLong() + 150)
         launch { animAlpha.animateTo(1f, tween(450, easing = FastOutSlowInEasing)) }
         launch { animScale.animateTo(1f, tween(500, easing = FastOutSlowInEasing)) }

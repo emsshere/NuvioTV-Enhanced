@@ -66,6 +66,20 @@ object LibraryRepository {
     private val _localSnapshots = MutableStateFlow(localState.snapshot())
     internal val localSnapshots: StateFlow<LibraryLocalSnapshot> = _localSnapshots.asStateFlow()
     private val loadLock = SynchronizedObject()
+    private val preparedLibrary =
+        com.nuvio.app.features.profiles.ProfilePreload<Pair<String, StoredLibraryPayload>>()
+
+    internal suspend fun prepareProfile(profileId: Int) {
+        val current = localState.snapshot()
+        if (current.hasLoaded && current.token.profileId == profileId) return
+        kotlinx.coroutines.withContext(Dispatchers.Default) {
+            val payload = LibraryStorage.loadPayload(profileId).orEmpty().trim()
+            if (payload.isNotEmpty()) {
+                preparedLibrary.put(profileId, payload to LibraryStoragePayloadCodec.decode(payload))
+            }
+        }
+    }
+
     private val nuvioSyncMutex = Mutex()
     private val persistenceLock = SynchronizedObject()
     private val lastPersistedRevisionByProfile = mutableMapOf<Int, Long>()
@@ -185,8 +199,10 @@ object LibraryRepository {
 
     private fun completeLoadFromDisk(token: LibraryProfileToken): Boolean {
         val payload = LibraryStorage.loadPayload(token.profileId).orEmpty().trim()
+        // A sync or account change may have replaced the payload during selection.
+        val prepared = preparedLibrary.take(token.profileId)
         val storedPayload = if (payload.isNotEmpty()) {
-            LibraryStoragePayloadCodec.decode(payload)
+            prepared?.takeIf { it.first == payload }?.second ?: LibraryStoragePayloadCodec.decode(payload)
         } else {
             StoredLibraryPayload()
         }

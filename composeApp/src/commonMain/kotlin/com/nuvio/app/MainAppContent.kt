@@ -2680,9 +2680,9 @@ internal fun MainAppContent(
             androidx.compose.animation.AnimatedVisibility(
                 visibleState = launchOverlayState,
                 enter = fadeIn(),
-                exit = fadeOut(androidx.compose.animation.core.tween(400)),
+                exit = fadeOut(androidx.compose.animation.core.tween(if (shieldStartup) 85 else 400)),
             ) {
-                AppLaunchOverlay(
+                if (shieldStartup) ShieldLoadingScreen() else AppLaunchOverlay(
                     profile = launchOverlayProfile,
                     modifier = Modifier.fillMaxSize(),
                 )

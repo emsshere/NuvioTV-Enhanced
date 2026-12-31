@@ -88,7 +88,7 @@ fun ProvideNuvioReorderableList(
     content: @Composable () -> Unit,
 ) {
     if (onMove == null) {
-        content()
+        CompositionLocalProvider(LocalNuvioListItemSpacing provides itemSpacing, content = content)
         return
     }
     val hapticFeedback = LocalHapticFeedback.current
@@ -131,7 +131,7 @@ fun ReorderableCollectionItemScope.NuvioDragHandle(
 ) {
     val hapticFeedback = LocalHapticFeedback.current
     IconButton(
-        modifier = modifier.draggableHandle(
+        modifier = modifier.tvPassive().draggableHandle(
             onDragStarted = {
                 hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
             },

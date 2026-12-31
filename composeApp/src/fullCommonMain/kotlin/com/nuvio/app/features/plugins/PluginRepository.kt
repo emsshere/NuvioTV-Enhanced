@@ -108,6 +108,7 @@ actual object PluginRepository {
     actual suspend fun preload(profileId: Int) {
         val profile = ProfileRepository.state.value.profiles.firstOrNull { it.profileIndex == profileId }
         val effectiveProfileId = effectiveProfileId(profile, profileId)
+        if (initialized && currentProfileId == effectiveProfileId) return
         val loadedState = withContext(Dispatchers.Default) { loadStateAsUiState(effectiveProfileId) }
         statePreload.put(effectiveProfileId, loadedState)
     }

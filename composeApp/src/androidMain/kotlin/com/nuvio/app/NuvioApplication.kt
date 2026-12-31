@@ -35,7 +35,9 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
 
     override fun newImageLoader(context: android.content.Context): ImageLoader {
         return ImageLoader.Builder(context)
-            .crossfade(true)
+            .crossfade(!packageManager.hasSystemFeature("android.software.leanback") &&
+                (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK) !=
+                    android.content.res.Configuration.UI_MODE_TYPE_TELEVISION)
             .diskCachePolicy(CachePolicy.ENABLED)
             .memoryCachePolicy(CachePolicy.ENABLED)
             .components {

@@ -1156,6 +1156,7 @@ fun HomeScreen(
         }
 
         val fixedHero = shieldSeed != null && homeSettingsUiState.heroEnabled
+        SideEffect { shieldTargets?.bannerEnabled = fixedHero }
         val homeViewportHeight = maxHeight
         val bannerHeight = (homeViewportHeight * .45f).coerceIn(170.dp, 310.dp)
         Column(Modifier.fillMaxSize()) {
@@ -2473,5 +2474,7 @@ private const val HeroArtworkReadyTimeoutMs = 1_500L
 
 @androidx.compose.runtime.Composable
 private fun ShieldHomeBanner(targets: com.nuvio.app.ShieldTargets?, seed: com.nuvio.app.ShieldPreview, height: Dp) {
-    com.nuvio.app.ShieldBanner(targets?.preview ?: seed, height)
+    if (com.nuvio.app.core.ui.LocalScreenActive.current) {
+        com.nuvio.app.ShieldBanner(targets?.preview ?: seed, height)
+    }
 }

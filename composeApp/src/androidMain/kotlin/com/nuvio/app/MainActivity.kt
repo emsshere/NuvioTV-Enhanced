@@ -248,7 +248,7 @@ open class MainActivity : AppCompatActivity() {
             applyEdgeToEdge()
         }
 
-        StartupPreloader.begin()
+        if (isTvDevice()) StartupPreloader.beginTv() else StartupPreloader.begin()
         if (StartupPreloader.isComplete) {
             acceptIntents()
             showContent()
@@ -269,15 +269,17 @@ open class MainActivity : AppCompatActivity() {
         handleIncomingAppIntent(intent)
     }
 
+    private fun isTvDevice(): Boolean =
+        (resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
+            Configuration.UI_MODE_TYPE_TELEVISION || packageManager.hasSystemFeature("android.software.leanback")
+
     private fun showContent() {
         setContent {
             val sheetBackdropSource = rememberNuvioBackdrop()
             val sheetBackdrop = remember(sheetBackdropSource) { NuvioSheetBackdrop(sheetBackdropSource) }
             CompositionLocalProvider(LocalLaunchAnimationLoading provides onLaunchAnimationLoading) {
                 NuvioSheetBackdropHost(sheetBackdrop = sheetBackdrop) {
-                    val isTv = (resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
-                        Configuration.UI_MODE_TYPE_TELEVISION ||
-                        packageManager.hasSystemFeature("android.software.leanback")
+                    val isTv = isTvDevice()
                     CompositionLocalProvider(
                         LocalShieldNavigation provides isTv,
                             com.nuvio.app.features.player.LocalShieldKeys provides if (isTv) shieldKeys else null,

@@ -13,6 +13,8 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.size.Size
 import com.nuvio.app.core.poster.CustomPosterFallbackInterceptor
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlin.math.min
@@ -52,21 +54,38 @@ internal fun PosterRowImagePrefetchEffect(
     state: LazyListState,
     targets: List<PosterPrefetchTarget?>,
 ) {
-    if (targets.isEmpty()) return
+    val tv = com.nuvio.app.LocalShieldNavigation.current
+    if (targets.isEmpty() || (tv && !LocalScreenActive.current)) return
     val platformContext = LocalPlatformContext.current
     val density = LocalDensity.current
     val basePosterWidthDp = rememberPosterCardStyleUiState().widthDp
 
-    LaunchedEffect(state, platformContext, density, basePosterWidthDp, targets) {
+    LaunchedEffect(state, platformContext, density, basePosterWidthDp, targets, tv) {
         val imageLoader = SingletonImageLoader.get(platformContext)
         val enqueued = HashSet<Int>()
+        val pending = mutableMapOf<Int, Job>()
         snapshotFlow { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
             .filter { it >= 0 }
             .distinctUntilChanged()
             .collect { lastVisible ->
                 val items = targets
-                val from = lastVisible + 1 + ShelfImagePrefetchSkipCount
-                val to = min(items.lastIndex, lastVisible + ShelfImagePrefetchSkipCount + ShelfImagePrefetchAheadCount)
+                val from = lastVisible + 1 + if (tv) 0 else ShelfImagePrefetchSkipCount
+                val count = if (tv) 3 else ShelfImagePrefetchAheadCount
+                val to = min(items.lastIndex, from + count - 1)
+                if (tv) {
+                    // Keep work that just became visible. Drop requests left behind
+                    // by a held D-pad or a direction change, allowing a later retry.
+                    val first = state.layoutInfo.visibleItemsInfo.firstOrNull()?.index ?: 0
+                    for (index in pending.keys.toList()) {
+                        val job = pending.getValue(index)
+                        if (job.isCompleted) pending.remove(index)
+                        else if (index !in first..to) {
+                            job.cancel()
+                            pending.remove(index)
+                            enqueued.remove(index)
+                        }
+                    }
+                }
                 for (index in from..to) {
                     if (!enqueued.add(index)) continue
                     val target = items[index] ?: continue
@@ -82,11 +101,12 @@ internal fun PosterRowImagePrefetchEffect(
                         is ImageRequest -> model.newBuilder()
                         else -> ImageRequest.Builder(platformContext).data(model)
                     }
-                    imageLoader.enqueue(
-                        builder
-                            .size(Size(widthPx.roundToInt(), heightPx.roundToInt()))
-                            .build(),
-                    )
+                    val request = builder.size(Size(widthPx.roundToInt(), heightPx.roundToInt())).build()
+                    if (tv) {
+                        pending[index] = launch { imageLoader.execute(request) }
+                    } else {
+                        imageLoader.enqueue(request)
+                    }
                 }
             }
     }

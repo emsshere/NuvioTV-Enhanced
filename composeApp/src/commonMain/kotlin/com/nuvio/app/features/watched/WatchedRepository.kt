@@ -184,6 +184,8 @@ object WatchedRepository {
     }
 
     suspend fun preload(profileId: Int) {
+        // onProfileChanged keeps the in-memory data in this case.
+        if (hasLoaded && currentProfileId == profileId) return
         val payload = withContext(Dispatchers.Default) { readStoredPayload(profileId) } ?: return
         payloadPreload.put(profileId, payload)
     }

@@ -19,6 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.cancellation.CancellationException
@@ -41,6 +42,10 @@ object StartupPreloader {
         if (job == null) start()
     }
 
+    internal fun beginTv() {
+        if (job == null) start(tv = true)
+    }
+
     suspend fun awaitIfStarted() {
         if (job != null) awaitReady()
     }
@@ -53,21 +58,36 @@ object StartupPreloader {
         }
     }
 
-    private fun start(): Deferred<Unit> = scope.async {
+    private fun start(tv: Boolean = false): Deferred<Unit> = scope.async {
         val started = TimeSource.Monotonic.markNow()
         step("profiles") { ProfileRepository.loadCachedProfiles() }
         withContext(Dispatchers.IO) {
+            // Keep the tracking providers in order. The Home file and independent
+            // preferences can load alongside them, after profile identity is known.
+            if (tv) {
+                launch { step("homeSnapshot") { HomeRepository.preloadSnapshot() } }
+                launch {
+                    step("liveTv") { LiveTvRepository.ensureLoaded() }
+                    step("playerSettings") { PlayerSettingsRepository.ensureLoaded() }
+                    step("p2pSettings") { P2pSettingsRepository.ensureLoaded() }
+                    step("metaScreen") { MetaScreenSettingsRepository.ensureLoaded() }
+                }
+            }
             step("library") { LibraryRepository.ensureLoaded() }
             step("watched") { WatchedRepository.ensureLoaded() }
             step("watchProgress") { WatchProgressRepository.ensureLoaded() }
             step("continueWatching") { ContinueWatchingPreferencesRepository.ensureLoaded() }
-            step("playerSettings") { PlayerSettingsRepository.ensureLoaded() }
-            step("p2pSettings") { P2pSettingsRepository.ensureLoaded() }
+            if (!tv) {
+                step("playerSettings") { PlayerSettingsRepository.ensureLoaded() }
+                step("p2pSettings") { P2pSettingsRepository.ensureLoaded() }
+            }
             step("servers") { ServerRepository.ensureLoaded() }
-            step("metaScreen") { MetaScreenSettingsRepository.ensureLoaded() }
+            if (!tv) step("metaScreen") { MetaScreenSettingsRepository.ensureLoaded() }
             step("releaseNotifications") { EpisodeReleaseNotificationsRepository.ensureLoaded() }
-            step("liveTv") { LiveTvRepository.ensureLoaded() }
-            step("homeSnapshot") { HomeRepository.preloadSnapshot() }
+            if (!tv) {
+                step("liveTv") { LiveTvRepository.ensureLoaded() }
+                step("homeSnapshot") { HomeRepository.preloadSnapshot() }
+            }
         }
         InAppLogger.info(LogTag, "preloaded in ${started.elapsedNow().inWholeMilliseconds}ms")
     }.also { job = it }

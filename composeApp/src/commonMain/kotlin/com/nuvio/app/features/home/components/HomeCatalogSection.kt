@@ -96,6 +96,12 @@ private fun HomeCatalogRowSectionContent(
                 id = "catalog:" + section.key + ":" + item.stableKey(),
                 first = item == entries.firstOrNull(),
                 preview = com.nuvio.app.ShieldPreview(item.name, item.banner ?: item.landscapePoster ?: item.poster, item.releaseInfo ?: section.title, item.description, item.logo, catalog = item),
+                neighbors = {
+                    val index = entries.indexOfFirst { it === item }
+                    if (index < 0) emptyList() else listOf(index + 1, index - 1).map { offset ->
+                        entries.getOrNull(offset)?.let { it.banner ?: it.landscapePoster ?: it.poster }
+                    }
+                },
                 click = onPosterClick?.let { { it(item) } },
                 hold = onPosterLongClick?.let { { it(item) } },
             ) {

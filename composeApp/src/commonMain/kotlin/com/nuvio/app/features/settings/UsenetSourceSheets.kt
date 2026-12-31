@@ -1,5 +1,8 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.tvControl
+import com.nuvio.app.tvScrollContainer
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -202,7 +205,7 @@ internal fun UsenetProviderSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .verticalScroll(scroll)
+                .tvScrollContainer().verticalScroll(scroll)
                 .padding(start = tokens.spacing.sheetPadding, end = tokens.spacing.sheetPadding, bottom = tokens.spacing.sheetPadding),
             verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),
         ) {
@@ -396,7 +399,7 @@ internal fun UsenetIndexerSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .verticalScroll(scroll)
+                .tvScrollContainer().verticalScroll(scroll)
                 .padding(start = tokens.spacing.sheetPadding, end = tokens.spacing.sheetPadding, bottom = tokens.spacing.sheetPadding),
             verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),
         ) {
@@ -681,6 +684,7 @@ private fun UsenetSwitchLine(title: String, checked: Boolean, description: Strin
             if (description != null) Text(description, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted)
         }
         Switch(
+            modifier = Modifier.tvControl(),
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
@@ -698,7 +702,7 @@ private fun UsenetSwitchLine(title: String, checked: Boolean, description: Strin
 private fun UsenetExpandableHeader(title: String, description: String, expanded: Boolean, onClick: () -> Unit) {
     val tokens = MaterialTheme.nuvio
     Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = NuvioTokens.Space.s4),
+        modifier = Modifier.fillMaxWidth().tvControl().clickable(onClick = onClick).padding(vertical = NuvioTokens.Space.s4),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),
     ) {

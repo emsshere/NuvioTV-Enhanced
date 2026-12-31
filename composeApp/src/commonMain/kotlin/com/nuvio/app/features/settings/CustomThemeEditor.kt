@@ -1,5 +1,8 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.tvControl
+import com.nuvio.app.tvScrollContainer
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -111,7 +114,7 @@ internal fun CustomThemeEditor(
                 color = tokens.colors.textPrimary,
             )
             Column(
-                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                modifier = Modifier.weight(1f).tvScrollContainer().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s16),
             ) {
                 if (allowGradient) {
@@ -229,7 +232,7 @@ private fun ThemeColorSlot(
                 if (selected) tokens.colors.textPrimary else tokens.colors.borderDefault,
                 tokens.shapes.compactCard,
             )
-            .selectable(selected, role = Role.RadioButton, onClick = onClick)
+            .tvControl().selectable(selected, role = Role.RadioButton, onClick = onClick)
             .padding(NuvioTokens.Space.s8),
         verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
     ) {
