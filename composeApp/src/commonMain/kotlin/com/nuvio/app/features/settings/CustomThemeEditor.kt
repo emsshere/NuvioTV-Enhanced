@@ -1,6 +1,9 @@
 package com.nuvio.app.features.settings
 
 import com.nuvio.app.tvControl
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.unit.dp
 import com.nuvio.app.tvScrollContainer
 
 import androidx.compose.foundation.background
@@ -161,7 +164,12 @@ internal fun CustomThemeEditor(
                         }
                     }
                 }
-                ThemeColorPicker(
+                if (com.nuvio.app.LocalShieldNavigation.current) {
+                    ShieldColorPicker(colors.colors[selectedIndex]) {
+                        updateColor(it)
+                        hexCode = formatHexColor(it)
+                    }
+                } else ThemeColorPicker(
                     color = colors.colors[selectedIndex],
                     colorIndex = selectedIndex,
                     onColorChanged = {
@@ -253,6 +261,34 @@ private fun ThemeColorSlot(
             color = tokens.colors.textSecondary,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun ShieldColorPicker(color: Int, onChange: (Int) -> Unit) {
+    var fine by rememberSaveable { mutableStateOf(false) }
+    Text("← / →  Adjust by " + (if (fine) "1" else "8") + "    ·    OK  Change step")
+    listOf("Red", "Green", "Blue").forEachIndexed { index, label ->
+        val shift = 16 - index * 8
+        val value = (color ushr shift) and 255
+        Text(
+            text = "$label     $value",
+            modifier = Modifier.fillMaxWidth()
+                .background(Color(color).copy(alpha = .20f))
+                .onPreviewKeyEvent {
+                    val sign = when (it.key) {
+                        Key.DirectionLeft -> -1
+                        Key.DirectionRight -> 1
+                        else -> return@onPreviewKeyEvent false
+                    }
+                    if (it.type == KeyEventType.KeyDown) {
+                        val next = (value + sign * (if (fine) 1 else 8)).coerceIn(0, 255)
+                        onChange((color and (255 shl shift).inv()) or (next shl shift))
+                    }
+                    true
+                }
+                .tvControl().clickable { fine = !fine }.padding(14.dp),
         )
     }
 }

@@ -651,7 +651,7 @@ internal fun AppGate(
                     } else if (introOverlayHidden) {
                         AppIntroContent(modifier = Modifier.fillMaxSize())
                     } else {
-                        Box(modifier = Modifier.fillMaxSize().background(LaunchBackgroundColor))
+                        Box(modifier = Modifier.fillMaxSize().background(if (com.nuvio.app.LocalShieldNavigation.current) MaterialTheme.colorScheme.background else LaunchBackgroundColor))
                     }
                 }
                 AppGateScreen.Auth.name -> {
@@ -877,7 +877,7 @@ internal fun AppGate(
 @Composable
 internal fun ShieldLoadingScreen() {
     Box(
-        modifier = Modifier.fillMaxSize().background(LaunchBackgroundColor),
+        modifier = Modifier.fillMaxSize().background(if (com.nuvio.app.LocalShieldNavigation.current) MaterialTheme.colorScheme.background else LaunchBackgroundColor),
         contentAlignment = Alignment.Center,
     ) {
         com.nuvio.app.features.settings.AppBrandWordmark(

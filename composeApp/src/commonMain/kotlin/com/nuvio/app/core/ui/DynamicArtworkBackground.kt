@@ -31,6 +31,10 @@ private const val COLOR_TRANSITION_MS = 600
 @Composable
 fun rememberDynamicArtworkBackgroundEnabled(): Boolean {
     val enabled by ThemeSettingsRepository.dynamicArtworkBackgroundEnabled.collectAsState()
+    if (com.nuvio.app.LocalShieldNavigation.current) {
+        val black by ThemeSettingsRepository.amoledEnabled.collectAsState()
+        if (black || com.nuvio.app.core.ui.background.isGlassUiActive()) return false
+    }
     return enabled
 }
 

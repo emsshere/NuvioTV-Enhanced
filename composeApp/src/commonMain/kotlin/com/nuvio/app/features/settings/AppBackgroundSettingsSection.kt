@@ -92,7 +92,9 @@ internal fun LazyListScope.appBackgroundSettingsItem(isTablet: Boolean) {
             SettingsGroup(isTablet = isTablet) {
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_glass_ui),
-                    description = stringResource(Res.string.settings_glass_ui_description),
+                    description = if (com.nuvio.app.LocalShieldNavigation.current)
+                        "Translucent cards over your image or theme colors. Turn off AMOLED black to see the background."
+                    else stringResource(Res.string.settings_glass_ui_description),
                     checked = config.glassEnabled,
                     isTablet = isTablet,
                     onCheckedChange = AppBackgroundRepository::setGlassEnabled,

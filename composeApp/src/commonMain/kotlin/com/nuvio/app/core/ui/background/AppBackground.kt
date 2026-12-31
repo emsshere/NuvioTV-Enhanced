@@ -24,6 +24,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -112,17 +114,21 @@ private data class OriginalTheme(
 private val LocalOriginalTheme = staticCompositionLocalOf<OriginalTheme?> { null }
 
 @Composable
-internal fun AppBackgroundHost(content: @Composable () -> Unit) {
+internal fun AppBackgroundHost(blackCanvas: Boolean = false, content: @Composable () -> Unit) {
     val config by remember {
         AppBackgroundRepository.ensureLoaded()
         AppBackgroundRepository.config
     }.collectAsStateWithLifecycle()
     val suspendCount by AppBackgroundRepository.suspended.collectAsStateWithLifecycle()
-    val model = remember(config.glassEnabled, config.source, config.url, config.localFile) {
-        if (config.glassEnabled) config.imageModel() else null
+    val tv = com.nuvio.app.LocalShieldNavigation.current
+    val enabled = config.glassEnabled && !blackCanvas
+    val model = remember(enabled, config.source, config.url, config.localFile) {
+        if (enabled) config.imageModel() else null
     }
-    val glassStyle = if (config.glassEnabled) config.glassPreset.style() else null
-    val glassUiActive = config.glassEnabled && model != null
+    val glassStyle = if (enabled) config.glassPreset.style().let {
+        if (tv) it.copy(cardAlpha = it.cardAlpha * .78f, hairlineAlpha = it.hairlineAlpha + .07f) else it
+    } else null
+    val glassUiActive = enabled && (tv || model != null)
     LaunchedEffect(glassUiActive) {
         com.nuvio.app.features.settings.ThemeSettingsRepository.onGlassUiActiveChanged(glassUiActive)
     }
@@ -132,7 +138,7 @@ internal fun AppBackgroundHost(content: @Composable () -> Unit) {
     val geometry = remember { AppBackgroundGeometry() }
     val blurred = rememberBlurredBackground(model)
 
-    val hasImage = model != null
+    val hasImage = model != null || (tv && enabled)
     val tokens = remember(baseTokens, hasImage, glassStyle) { baseTokens.withAppBackground(hasImage, glassStyle) }
     val scheme = remember(baseScheme, hasImage, glassStyle) { baseScheme.withAppBackground(hasImage, glassStyle) }
     val glass = remember(blurred, dim, glassStyle, geometry, hasImage) {
@@ -164,6 +170,26 @@ internal fun AppBackgroundHost(content: @Composable () -> Unit) {
                 geometry.size = it.size
             },
     ) {
+        if (blackCanvas) {
+            Box(Modifier.fillMaxSize().background(Color.Black))
+        } else if (tv && enabled && suspendCount == 0) {
+            // The backdrop stays visible while a configured image loads or is unavailable.
+            Box(Modifier.fillMaxSize().drawWithCache {
+                val light = Brush.radialGradient(
+                    listOf(baseScheme.primary.copy(alpha = .56f - dim * .5f), Color.Transparent),
+                    center = Offset(size.width * .15f, size.height * .18f), radius = size.width * .63f,
+                )
+                val shade = Brush.radialGradient(
+                    listOf(Color(0xFF596CE0).copy(alpha = .50f - dim * .5f), Color.Transparent),
+                    center = Offset(size.width * .89f, size.height * .8f), radius = size.width * .57f,
+                )
+                onDrawBehind {
+                    drawRect(Color(0xFF070B14))
+                    drawRect(light)
+                    drawRect(shade)
+                }
+            })
+        }
         if (model != null && suspendCount == 0) {
             Box(
                 modifier = Modifier
@@ -175,7 +201,7 @@ internal fun AppBackgroundHost(content: @Composable () -> Unit) {
                     contentDescription = "",
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
-                    animateIfPossible = true,
+                    animateIfPossible = !tv,
                 )
                 Box(
                     modifier = Modifier
@@ -297,12 +323,16 @@ private fun ColorScheme.withAppBackground(hasImage: Boolean, glass: GlassUiStyle
 internal fun Modifier.appGlassBackdrop(shape: Shape): Modifier {
     val glass = LocalAppGlass.current?.takeIf { it.glassEnabled } ?: return this
     val origin = remember { mutableStateOf(Offset.Unspecified) }
+    val sheen = if (com.nuvio.app.LocalShieldNavigation.current) remember {
+        Brush.linearGradient(listOf(Color(0x25FFFFFF), Color(0x06FFFFFF), Color(0x105AC7FF)))
+    } else null
     return this
         .onGloballyPositioned { origin.value = it.positionOnScreen() }
         .drawWithContent {
             val outline = shape.createOutline(size, layoutDirection, this)
             clipPath(Path().apply { addOutline(outline) }) {
                 drawBlurredSlice(glass, origin.value)
+                if (sheen != null) drawRect(sheen)
             }
             drawContent()
             drawOutline(
@@ -318,6 +348,9 @@ internal fun Modifier.appGlassSegment(isFirst: Boolean, isLast: Boolean, radius:
     if (isFirst && isLast) return appGlassBackdrop(RoundedCornerShape(radius))
     val glass = LocalAppGlass.current?.takeIf { it.glassEnabled } ?: return this
     val origin = remember { mutableStateOf(Offset.Unspecified) }
+    val sheen = if (com.nuvio.app.LocalShieldNavigation.current) remember {
+        Brush.linearGradient(listOf(Color(0x25FFFFFF), Color(0x06FFFFFF), Color(0x105AC7FF)))
+    } else null
     return this
         .onGloballyPositioned { origin.value = it.positionOnScreen() }
         .drawWithContent {
@@ -326,7 +359,10 @@ internal fun Modifier.appGlassSegment(isFirst: Boolean, isLast: Boolean, radius:
             val bottom = if (isLast) size.height else size.height + 2f * corner
             val card = Path().apply { addRoundRect(RoundRect(0f, top, size.width, bottom, CornerRadius(corner))) }
             clipRect {
-                clipPath(card) { drawBlurredSlice(glass, origin.value) }
+                clipPath(card) {
+                    drawBlurredSlice(glass, origin.value)
+                    if (sheen != null) drawRect(sheen)
+                }
             }
             drawContent()
             clipRect {
@@ -393,12 +429,13 @@ private const val BlurPasses = 3
 private fun rememberBlurredBackground(model: String?): ImageBitmap? {
     val context = LocalPlatformContext.current
     val density = LocalDensity.current
+    val tv = com.nuvio.app.LocalShieldNavigation.current
     var blurred by remember(model) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(model) {
         if (model == null) return@LaunchedEffect
         val request = ImageRequest.Builder(context)
             .data(model)
-            .size(BlurWidthPx * 3, BlurWidthPx * 6)
+            .size(BlurWidthPx * (if (tv) 6 else 3), BlurWidthPx * (if (tv) 3 else 6))
             .softwareBitmap()
             .build()
         val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult ?: return@LaunchedEffect

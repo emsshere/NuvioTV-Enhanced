@@ -62,10 +62,8 @@ import nuvio.composeapp.generated.resources.rating_rotten_tomatoes
 import nuvio.composeapp.generated.resources.rating_tmdb_small
 import nuvio.composeapp.generated.resources.rating_trakt
 import org.jetbrains.compose.resources.DrawableResource
-import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import kotlinx.coroutines.runBlocking
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 
@@ -405,7 +403,7 @@ private val ratingVisuals = listOf(
     ),
     RatingVisuals(
         source = PROVIDER_AUDIENCE,
-        displayName = runBlocking { getString(Res.string.rating_audience_score) },
+        displayName = "Audience score",
         logo = Res.drawable.rating_audience_score,
         logoWidth = 16.dp,
         valueColor = Color(0xFFFA320A),
@@ -435,3 +433,46 @@ internal fun formatOneDecimal(value: Double): String {
 private fun formatWhole(value: Double): String = value.roundToInt().toString()
 
 private fun formatPercent(value: Double): String = "${value.roundToInt()}%"
+
+@Composable
+internal fun ShieldRatings(
+    item: com.nuvio.app.features.home.MetaPreview?,
+    meta: com.nuvio.app.features.details.MetaDetails?,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+) {
+    val imdb = meta?.imdbRating?.takeIf { it.isNotBlank() } ?: item?.imdbRating?.takeIf { it.isNotBlank() }
+    val scores = remember(item?.externalRatings, meta?.externalRatings, imdb, compact) {
+        (meta?.externalRatings.orEmpty() + item?.externalRatings.orEmpty())
+            .distinctBy { it.source.lowercase() }
+            .mapNotNull { rating ->
+                val source = rating.source.lowercase()
+                if (imdb != null && source == PROVIDER_IMDB) null
+                else ratingVisualsBySource[source]?.let { it to rating }
+            }.take((if (compact) 1 else 4) - if (imdb != null) 1 else 0)
+    }
+    if (imdb == null && scores.isEmpty()) return
+    val style = MaterialTheme.typography.labelMedium.copy(
+        fontSize = if (compact) 12.sp else 15.sp, fontWeight = FontWeight.Bold,
+    )
+    Row(
+        modifier = if (compact) modifier.background(Color(0xDD060609), androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
+            .padding(horizontal = 5.dp, vertical = 3.dp) else modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (imdb != null) {
+            ImdbRatingSourceLabel(storeTextStyle = style)
+            Text(imdb, style = style, color = Color.White, maxLines = 1)
+        }
+        scores.forEachIndexed { index, (visuals, rating) ->
+            if (index > 0 || imdb != null) Spacer(Modifier.width(6.dp))
+            if (visuals.source == PROVIDER_IMDB) ImdbRatingSourceLabel(storeTextStyle = style)
+            else Image(
+                painterResource(visuals.logoFor(rating)), visuals.displayName,
+                Modifier.size(visuals.logoWidth, if (compact) 14.dp else 18.dp),
+            )
+            Text(visuals.format(rating.value), style = style, color = Color.White, maxLines = 1)
+        }
+    }
+}

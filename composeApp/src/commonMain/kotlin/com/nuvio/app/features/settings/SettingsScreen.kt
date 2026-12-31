@@ -193,8 +193,9 @@ fun SettingsScreen(
             isLiquidGlassNativeTabBarSupported()
         }
         val selectedAppLanguage by remember { ThemeSettingsRepository.selectedAppLanguage }.collectAsStateWithLifecycle()
-        val appIconState by remember {
-            AppIconRepository.ensureLoaded()
+        val shieldSettings = com.nuvio.app.LocalShieldNavigation.current
+        val appIconState by remember(shieldSettings) {
+            if (!shieldSettings) AppIconRepository.ensureLoaded()
             AppIconRepository.state
         }.collectAsStateWithLifecycle()
         val appIconScope = rememberCoroutineScope()

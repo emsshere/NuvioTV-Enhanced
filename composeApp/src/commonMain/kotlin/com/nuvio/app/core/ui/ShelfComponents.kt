@@ -254,16 +254,16 @@ fun NuvioPosterCard(
 
             NuvioPosterWatchedOverlay(isWatched = isWatched, isInLibrary = isInLibrary)
             val ratingItem = com.nuvio.app.LocalShieldRatingItem.current
-            if (ring && ratingItem != null &&
-                com.nuvio.app.LocalShieldTargets.current?.currentTab != com.nuvio.app.AppScreenTab.Home) {
-                val meta = com.nuvio.app.shieldMetadata(ratingItem.type, ratingItem.id, ratingItem.imdbRating)
-                val rating = com.nuvio.app.shieldRatings(ratingItem, meta)
-                if (rating.isNotBlank()) Text(
-                    text = rating, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = androidx.compose.ui.graphics.Color.White,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(6.dp)
-                        .background(androidx.compose.ui.graphics.Color(0xE0101018), cardShape).padding(5.dp),
+            if (tvCard && ratingItem != null) {
+                val nav = com.nuvio.app.LocalShieldTargets.current
+                val meta = when {
+                    !ring -> null
+                    nav != null && nav.currentTab == com.nuvio.app.AppScreenTab.Home && nav.bannerEnabled ->
+                        nav.bannerRating?.takeIf { it.first == ratingItem.type + ":" + ratingItem.id }?.second
+                    else -> com.nuvio.app.shieldMetadata(ratingItem.type, ratingItem.id, ratingItem.imdbRating)
+                }
+                com.nuvio.app.features.details.components.ShieldRatings(
+                    ratingItem, meta, Modifier.align(Alignment.TopStart).padding(5.dp), compact = true,
                 )
             }
         }

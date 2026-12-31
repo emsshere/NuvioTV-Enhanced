@@ -1,6 +1,7 @@
 package com.nuvio.app.features.settings
 
 import com.nuvio.app.tvControl
+import com.nuvio.app.tvSettingsRow
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
@@ -69,11 +70,11 @@ internal fun AppearanceThemeSelector(
     val customColors by ThemeSettingsRepository.customThemeColors.collectAsStateWithLifecycle()
     val palette = remember(selectedTheme, customColors) { ThemeColors.getColorPalette(selectedTheme, customColors) }
     val chevronRotation by animateFloatAsState(if (expanded) 90f else 0f, label = "themeChevron")
-    Column(modifier = Modifier.fillMaxWidth().animateContentSize()) {
+    Column(modifier = Modifier.fillMaxWidth().then(if (com.nuvio.app.LocalShieldNavigation.current) Modifier else Modifier.animateContentSize())) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .tvControl().clickable { expanded = !expanded }
+                .tvSettingsRow(true, "Theme").clickable { expanded = !expanded }
                 .padding(
                     horizontal = if (isTablet) NuvioTokens.Space.s20 else NuvioTokens.Space.s16,
                     vertical = if (isTablet) NuvioTokens.Space.s16 else NuvioTokens.Space.s14,

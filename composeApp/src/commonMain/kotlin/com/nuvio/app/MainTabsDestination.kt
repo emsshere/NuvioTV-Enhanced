@@ -129,7 +129,7 @@ internal fun MainTabsDestination(
         Scaffold(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = if (tv) 64.dp else 0.dp)
+                .padding(start = if (tv) com.nuvio.app.LocalShieldStyle.current.inset else 0.dp)
                 .then(if (tv) Modifier.focusRequester(targets.content).focusGroup() else Modifier)
                 .alpha(if (initialHomeReady) 1f else 0f),
             containerColor = Color.Transparent,

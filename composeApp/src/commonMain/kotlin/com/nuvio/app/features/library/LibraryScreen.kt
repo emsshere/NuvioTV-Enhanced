@@ -223,10 +223,11 @@ fun LibraryScreen(
     onDownloadsClick: (() -> Unit)? = null,
     onOpenDownload: ((DownloadItem) -> Unit)? = null,
 ) {
-    val uiState by remember {
-        LibraryRepository.ensureLoaded()
+    val shield = com.nuvio.app.LocalShieldNavigation.current
+    val uiState = remember(shield) {
+        if (!shield || !LibraryRepository.uiState.value.isLoaded) LibraryRepository.ensureLoaded()
         LibraryRepository.uiState
-    }.collectAsStateWithLifecycle()
+    }.collectAsStateWithLifecycle().value
     val libraryPosterPattern by remember {
         CustomPosterUrlRepository.ensureLoaded()
         CustomPosterUrlRepository.pattern
@@ -243,15 +244,15 @@ fun LibraryScreen(
         DebridSettingsRepository.ensureLoaded()
         DebridSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
-    val watchedUiState by remember {
+    val watchedUiState = remember {
         WatchedRepository.ensureLoaded()
         WatchedRepository.uiState
-    }.collectAsStateWithLifecycle()
-    val fullyWatchedSeriesKeys by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
-    val displaySettings by remember {
+    }.collectAsStateWithLifecycle().value
+    val fullyWatchedSeriesKeys = WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle().value
+    val displaySettings = remember {
         LibraryDisplaySettingsRepository.ensureLoaded()
         LibraryDisplaySettingsRepository.uiState
-    }.collectAsStateWithLifecycle()
+    }.collectAsStateWithLifecycle().value
     val downloadsUiState by remember {
         DownloadsRepository.ensureLoaded()
         DownloadsRepository.uiState
@@ -271,26 +272,6 @@ fun LibraryScreen(
         .takeUnless { it == LibraryViewMode.Servers && !hasServers }
         ?: LibraryViewMode.Saved
     var showReleaseCalendar by rememberSaveable { mutableStateOf(false) }
-    val releaseCalendarCacheState by LibraryReleaseCalendarCache.state.collectAsStateWithLifecycle()
-    val releaseCalendarCacheKey = remember(uiState.items) {
-        LibraryReleaseCalendarCache.cacheKeyFor(uiState.items)
-    }
-    val fallbackCalendarEvents = remember(uiState.items) {
-        buildLibraryReleaseCalendarFallbackEvents(uiState.items)
-    }
-    val releaseCalendarEvents = if (releaseCalendarCacheState.cacheKey == releaseCalendarCacheKey) {
-        releaseCalendarCacheState.events
-    } else {
-        fallbackCalendarEvents
-    }
-    val releaseCalendarLoading =
-        releaseCalendarCacheState.cacheKey == releaseCalendarCacheKey && releaseCalendarCacheState.isWarming
-    val releaseCalendarFailedSeriesCount =
-        if (releaseCalendarCacheState.cacheKey == releaseCalendarCacheKey) {
-            releaseCalendarCacheState.failedSeriesKeys.size
-        } else {
-            0
-        }
     var serverShelves by remember { mutableStateOf<List<LibraryServerShelf>?>(null) }
     var serverShelvesRequest by remember { mutableStateOf(0) }
     var selectedProviderId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -309,7 +290,8 @@ fun LibraryScreen(
         )
     }
     val cloudGenreNames by CloudMetadataRepository.genreNames.collectAsStateWithLifecycle()
-    val cloudMetasByItem = remember(cloudUiState.items, cloudTitleMetas) {
+    val cloudMetasByItem = remember(sourceMode, cloudUiState.items, cloudTitleMetas) {
+        if (sourceMode != LibraryViewMode.Cloud) return@remember emptyMap()
         cloudUiState.items.associate { item -> item.stableKey to item.titleMetas(cloudTitleMetas) }
     }
     val cloudIsWatched = remember(watchedUiState.watchedKeys, fullyWatchedSeriesKeys) {
@@ -362,7 +344,12 @@ fun LibraryScreen(
     }
     val providerOrders = rememberLibraryProviderOrders(uiState.sourceMode, orderListKeys, effectiveSortOption)
     val visibleSortOption = if (providerOrders.failed) LibrarySortOption.DEFAULT else effectiveSortOption
-    val sortedSections = remember(currentModeSections, displaySettings, uiState.sourceMode, sourceMode, providerOrders) {
+    val horizontal = sourceMode.showsLibrarySections && displaySettings.layoutMode == LibraryLayoutMode.HORIZONTAL
+    val vertical = sourceMode.showsLibrarySections && displaySettings.layoutMode == LibraryLayoutMode.VERTICAL
+    val sortedSections = libraryComputation(
+        shield && horizontal, emptyList<LibrarySection>(),
+        currentModeSections, horizontal, visibleSortOption, uiState.sourceMode, providerOrders,
+    ) {
         if (sourceMode.showsLibrarySections && displaySettings.layoutMode == LibraryLayoutMode.HORIZONTAL) {
             sortLibrarySections(
                 sections = currentModeSections,
@@ -374,11 +361,21 @@ fun LibraryScreen(
             emptyList()
         }
     }
-    val verticalProjection = remember(
+    // Take immutable filter snapshots before leaving the composition thread.
+    val genreSnapshot = libraryGenre
+    val yearSnapshot = libraryYear
+    val emptyProjection = remember {
+        LibraryVerticalProjection(
+            availableSections = emptyList(), selectedSectionKey = null,
+            availableTypes = emptyList(), selectedType = null, entries = emptyList(),
+        )
+    }
+    val verticalProjection = libraryComputation(
+        shield && vertical, emptyProjection,
         currentModeSections,
         uiState.sourceMode,
-        libraryGenre,
-        libraryYear,
+        genreSnapshot,
+        yearSnapshot,
         libraryWatchedFilter,
         watchedUiState.watchedKeys,
         fullyWatchedSeriesKeys,
@@ -394,8 +391,8 @@ fun LibraryScreen(
                 selectedType = displaySettings.selectedType,
                 sortOption = visibleSortOption,
                 providerOrders = providerOrders.ranks,
-                selectedGenre = libraryGenre,
-                selectedYear = libraryYear,
+                selectedGenre = genreSnapshot,
+                selectedYear = yearSnapshot,
                 watchedFilter = libraryWatchedFilter,
                 isWatched = { item ->
                     WatchingState.isPosterWatched(
@@ -405,15 +402,7 @@ fun LibraryScreen(
                     )
                 },
             )
-        } else {
-            LibraryVerticalProjection(
-                availableSections = emptyList(),
-                selectedSectionKey = null,
-                availableTypes = emptyList(),
-                selectedType = null,
-                entries = emptyList(),
-            )
-        }
+        } else emptyProjection
     }
     val releaseInfoFor = remember(hydratedReleaseInfo, unknownReleaseLabel) {
         { item: LibraryItem ->
@@ -474,18 +463,22 @@ fun LibraryScreen(
         }
     }
 
-    LaunchedEffect(sourceMode, currentModeItems) {
-        if (!sourceMode.showsLibrarySections) return@LaunchedEffect
-        val missingItems = currentModeItems
-            .filter { item -> item.releaseInfo.isNullOrBlank() }
-            .distinctBy(LibraryItem::libraryReleaseInfoKey)
+    ScreenActivityEffect(sourceMode, currentModeItems) { active ->
+        if (!active || !sourceMode.showsLibrarySections) return@ScreenActivityEffect
+        if (shield) kotlinx.coroutines.delay(350)
+        val missingItems = withContext(Dispatchers.Default) {
+            currentModeItems.filter { item -> item.releaseInfo.isNullOrBlank() }
+                .distinctBy(LibraryItem::libraryReleaseInfoKey)
+        }
         if (missingItems.isEmpty()) {
             hydratedReleaseInfo = emptyMap()
-            return@LaunchedEffect
+            return@ScreenActivityEffect
         }
 
         val resolved = mutableMapOf<String, String>()
-        missingItems.chunked(4).forEach { chunk ->
+        val chunks = missingItems.chunked(if (shield) 2 else 4)
+        var nextPublish = 1
+        chunks.forEachIndexed { index, chunk ->
             kotlinx.coroutines.coroutineScope {
                 chunk.map { item ->
                     async {
@@ -494,7 +487,7 @@ fun LibraryScreen(
                             ?.trim()
                             ?.takeIf { it.isNotBlank() }
                             ?: runCatching { MetaDetailsRepository.fetch(item.type, item.id) }
-                                .getOrNull()
+                                .getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it else null }
                                 ?.releaseInfo
                                 ?.trim()
                                 ?.takeIf { it.isNotBlank() }
@@ -504,7 +497,10 @@ fun LibraryScreen(
                     resolved[key] = releaseInfo
                 }
             }
-            hydratedReleaseInfo = resolved.toMap()
+            if (!shield || index == chunks.lastIndex || index + 1 == nextPublish) {
+                hydratedReleaseInfo = resolved.toMap()
+                if (shield) nextPublish *= 2
+            }
         }
     }
 
@@ -519,8 +515,8 @@ fun LibraryScreen(
         }
     }
 
-    LaunchedEffect(uiState.items) {
-        if (uiState.items.isNotEmpty()) {
+    LaunchedEffect(showReleaseCalendar, uiState.items) {
+        if ((!shield || showReleaseCalendar) && uiState.items.isNotEmpty()) {
             LibraryReleaseCalendarCache.warm(uiState.items)
         }
     }
@@ -936,6 +932,23 @@ fun LibraryScreen(
     }
 
     if (showReleaseCalendar) {
+        val releaseCalendarCacheState by LibraryReleaseCalendarCache.state.collectAsStateWithLifecycle()
+        val releaseCalendarCacheKey = remember(uiState.items) {
+            LibraryReleaseCalendarCache.cacheKeyFor(uiState.items)
+        }
+        val releaseCalendarEvents = if (releaseCalendarCacheState.cacheKey == releaseCalendarCacheKey) {
+            releaseCalendarCacheState.events
+        } else {
+            remember(uiState.items) { buildLibraryReleaseCalendarFallbackEvents(uiState.items) }
+        }
+        val releaseCalendarLoading =
+            releaseCalendarCacheState.cacheKey == releaseCalendarCacheKey && releaseCalendarCacheState.isWarming
+        val releaseCalendarFailedSeriesCount =
+            if (releaseCalendarCacheState.cacheKey == releaseCalendarCacheKey) {
+                releaseCalendarCacheState.failedSeriesKeys.size
+            } else {
+                0
+            }
         LibraryReleaseCalendarPanel(
             events = releaseCalendarEvents,
             isLoading = releaseCalendarLoading,
@@ -3728,4 +3741,21 @@ private fun libraryEmptyMessage(sourceMode: LibrarySourceMode): String = when (s
     LibrarySourceMode.ANILIST -> stringResource(Res.string.library_anilist_empty_message)
     LibrarySourceMode.WETRAKR -> stringResource(Res.string.library_wetrakr_empty_message)
     LibrarySourceMode.PUBLICMETADB -> stringResource(Res.string.library_publicmetadb_empty_message)
+}
+
+// A new input gets a separate state holder so a cancelled computation cannot
+// publish stale results into another section, profile or filter selection.
+@Composable
+private fun <T> libraryComputation(
+    async: Boolean,
+    initial: T,
+    vararg keys: Any?,
+    compute: () -> T,
+): T {
+    if (!async) return remember(*keys) { compute() }
+    val result = remember(*keys) { mutableStateOf(initial) }
+    LaunchedEffect(result) {
+        result.value = withContext(Dispatchers.Default) { compute() }
+    }
+    return result.value
 }

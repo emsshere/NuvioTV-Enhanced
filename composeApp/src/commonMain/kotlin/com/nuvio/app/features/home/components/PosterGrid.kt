@@ -200,16 +200,10 @@ private fun PosterGridTile(
                 isWatched = isWatched,
                 isInLibrary = LocalLibraryMembershipLookup.current.contains(item.id, item.type),
             )
-            if (focused.value) {
-                val meta = com.nuvio.app.shieldMetadata(item.type, item.id, item.imdbRating)
-                val rating = com.nuvio.app.shieldRatings(item, meta)
-                if (rating.isNotEmpty()) Text(
-                    rating, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(6.dp)
-                        .background(androidx.compose.ui.graphics.Color(0xE0101018), RoundedCornerShape(6.dp))
-                        .padding(4.dp),
-                    color = androidx.compose.ui.graphics.Color.White,
-                    style = MaterialTheme.typography.labelMedium,
+            if (tv) {
+                val meta = if (focused.value) com.nuvio.app.shieldMetadata(item.type, item.id, item.imdbRating) else null
+                com.nuvio.app.features.details.components.ShieldRatings(
+                    item, meta, Modifier.align(Alignment.TopStart).padding(5.dp), compact = true,
                 )
             }
         }

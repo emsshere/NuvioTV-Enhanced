@@ -23,9 +23,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.features.player.skip.internalSkipAction
 
 internal class ShieldKeyDispatcher {
     var handler: ((Key) -> Boolean)? = null
+    var media: ((String) -> Boolean)? = null
 }
 
 internal val LocalShieldKeys = staticCompositionLocalOf<ShieldKeyDispatcher?> { null }
@@ -35,12 +37,16 @@ internal fun PlayerScreenRuntime.BindShieldRemote(remote: ShieldTransport, enabl
     val dispatcher = LocalShieldKeys.current ?: return
     DisposableEffect(dispatcher, remote, this) {
         val handler: (Key) -> Boolean = { key ->
-            if (showParentalGuide && !hasInteractiveOverlay && !showPartyPanel && !showPartyChat &&
+            if (playerControlsLocked && !isMiniPresentation && !hasInteractiveOverlay) {
+                if (key == Key.DirectionCenter && lockedOverlayVisible) unlockPlayerControls()
+                else revealLockedOverlay()
+                true
+            } else if (showParentalGuide && !hasInteractiveOverlay && !showPartyPanel && !showPartyChat &&
                 !showSwitchEngineConfirm && !showSubtitleSyncByEar && !playerControlsLocked && !isMiniPresentation && errorMessage == null) {
                 showParentalGuide = false
                 controlsVisible = true
                 controlsActivityTick++
-                remote.timeline = false
+                remote.leaveTimeline()
                 remote.button = 0
                 true
             } else if (!enabled.value || errorMessage != null || showPartyPanel || isMiniPresentation) false
@@ -50,13 +56,44 @@ internal fun PlayerScreenRuntime.BindShieldRemote(remote: ShieldTransport, enabl
             }
         }
         dispatcher.handler = handler
-        onDispose { if (dispatcher.handler === handler) dispatcher.handler = null }
+        dispatcher.media = { action ->
+            if (isMiniPresentation || errorMessage != null || playerControlsLocked ||
+                stillWatchingCountdown != null || hasInteractiveOverlay || showPartyPanel || showPartyChat ||
+                showSwitchEngineConfirm || showSubtitleSyncByEar) false
+            else {
+                showParentalGuide = false
+                if (remote.menu.isNotEmpty()) remote.close(this@BindShieldRemote)
+                remote.button = 0
+                remote.leaveTimeline()
+                when (action) {
+                    "play" -> setPlaybackPlaying(true)
+                    "pause" -> setPlaybackPlaying(false)
+                    "rewind" -> seekBy(-skipStepMs(PlayerSeekDirection.Backward))
+                    "forward" -> seekBy(skipStepMs(PlayerSeekDirection.Forward))
+                    else -> togglePlayback()
+                }
+                controlsVisible = true
+                controlsActivityTick++
+                true
+            }
+        }
+        onDispose {
+            if (dispatcher.handler === handler) {
+                dispatcher.handler = null
+                dispatcher.media = null
+            }
+        }
     }
 }
 
-internal class ShieldTransport {
+internal class ShieldTransport(val commitSeek: State<(Long) -> Unit>) {
+    var previewMs by mutableStateOf<Long?>(null)
     var button by mutableStateOf(0)
     var timeline by mutableStateOf(false)
+    fun leaveTimeline() {
+        timeline = false
+        previewMs = null
+    }
     var menu by mutableStateOf("")
     var index by mutableStateOf(0)
     var centerDown = false
@@ -72,20 +109,57 @@ internal class ShieldTransport {
 
 private class Choice(val text: String, val run: () -> Unit)
 
-private fun PlayerScreenRuntime.buttons() = buildList {
+private fun PlayerScreenRuntime.buttons(canRate: Boolean): List<String> = buildList {
+    val layout = playerSettingsUiState.toolbarLayout
     add(if (playbackSnapshot.isPlaying) "Pause" else "Play")
-    if ((!isLiveTvPlayback || sportsSession?.hasSources == true) && sourcesVideoId != null) add("☁ Sources")
-    add("Audio")
-    add("Subtitles")
-    if (!isLiveTvPlayback) add("Speed")
+    if (playerSettingsUiState.showSkipButtons && !isLiveTvPlayback) {
+        add("−${playerSettingsUiState.skipBackwardSeconds}s")
+        add("+${playerSettingsUiState.skipForwardSeconds}s")
+    }
+    if (!skipIntervalDismissed && activeSkipInterval?.internalSkipAction(skipIntervals, playbackSnapshot.durationMs) != null) {
+        add("Skip segment")
+    }
+    if (layout.entries == PlayerToolbarLayout.Default.entries) {
+        // Keep the common case independent of the full More menu and its callbacks.
+        if ((!isLiveTvPlayback || sportsSession?.hasSources == true) && sourcesVideoId != null) add("Sources")
+        add("Audio")
+        if (!isLiveTvPlayback) add("Subtitles")
+        add("Quality")
+        if (!isLiveTvPlayback) add("Speed")
+        add("Picture")
+        if (nextEpisodeInfo?.hasAired == true && !nextEpisodeAutoPlaySearching && nextEpisodeAutoPlayCountdown == null)
+            add("Next")
+        add("Timer")
+    } else {
+        val available = options("More", canRate).map { it.text }.toSet()
+        addAll(layout.visibleButtons.map { it.tvLabel() }.filter { it in available })
+    }
     add("More")
-    add("Picture")
-    add("Timer")
-    if (nextEpisodeInfo?.hasAired == true && !nextEpisodeAutoPlaySearching && nextEpisodeAutoPlayCountdown == null) add("Next")
     add("Exit")
 }
 
-private fun PlayerScreenRuntime.options(menu: String, ratingAllowed: Boolean): List<Choice> = buildList {
+private fun PlayerToolbarButton.tvLabel(): String = when (this) {
+    PlayerToolbarButton.NEXT_EPISODE -> "Next"
+    PlayerToolbarButton.LIVE_CHANNELS -> "Channels"
+    PlayerToolbarButton.MATCH_DETAILS -> "Match details"
+    PlayerToolbarButton.SPEED -> "Speed"
+    PlayerToolbarButton.RESIZE -> "Picture"
+    PlayerToolbarButton.SUBTITLES -> "Subtitles"
+    PlayerToolbarButton.CHAPTERS -> "Chapters"
+    PlayerToolbarButton.AUDIO -> "Audio"
+    PlayerToolbarButton.QUALITY -> "Quality"
+    PlayerToolbarButton.SOURCES -> "Sources"
+    PlayerToolbarButton.EPISODES -> "Episodes"
+    PlayerToolbarButton.RATE -> "Rate"
+    PlayerToolbarButton.EXTERNAL_PLAYER -> "External player"
+    PlayerToolbarButton.PLAYBACK_INFO -> "Playback information"
+    PlayerToolbarButton.SWITCH_ENGINE -> "Switch engine"
+    PlayerToolbarButton.VIDEO_SETTINGS -> "Video enhancements"
+    PlayerToolbarButton.SLEEP_TIMER -> "Timer"
+    PlayerToolbarButton.SUBMIT_INTRO -> "Submit intro"
+}
+
+private fun PlayerScreenRuntime.options(menu: String, ratingAllowed: Boolean): List<Choice> = buildList<Choice> {
     when (menu) {
         "Timer" -> {
             add(Choice("Turn off") { setSleepTimer(null) })
@@ -95,11 +169,36 @@ private fun PlayerScreenRuntime.options(menu: String, ratingAllowed: Boolean): L
             }
         }
         "More" -> {
+            if ((!isLiveTvPlayback || sportsSession?.hasSources == true) && sourcesVideoId != null)
+                add(Choice("Sources") { openSourcesPanel() })
+            add(Choice("Audio") { refreshTracks(); showAudioModal = true })
+            if (!isLiveTvPlayback) {
+                add(Choice("Subtitles") { refreshTracks(); showSubtitleModal = true })
+                add(Choice("Toggle subtitles") { clearAutoSubtitleState(); toggleSubtitlesFromControls() })
+                add(Choice("Speed") { showSpeedPanel = true })
+            }
+            add(Choice("Picture") { cycleResizeMode() })
+            add(Choice("Timer") { showSleepTimerPanel = true })
+            if (nextEpisodeInfo?.hasAired == true && !nextEpisodeAutoPlaySearching && nextEpisodeAutoPlayCountdown == null)
+                add(Choice("Next") { if (!partyBlocksControl()) playNextEpisode() })
+            val engine = playerController?.playbackEngine?.switchTarget
+            if (engine != null && (engine != AndroidPlaybackEngine.Libmpv || !clearKeyHlsNeedsExoPlayer))
+                add(Choice("Switch engine") { showSwitchEngineConfirm = true })
+            if (playerSettingsUiState.miniPlayerEnabled && canHandOffToMiniPlayer())
+                add(Choice("Mini player") { if (handOffToMiniPlayer()) args.onBack() })
+            add(Choice("Customize controls") { showToolbarCustomizer = true })
+            add(Choice("Lock controls") { lockPlayerControls(); revealLockedOverlay() })
             if (isSeries) add(Choice("Episodes") { openEpisodesPanel() })
             if (isAnimePlayback) add(Choice("Video enhancements") { showVideoSettingsModal = true })
             add(Choice("Quality") { openQualityPanel() })
-            add(Choice("Audio settings") { refreshTracks(); showAudioModal = true })
-            if (!isLiveTvPlayback) add(Choice("Subtitle settings") { refreshTracks(); showSubtitleModal = true })
+            if (showMovieRecommendationCard && args.onOpenMetaDetails != null) {
+                movieRecommendationCandidates.forEach { preview ->
+                    add(Choice("Recommended · " + preview.name) {
+                        flushWatchProgress()
+                        args.onOpenMetaDetails?.invoke(preview)
+                    })
+                }
+            }
             if (chapters.isNotEmpty()) add(Choice("Chapters") { openChaptersPanel() })
             if (!isLiveTvPlayback && playbackSnapshot.discTitles.size > 1) add(Choice("Disc titles") { openDiscTitlesPanel() })
             if (isLiveTvPlayback) add(Choice("Channels") { showLiveChannelsPanel = true })
@@ -117,8 +216,14 @@ private fun PlayerScreenRuntime.options(menu: String, ratingAllowed: Boolean): L
             add(Choice("Playback information") { showStreamInfoModal = true })
             add(Choice("Stream information") { openStreamInfo() })
             externalPlaybackAction()?.let { add(Choice("External player", it)) }
+            val hidden = playerSettingsUiState.toolbarLayout.hiddenButtons
+            if (hidden.isNotEmpty()) {
+                val labels = hidden.map { it.tvLabel() }.toSet()
+                removeAll { it.text in labels }
+            }
         }
         "Audio" -> {
+            add(Choice("Audio settings") { refreshTracks(); showAudioModal = true })
             val tracks = serverAudioTracks.ifEmpty { audioTracks }
             for (track in tracks) {
                 val selected = if (serverAudioTracks.isEmpty()) track.index == selectedAudioIndex else track.isSelected
@@ -143,6 +248,7 @@ private fun PlayerScreenRuntime.options(menu: String, ratingAllowed: Boolean): L
             }
         }
         "Subtitles" -> {
+            if (!isLiveTvPlayback) add(Choice("Subtitle settings") { refreshTracks(); showSubtitleModal = true })
             add(Choice("Off") {
                 clearAutoSubtitleState()
                 selectBuiltInSubtitleByUser(-1)
@@ -160,7 +266,7 @@ private fun PlayerScreenRuntime.options(menu: String, ratingAllowed: Boolean): L
                 })
             }
         }
-        "Speed" -> for (speed in listOf(0.75f, 1f, 1.25f, 1.5f, 2f)) {
+        "Speed" -> for (speed in PlayerPlaybackSpeedOptions) {
             add(Choice(speed.toString() + "×") { setPlaybackSpeedFromPicker(speed) })
         }
     }
@@ -190,9 +296,10 @@ private fun PlayerScreenRuntime.navigate(remote: ShieldTransport, key: Key, cent
         return
     }
     controlsActivityTick++
+    // Up opens the controls on the first press, including during a paused frame.
     if (!controlsVisible) {
         remote.button = 0
-        remote.timeline = false
+        remote.leaveTimeline()
         controlsVisible = true
         return
     }
@@ -201,8 +308,14 @@ private fun PlayerScreenRuntime.navigate(remote: ShieldTransport, key: Key, cent
         val current = remote.index.coerceIn(0, choices.lastIndex.coerceAtLeast(0))
         when {
             center -> {
+                val choice = choices.getOrNull(current)
+                val fromMore = remote.menu == "More"
                 remote.close(this)
-                choices.getOrNull(current)?.run?.invoke()
+                if (fromMore && (choice?.text == "Timer" || choice?.text == "Speed")) {
+                    remote.menu = choice?.text.orEmpty()
+                    remote.index = if (remote.menu == "Speed") PlayerPlaybackSpeedOptions.indexOf(playbackSnapshot.playbackSpeed).coerceAtLeast(0) else 0
+                    shieldMenuOpen = true
+                } else choice?.run?.invoke()
             }
             key == Key.DirectionLeft -> remote.close(this)
             key == Key.DirectionUp -> remote.index = (current - 1).coerceAtLeast(0)
@@ -211,14 +324,23 @@ private fun PlayerScreenRuntime.navigate(remote: ShieldTransport, key: Key, cent
         return
     }
     if (remote.timeline) {
-        when (key) {
-            Key.DirectionLeft -> seekBy(-skipStepMs(PlayerSeekDirection.Backward))
-            Key.DirectionRight -> seekBy(skipStepMs(PlayerSeekDirection.Forward))
-            else -> remote.timeline = false
+        val duration = playbackSnapshot.durationMs
+        val from = remote.previewMs ?: playbackSnapshot.positionMs
+        when {
+            duration <= 0L || key == Key.DirectionDown -> remote.leaveTimeline()
+            key == Key.DirectionUp -> Unit
+            key == Key.DirectionLeft -> remote.previewMs =
+                (from - skipStepMs(PlayerSeekDirection.Backward)).coerceAtLeast(0L)
+            key == Key.DirectionRight -> remote.previewMs =
+                (from + skipStepMs(PlayerSeekDirection.Forward)).coerceAtMost(duration - 1L)
+            center -> {
+                remote.previewMs?.let { remote.commitSeek.value(it.coerceIn(0L, duration - 1L)) }
+                remote.leaveTimeline()
+            }
         }
         return
     }
-    val actions = buttons()
+    val actions = buttons(remote.ratingAllowed)
     val current = remote.button.coerceIn(0, actions.lastIndex)
     when {
         key == Key.DirectionUp -> remote.timeline = !isLiveTvPlayback && playbackSnapshot.durationMs > 0
@@ -228,15 +350,28 @@ private fun PlayerScreenRuntime.navigate(remote: ShieldTransport, key: Key, cent
         center -> when (val action = actions[current]) {
             "Play", "Pause" -> togglePlayback()
             "Exit" -> exitPlayer()
-            "☁ Sources" -> openSourcesPanel()
-            "Picture" -> cycleResizeMode()
-            "Next" -> if (!partyBlocksControl()) playNextEpisode()
-            else -> {
+            "Skip segment" -> {
+                val duration = playbackSnapshot.durationMs
+                activeSkipInterval?.internalSkipAction(skipIntervals, duration)?.let {
+                    val requested = if (duration > 0) it.targetMs.coerceAtMost(duration - 1) else it.targetMs
+                    val target = if (isPartyControlLocked) ownSeekTarget(requested) else requested
+                    if (target != null) {
+                        playerController?.seekTo(target)
+                        scheduleProgressSyncAfterSeek(target)
+                        publishPartyPlayback(positionMs = target)
+                        skipIntervalDismissed = true
+                    }
+                }
+            }
+            "−${playerSettingsUiState.skipBackwardSeconds}s" -> seekBy(-skipStepMs(PlayerSeekDirection.Backward))
+            "+${playerSettingsUiState.skipForwardSeconds}s" -> seekBy(skipStepMs(PlayerSeekDirection.Forward))
+            "More", "Audio", "Subtitles", "Speed", "Timer" -> {
                 if (action == "Audio" || action == "Subtitles") refreshTracks()
-                remote.index = if (action == "Speed") 1 else 0
+                remote.index = if (action == "Speed") PlayerPlaybackSpeedOptions.indexOf(playbackSnapshot.playbackSpeed).coerceAtLeast(0) else 0
                 remote.menu = action
                 shieldMenuOpen = true
             }
+            else -> options("More", remote.ratingAllowed).firstOrNull { it.text == action }?.run?.invoke()
         }
     }
 }
@@ -256,12 +391,15 @@ internal fun PlayerScreenRuntime.ShieldTransportBar(remote: ShieldTransport, can
         }
     }
     if (!controlsVisible || stillWatchingCountdown != null) return
+    LaunchedEffect(remote.timeline, activePlaybackSourceUrl) {
+        if (remote.timeline && playbackSnapshot.durationMs <= 0L) remote.leaveTimeline()
+    }
     PlatformBackHandler(enabled = true) {
         if (remote.menu.isNotEmpty()) remote.close(this)
-        else {
-            remote.timeline = false
-            controlsVisible = false
-        }
+        else if (remote.timeline) {
+            remote.leaveTimeline()
+            controlsActivityTick++
+        } else controlsVisible = false
     }
     val accent = MaterialTheme.colorScheme.primary
     val onAccent = MaterialTheme.colorScheme.onPrimary
@@ -286,15 +424,28 @@ internal fun PlayerScreenRuntime.ShieldTransportBar(remote: ShieldTransport, can
     }
     val snapshot = playbackSnapshot
     val duration = snapshot.durationMs
-    val position = snapshot.positionMs
+    val position = remote.previewMs ?: snapshot.positionMs
     Column(
         Modifier.fillMaxWidth().wrapContentHeight().background(Brush.verticalGradient(
-            listOf(Color.Transparent, Color(0xE6101019), Color(0xFF0D0D14))
+            if (playerSettingsUiState.playerControlGlassEnabled)
+                listOf(Color.Transparent, Color(0xAB151625), Color(0xD51A1E2C))
+            else listOf(Color.Transparent, Color(0xEF080808), Color.Black)
         )).padding(start = 36.dp, end = 36.dp, top = 40.dp, bottom = 26.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp,
+        if (remote.timeline && playerSettingsUiState.seekPreviewEnabled && !isLiveTvPlayback &&
+            activeTorrentInfoHash == null && duration > 0) {
+            ShieldSeekFrame(position, duration, Modifier.align(Alignment.CenterHorizontally))
+        }
+        if (playerSettingsUiState.showPlayerTitleLogo && !isLiveTvPlayback && !logo.isNullOrBlank()) {
+            com.nuvio.app.ShieldTitle(title, logo)
+        } else Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (playerSettingsUiState.chapterTitleEnabled) {
+            chapters.lastOrNull { it.startMs <= position }?.title?.let {
+                Text(it, color = Color.LightGray, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
         if (!isLiveTvPlayback && duration > 0) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(tvTime(position), color = Color.White)
@@ -303,10 +454,20 @@ internal fun PlayerScreenRuntime.ShieldTransportBar(remote: ShieldTransport, can
                         .background(if (remote.timeline) accent else Color.White))
                 }
                 Text(tvTime(duration), color = Color.White)
+                PlayerEndTimeLabel(
+                    positionMs = position, durationMs = duration,
+                    playbackSpeed = snapshot.playbackSpeed, isPlaying = snapshot.isPlaying, metrics = metrics,
+                )
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val actions = buttons()
+        val layout = playerSettingsUiState.toolbarLayout
+        val alignment = when (layout.alignment) {
+            PlayerControlBarAlignment.LEFT -> Alignment.Start
+            PlayerControlBarAlignment.RIGHT -> Alignment.End
+            PlayerControlBarAlignment.CENTER -> Alignment.CenterHorizontally
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, alignment)) {
+            val actions = buttons(canRate)
             val start = (remote.button - 2).coerceIn(0, (actions.size - 5).coerceAtLeast(0))
             if (start > 0) Text("‹", color = Color.White, fontSize = 24.sp)
             actions.drop(start).take(5).forEachIndexed { offset, action ->
@@ -320,9 +481,31 @@ internal fun PlayerScreenRuntime.ShieldTransportBar(remote: ShieldTransport, can
             if (start + 5 < actions.size) Text("›", color = Color.White, fontSize = 24.sp)
         }
         Text(when {
-            remote.timeline -> "← / →  Seek     ↓  Controls"
+            remote.timeline -> "← / →  Preview     OK  Seek     ↓  Cancel"
             isLiveTvPlayback || duration <= 0 -> "← / →  Controls     OK  Select"
             else -> "← / →  Controls     ↑  Timeline     OK  Select"
         }, color = if (remote.timeline) accent else Color.LightGray, fontSize = 14.sp)
     }
+}
+
+// Open the decoder only while the timeline owns focus. Fast repeats coalesce
+// into the latest target, and leaving the timeline disposes the controller.
+@Composable
+private fun PlayerScreenRuntime.ShieldSeekFrame(position: Long, duration: Long, modifier: Modifier) {
+    val controller = com.nuvio.app.features.player.seekpreview.rememberSeekPreviewController(
+        url = activePlaybackSourceUrl,
+        headers = activeSourceHeaders,
+    ) ?: return
+    val target = position.coerceAtLeast(0L) / 1000L
+    LaunchedEffect(controller, target, duration) {
+        kotlinx.coroutines.delay(90)
+        controller.request(target * 1000L, duration)
+    }
+    val frame = controller.frame ?: return
+    androidx.compose.foundation.Image(
+        bitmap = frame.bitmap,
+        contentDescription = null,
+        modifier = modifier.size(width = 192.dp, height = 108.dp),
+        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+    )
 }

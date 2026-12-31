@@ -158,14 +158,16 @@ internal fun LazyListScope.downloadsSettingsContent(
                     )
                     SettingsGroupDivider(isTablet = isTablet)
                 }
-                SettingsSwitchRow(
-                    title = stringResource(Res.string.downloads_allow_mobile_data_title),
-                    description = stringResource(Res.string.downloads_allow_mobile_data_description),
-                    checked = allowMobileData,
-                    isTablet = isTablet,
-                    onCheckedChange = DownloadsSettingsRepository::setAllowMobileDataDownloads,
-                )
-                SettingsGroupDivider(isTablet = isTablet)
+                if (!com.nuvio.app.LocalShieldNavigation.current) {
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.downloads_allow_mobile_data_title),
+                        description = stringResource(Res.string.downloads_allow_mobile_data_description),
+                        checked = allowMobileData,
+                        isTablet = isTablet,
+                        onCheckedChange = DownloadsSettingsRepository::setAllowMobileDataDownloads,
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
+                }
                 SettingsSwitchRow(
                     title = stringResource(Res.string.downloads_show_download_button_title),
                     description = stringResource(Res.string.downloads_show_download_button_description),

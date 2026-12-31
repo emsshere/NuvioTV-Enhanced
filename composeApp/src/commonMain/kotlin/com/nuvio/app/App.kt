@@ -114,7 +114,7 @@ internal fun AppEnvironment(
 
     NuvioTheme(appTheme = selectedTheme, amoled = amoledEnabled, customThemeColors = customThemeColors) {
         if (drawAppBackground) {
-            AppBackgroundHost {
+            AppBackgroundHost(blackCanvas = LocalShieldNavigation.current && amoledEnabled) {
                 content()
             }
         } else {

@@ -142,6 +142,12 @@ internal fun settingsSearchEntries(
     }.collectAsStateWithLifecycle()
     val playbackSections = visiblePlaybackSections(isIos, playerSettings.androidPlaybackEngine, P2pSettingsRepository.isVisible)
     val entries = mutableListOf<SettingsSearchEntry>()
+    val shield = com.nuvio.app.LocalShieldNavigation.current
+    val phoneOnly = if (shield) setOf(
+        "liquid-glass", "app-icon", "playback-legacy-player-layout", "playback-pause-overlay",
+        "playback-hold-to-speed", "playback-touch-gestures", "playback-swipe-to-seek",
+        "playback-remember-brightness", "playback-hold-speed",
+    ) else emptySet()
 
     fun add(
         key: String,
@@ -152,6 +158,7 @@ internal fun settingsSearchEntries(
         category: String = generalCategory,
         target: SettingsSearchTarget,
     ) {
+        if (key in phoneOnly) return
         entries += SettingsSearchEntry(
             key = key,
             title = title,
@@ -504,7 +511,8 @@ internal fun settingsSearchEntries(
         addRow(
             page = SettingsPage.Layout,
             key = "navigation-bar",
-            title = stringResource(Res.string.settings_appearance_nav_bar_style),
+            title = if (shield) "Shield navigation" else stringResource(Res.string.settings_appearance_nav_bar_style),
+            description = if (shield) "Sidebar labels, size, spacing, focus, accent, opacity and tab order" else "",
             pageLabel = layoutPage,
             section = stringResource(Res.string.settings_appearance_nav_bar_style),
         )

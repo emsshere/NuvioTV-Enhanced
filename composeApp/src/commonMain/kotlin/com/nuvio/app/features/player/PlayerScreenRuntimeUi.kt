@@ -247,7 +247,9 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         }
     }
 
-    val remote = remember(activeVideoId) { ShieldTransport() }
+    val remote = remember(activeVideoId, gestureCallbacks.commitHorizontalSeek) {
+        ShieldTransport(gestureCallbacks.commitHorizontalSeek)
+    }
     val keyboardFocusRequester = remember { FocusRequester() }
     val keyboardShortcutsEnabled = remember(runtime, shield) {
         derivedStateOf { !isAnyOverlayVisible && !playerControlsLocked && !isMiniPresentation &&
@@ -437,7 +439,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
 
         if (!isMiniPresentation) {
         AnimatedVisibility(
-            visible = playerSettingsUiState.pauseOverlayEnabled && pausedOverlayVisible && !controlsVisible && !playerControlsLocked && fold == null,
+            visible = !shield && playerSettingsUiState.pauseOverlayEnabled && pausedOverlayVisible && !controlsVisible && !playerControlsLocked && fold == null,
             enter = fadeIn(animationSpec = tween(durationMillis = 220)),
             exit = fadeOut(animationSpec = tween(durationMillis = 180)),
         ) {
@@ -1467,7 +1469,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals() {
         controlsVisible = true
         controlsActivityTick += 1
     }
-    if (playerSettings.useLegacyPlayerLayout) {
+    if (!com.nuvio.app.LocalShieldNavigation.current && playerSettings.useLegacyPlayerLayout) {
         LegacyPlayerButtonsSidePanel(
             visible = showToolbarCustomizer,
             topLayout = playerSettings.legacyTopButtons,

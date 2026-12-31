@@ -117,6 +117,20 @@ open class MainActivity : AppCompatActivity() {
         val handler = shieldKeys.handler ?: return super.dispatchKeyEvent(event)
         if (event.action != android.view.KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(event)
         if (event.repeatCount == 0) handledDowns.remove(code)
+        val media = when (code) {
+            android.view.KeyEvent.KEYCODE_MEDIA_PAUSE -> "pause"
+            android.view.KeyEvent.KEYCODE_MEDIA_PLAY -> "play"
+            android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, android.view.KeyEvent.KEYCODE_SPACE -> "toggle"
+            android.view.KeyEvent.KEYCODE_MEDIA_REWIND -> "rewind"
+            android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> "forward"
+            else -> null
+        }
+        if (media != null) {
+            if (event.repeatCount > 0 && code in handledDowns && media != "rewind" && media != "forward") return true
+            if (shieldKeys.media?.invoke(media) != true) return super.dispatchKeyEvent(event)
+            handledDowns.add(code)
+            return true
+        }
         val key = when (code) {
             android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER,
             android.view.KeyEvent.KEYCODE_NUMPAD_ENTER -> androidx.compose.ui.input.key.Key.DirectionCenter
@@ -126,7 +140,10 @@ open class MainActivity : AppCompatActivity() {
             android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> androidx.compose.ui.input.key.Key.DirectionRight
             else -> return super.dispatchKeyEvent(event)
         }
-        if (event.repeatCount > 0 && code in handledDowns && key == androidx.compose.ui.input.key.Key.DirectionCenter) return true
+        if (event.repeatCount > 0 && code in handledDowns &&
+            (key == androidx.compose.ui.input.key.Key.DirectionCenter ||
+                key == androidx.compose.ui.input.key.Key.DirectionUp ||
+                key == androidx.compose.ui.input.key.Key.DirectionDown)) return true
         if (!handler(key)) return super.dispatchKeyEvent(event)
         handledDowns.add(code)
         return true
@@ -282,7 +299,7 @@ open class MainActivity : AppCompatActivity() {
                     val isTv = isTvDevice()
                     CompositionLocalProvider(
                         LocalShieldNavigation provides isTv,
-                            com.nuvio.app.features.player.LocalShieldKeys provides if (isTv) shieldKeys else null,
+                        com.nuvio.app.features.player.LocalShieldKeys provides if (isTv) shieldKeys else null,
                         LocalShieldQr provides { url: String ->
                             val matrix = com.google.zxing.qrcode.QRCodeWriter().encode(
                                 url, com.google.zxing.BarcodeFormat.QR_CODE, 1, 1
@@ -290,7 +307,13 @@ open class MainActivity : AppCompatActivity() {
                             List(matrix.height) { y -> BooleanArray(matrix.width) { x -> matrix[x, y] } }
                         },
                     ) {
-                        App()
+                        if (isTv) {
+                            val prefs = remember { getSharedPreferences("shield_style", MODE_PRIVATE) }
+                            ShieldStyleHost(
+                                read = { prefs.getString("rail_v1", null) },
+                                write = { prefs.edit().putString("rail_v1", it).apply() },
+                            ) { App() }
+                        } else App()
                     }
                 }
             }

@@ -566,8 +566,20 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
 
     BindSportsFallbackEffects(isLoading = snapshotSignals.isLoading)
 
+    val shield = com.nuvio.app.LocalShieldNavigation.current
+    // A media session can pause without generating a key event in this Activity.
+    LaunchedEffect(shield, shouldPlay, activeVideoId) {
+        if (shield && !shouldPlay && initialLoadCompleted && !playerControlsLocked &&
+            !isAnyOverlayVisible && !isMiniPresentation && !shieldMenuOpen &&
+            !showPartyPanel && !showPartyChat && stillWatchingCountdown == null && errorMessage == null) {
+            controlsVisible = true
+            controlsActivityTick++
+        }
+    }
+    val modalOpen = shield && (hasInteractiveOverlay || showPartyPanel || showPartyChat ||
+        showSwitchEngineConfirm || showSubtitleSyncByEar)
     LaunchedEffect(
-        folded,
+        folded, shield, modalOpen, shouldPlay,
         controlsVisible,
         controlsActivityTick,
         shieldMenuOpen,
@@ -582,11 +594,11 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
         errorMessage,
     ) {
         if (
-            !controlsVisible || shieldMenuOpen ||
+            !controlsVisible || shieldMenuOpen || modalOpen ||
             isScrubbingTimeline ||
             isTouchingTimeline ||
-            !playbackSnapshot.isPlaying ||
-            playbackSnapshot.isLoading ||
+            (!shield && !playbackSnapshot.isPlaying) ||
+            (playbackSnapshot.isLoading && (!shield || shouldPlay)) ||
             showParentalGuide ||
             showSpeedPanel ||
             showSleepTimerPanel ||
@@ -595,7 +607,7 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
         ) {
             return@LaunchedEffect
         }
-        delay(if (folded) 5000 else 3500)
+        delay(if (shield) 3200L else if (folded) 5000L else 3500L)
         controlsVisible = false
     }
 
@@ -614,7 +626,7 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
         stillWatchingCountdown != null,
     ) {
         pausedOverlayVisible = false
-        if (!playerSettingsUiState.pauseOverlayEnabled || playbackSnapshot.isPlaying || playbackSnapshot.isLoading || playbackSnapshot.durationMs <= 0L || errorMessage != null ||
+        if (shield || !playerSettingsUiState.pauseOverlayEnabled || playbackSnapshot.isPlaying || playbackSnapshot.isLoading || playbackSnapshot.durationMs <= 0L || errorMessage != null ||
             stillWatchingCountdown != null
         ) {
             return@LaunchedEffect

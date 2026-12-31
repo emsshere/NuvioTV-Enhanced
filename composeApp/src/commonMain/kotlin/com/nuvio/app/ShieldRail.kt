@@ -54,6 +54,7 @@ internal class ShieldTargets {
     var last: String? = null
     var owner by mutableStateOf<Int?>(null)
     var preview by mutableStateOf<ShieldPreview?>(null)
+    var bannerRating by mutableStateOf<Pair<String, com.nuvio.app.features.details.MetaDetails>?>(null)
     var bannerEnabled by mutableStateOf(false)
     var pending by mutableStateOf<AppScreenTab?>(null)
     var expanded by mutableStateOf(false)
@@ -96,21 +97,44 @@ internal fun ShieldRail(
     selected: AppScreenTab, live: Boolean, activate: (AppScreenTab) -> Unit,
     profiles: () -> Unit, nav: ShieldTargets, back: () -> Unit,
 ) {
-    val tabs = AppScreenTab.entries.filter { live || it != AppScreenTab.LiveTv }
+    val style = LocalShieldStyle.current
+    val tabs = remember(style, live) {
+        val first = when (style[RailOption.Order]) {
+            1 -> listOf(AppScreenTab.Home, AppScreenTab.Library, AppScreenTab.Search)
+            2 -> listOf(AppScreenTab.Library)
+            3 -> listOf(AppScreenTab.Search)
+            4 -> listOf(AppScreenTab.Settings)
+            else -> emptyList()
+        }
+        (first + AppScreenTab.entries).distinct().filter { live || it != AppScreenTab.LiveTv }
+    }
     val profileState by ProfileRepository.state.collectAsState()
     val avatars by AvatarRepository.avatars.collectAsState()
     val active = profileState.activeProfile
-    val accent = MaterialTheme.colorScheme.primary
+    val accent = style.accent(MaterialTheme.colorScheme.primary)
     SideEffect { nav.currentTab = selected }
-    val width = if (nav.expanded) 198.dp else 64.dp
-    val showText = nav.expanded
+    val showText = style.pinned || (style[RailOption.Labels] == 0 && nav.expanded)
+    val width = if (showText) style.wideWidth else style.compactWidth
+    val radius = listOf(32, 12, 0)[style[RailOption.Shape]].dp
+    val shape = RoundedCornerShape(radius)
+    val outline = style[RailOption.Highlight] == 1
+    val spacing = listOf(8, 2, 14)[style[RailOption.Spacing]].dp
+    val iconSize = listOf(24, 20, 30)[style[RailOption.Size]].dp
+    val vertical = when (style[RailOption.Anchor]) {
+        1 -> Alignment.Top
+        2 -> Alignment.Bottom
+        else -> Alignment.CenterVertically
+    }
+    val opacity = listOf(1f, .85f, .65f, .4f, 0f)[style[RailOption.Opacity]]
+    val canvas = MaterialTheme.colorScheme.background
+    val background = if (canvas.alpha == 0f) Color(0xFF0A101D) else canvas
     val avatar = remember { FocusRequester() }
     LaunchedEffect(selected) {
         if (nav.pending == selected || nav.returning || selected == AppScreenTab.Home) {
             nav.returning = false
             repeat(24) {
                 withFrameNanos { }
-                if (selected == AppScreenTab.Library && nav.libraryLast != null && nav.libraryLast !in nav.library && it < 18) return@repeat
+                if (selected == AppScreenTab.Library && nav.libraryLast != null && nav.libraryLast !in nav.library && it < 3) return@repeat
                 if (nav.enter(selected)) {
                     nav.pending = null
                     return@LaunchedEffect
@@ -137,10 +161,10 @@ internal fun ShieldRail(
     }
     Column(
         Modifier.zIndex(5f).width(width).fillMaxHeight()
-            .background(Color(0xFF101019))
+            .background(background.copy(alpha = if (showText && !style.pinned) maxOf(.88f, opacity) else if (canvas.alpha == 0f) opacity * .65f else opacity))
             .onFocusChanged { nav.expanded = it.hasFocus }
             .focusGroup().padding(horizontal = 8.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(spacing, vertical),
     ) {
         for (index in -1 until tabs.size) {
             val tab = tabs.getOrNull(index)
@@ -153,9 +177,9 @@ internal fun ShieldRail(
                     else -> tab.name
                 }
                 val tint = when {
-                    focused -> MaterialTheme.colorScheme.onPrimary
+                    focused && !outline -> if (accent.luminance() > .35f) Color.Black else Color.White
                     tab == selected -> accent
-                    else -> Color.White
+                    else -> MaterialTheme.colorScheme.onBackground
                 }
                 Row(
                     Modifier.fillMaxWidth().height(48.dp)
@@ -170,12 +194,13 @@ internal fun ShieldRail(
                                 else -> false
                             }
                         }
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(if (focused) accent else if (tab == selected) accent.copy(alpha = .17f) else Color.Transparent)
+                        .clip(shape)
+                        .then(if (focused && outline) Modifier.border(2.dp, accent, shape) else Modifier)
+                        .background(if (focused && !outline) accent else if (tab == selected) accent.copy(alpha = .17f) else Color.Transparent)
                         .clickable { if (tab == null) profiles() else open(tab) },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.width(style.compactWidth - 16.dp).height(48.dp), contentAlignment = Alignment.Center) {
                         if (tab == null) ActiveProfileMiniAvatar(active, avatars, focused, size = 32)
                         else Icon(when (tab) {
                             AppScreenTab.Home -> Icons.Filled.Home
@@ -183,7 +208,7 @@ internal fun ShieldRail(
                             AppScreenTab.Library -> Icons.Filled.Bookmark
                             AppScreenTab.LiveTv -> Icons.Filled.Tv
                             AppScreenTab.Settings -> Icons.Filled.Settings
-                        }, label, tint = tint)
+                        }, label, modifier = Modifier.size(iconSize), tint = tint)
                     }
                     if (showText) Text(label, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 16.sp)
                 }
@@ -240,7 +265,10 @@ internal fun ShieldBanner(displayed: ShieldPreview, height: androidx.compose.ui.
     val type = displayed.resume?.parentMetaType ?: displayed.catalog?.type.orEmpty()
     val id = displayed.resume?.parentMetaId ?: displayed.catalog?.id.orEmpty()
     val meta = shieldMetadata(type, id, displayed.catalog?.imdbRating)
-    val rating = remember(displayed.catalog, meta) { shieldRatings(displayed.catalog, meta) }
+    val nav = LocalShieldTargets.current
+    SideEffect { nav?.bannerRating = meta?.let { (type + ":" + id) to it } }
+    val hasRatings = !meta?.imdbRating.isNullOrBlank() || !displayed.catalog?.imdbRating.isNullOrBlank() ||
+        !meta?.externalRatings.isNullOrEmpty() || !displayed.catalog?.externalRatings.isNullOrEmpty()
     val info = remember(displayed, meta) {
         val row = displayed.resume
         val episode = meta?.videos?.firstOrNull { it.id == row?.videoId }
@@ -253,20 +281,21 @@ internal fun ShieldBanner(displayed: ShieldPreview, height: androidx.compose.ui.
             logo = displayed.logo ?: meta?.logo, subtitle = line,
             description = episode?.overview?.takeIf { it.isNotBlank() } ?: displayed.description?.takeIf { it.isNotBlank() } ?: meta?.description)
     }
-    Box(Modifier.fillMaxWidth().height(height).background(Color(0xFF0D0E17))) {
+    val canvas = MaterialTheme.colorScheme.background
+    val shade = if (canvas.alpha == 0f) Color(0xFF090A12) else canvas
+    Box(Modifier.fillMaxWidth().height(height).background(canvas)) {
         ShieldBackdrop(info.art)
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(
-            Color(0xFA090A12), Color(0xCE090A12), Color(0x38090A12), Color.Transparent)))
+            shade.copy(alpha = .98f), shade.copy(alpha = .81f), shade.copy(alpha = .22f), Color.Transparent)))
             .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, MaterialTheme.colorScheme.background))))
         Column(Modifier.fillMaxHeight().fillMaxWidth(.62f).padding(horizontal = 24.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
             ShieldTitle(info.title, info.logo)
             if (!info.subtitle.isNullOrBlank()) Text(info.subtitle.orEmpty(), color = Color.White,
                 fontSize = 14.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (rating.isNotEmpty()) Text(rating, color = Color(0xFFFFDC81), fontWeight = FontWeight.Bold,
-                fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (hasRatings) com.nuvio.app.features.details.components.ShieldRatings(displayed.catalog, meta)
             info.description?.let { Text(it, color = Color(0xFFE2E3EA), fontSize = 15.sp,
-                lineHeight = 19.sp, maxLines = if (height < 195.dp && rating.isNotEmpty()) 1 else if (height < 215.dp) 2 else 3, overflow = TextOverflow.Ellipsis) }
+                lineHeight = 19.sp, maxLines = if (height < 195.dp && hasRatings) 1 else if (height < 215.dp) 2 else 3, overflow = TextOverflow.Ellipsis) }
         }
     }
 }
@@ -600,6 +629,7 @@ internal fun Modifier.tvLiveTab(selected: Boolean): Modifier {
 
 @Composable
 internal fun shieldMetadata(type: String, id: String, imdb: String?): com.nuvio.app.features.details.MetaDetails? {
+    if (!com.nuvio.app.core.ui.LocalScreenActive.current) return null
     val repo = com.nuvio.app.features.details.MetaDetailsRepository
     var details by remember(type, id) { mutableStateOf(repo.peek(type, id)) }
     LaunchedEffect(type, id, imdb) {
@@ -620,19 +650,4 @@ internal fun shieldMetadata(type: String, id: String, imdb: String?): com.nuvio.
         }
     }
     return details
-}
-
-internal fun shieldRatings(item: com.nuvio.app.features.home.MetaPreview?, meta: com.nuvio.app.features.details.MetaDetails?): String {
-    val ratings = linkedMapOf<String, String>()
-    (meta?.imdbRating ?: item?.imdbRating)?.takeIf { it.isNotBlank() }?.let { ratings["IMDb"] = it }
-    for (score in meta?.externalRatings.orEmpty() + item?.externalRatings.orEmpty()) {
-        val label = when (score.source.lowercase()) {
-            "imdb" -> "IMDb"
-            "tomatoes" -> "RT"
-            "metacritic" -> "Metacritic"
-            else -> score.source.uppercase()
-        }
-        if (label !in ratings) ratings[label] = score.value.toString().removeSuffix(".0")
-    }
-    return ratings.entries.take(4).joinToString("   ·   ") { it.key + " " + it.value }
 }

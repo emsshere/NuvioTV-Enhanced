@@ -447,7 +447,8 @@ fun ProfileEditScreen(
         if (!isNew) {
             item {
                 val pinEnabled = currentProfile?.pinEnabled == true
-                val biometricAvailable = remember(
+                val tvProfile = com.nuvio.app.LocalShieldNavigation.current
+                val biometricAvailable = if (tvProfile) false else remember(
                     currentProfile?.profileIndex,
                     currentProfile?.userId,
                     biometricConfigured,
@@ -488,7 +489,7 @@ fun ProfileEditScreen(
                             )
                         }
 
-                        if (currentProfile?.profileIndex == 1) {
+                        if (!tvProfile && currentProfile?.profileIndex == 1) {
                             ProfileOptionRow(
                                 title = stringResource(Res.string.profile_biometric_unlock),
                                 description = when {

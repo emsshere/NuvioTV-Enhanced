@@ -826,15 +826,17 @@ internal fun SmartStreamPreferencesSheet(onDismiss: () -> Unit) {
                     modifier = Modifier.width(180.dp),
                 )
             }
-            GroupDivider()
-            SettingSegmentRow(title = stringResource(Res.string.smart_streams_on_mobile_data)) {
-                Segmented(
-                    options = SmartMobileData.entries,
-                    selected = settings.mobileData,
-                    label = { labels.mobile(it) },
-                    onSelect = { value -> SmartStreamSettingsRepository.update { it.copy(mobileData = value) } },
-                    modifier = Modifier.width(180.dp),
-                )
+            if (!com.nuvio.app.LocalShieldNavigation.current) {
+                GroupDivider()
+                SettingSegmentRow(title = stringResource(Res.string.smart_streams_on_mobile_data)) {
+                    Segmented(
+                        options = SmartMobileData.entries,
+                        selected = settings.mobileData,
+                        label = { labels.mobile(it) },
+                        onSelect = { value -> SmartStreamSettingsRepository.update { it.copy(mobileData = value) } },
+                        modifier = Modifier.width(180.dp),
+                    )
+                }
             }
             GroupDivider()
             SwitchRow(
@@ -916,15 +918,17 @@ private fun SmartBestSheet(
                     modifier = Modifier.width(180.dp),
                 )
             }
-            GroupDivider()
-            SettingSegmentRow(title = stringResource(Res.string.smart_streams_on_mobile_data)) {
-                Segmented(
-                    options = SmartMobileData.entries,
-                    selected = state.settings.mobileData,
-                    label = { labels.mobile(it) },
-                    onSelect = { value -> SmartStreamSettingsRepository.update { it.copy(mobileData = value) } },
-                    modifier = Modifier.width(180.dp),
-                )
+            if (!com.nuvio.app.LocalShieldNavigation.current) {
+                GroupDivider()
+                SettingSegmentRow(title = stringResource(Res.string.smart_streams_on_mobile_data)) {
+                    Segmented(
+                        options = SmartMobileData.entries,
+                        selected = state.settings.mobileData,
+                        label = { labels.mobile(it) },
+                        onSelect = { value -> SmartStreamSettingsRepository.update { it.copy(mobileData = value) } },
+                        modifier = Modifier.width(180.dp),
+                    )
+                }
             }
         }
 

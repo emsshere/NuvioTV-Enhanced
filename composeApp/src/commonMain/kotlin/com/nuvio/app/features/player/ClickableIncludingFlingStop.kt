@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.tvControl
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -21,6 +22,9 @@ internal fun Modifier.clickableIncludingFlingStop(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
 ): Modifier {
+    if (com.nuvio.app.LocalShieldNavigation.current) {
+        return tvControl().combinedClickable(onClick = onClick, onLongClick = onLongClick)
+    }
     val latestOnClick by rememberUpdatedState(onClick)
     val clickModifier = if (onLongClick != null) {
         combinedClickable(onClick = latestOnClick, onLongClick = onLongClick)
