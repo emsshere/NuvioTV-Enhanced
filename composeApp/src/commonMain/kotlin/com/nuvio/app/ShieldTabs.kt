@@ -21,7 +21,7 @@ internal val LocalSectionName=compositionLocalOf { "" }
 
 @Composable
 internal fun ShieldTabs(labels:List<String>,selected:Int,small:Boolean=false,
-    anchor:FocusRequester?=null,firstLeft:(()->Unit)?=null,enter:(()->Unit)?=null,choose:(Int)->Unit) {
+    anchor:FocusRequester?=null,firstLeft:(()->Unit)?=null,enter:(()->Unit)?=null,up:(()->Unit)?=null,choose:(Int)->Unit) {
     val accent=LocalShieldStyle.current.tint(RailOption.WindowTabs,MaterialTheme.colorScheme.primary)
     val targets=remember(labels) { labels.map { FocusRequester() } }
     val scroll=rememberScrollState()
@@ -44,6 +44,7 @@ internal fun ShieldTabs(labels:List<String>,selected:Int,small:Boolean=false,
                                 } else if(next<0) firstLeft?.invoke()
                                 true
                             }
+                            Key.DirectionUp -> if(up!=null){up();true} else false
                             Key.DirectionDown -> if(enter!=null && current) { enter(); true } else false
                             else -> false
                         }
@@ -69,9 +70,7 @@ internal fun settingsTabs(category:SettingsCategory, page:Page,profile:Boolean):
     val overview="Overview" to Page.Root
     return when(category) {
         SettingsCategory.You -> listOfNotNull(overview,"Account" to Page.Account,if(profile) "Profiles" to Page.Profile else null)
-        SettingsCategory.Look -> listOf("Design Studio" to Page.Root,"Themes" to Page.Appearance,
-            "Layout" to Page.Layout,"Home" to Page.Homescreen,"Cards" to Page.PosterCustomization,
-            "Continue watching" to Page.ContinueWatching,"Details" to Page.MetaScreen,"Sources" to Page.Streams)
+        SettingsCategory.Look -> listOf("Design Studio" to Page.Root)
         SettingsCategory.Watch -> when {
             page==Page.Playback || page.parentPage==Page.Playback -> listOf("General" to Page.Playback,
                 "Player" to Page.PlaybackPlayer,"Audio" to Page.PlaybackAudio,"Video" to Page.PlaybackVideo,

@@ -4,6 +4,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.nuvio.app.features.home.HomeHeroStyle
+import com.nuvio.app.core.ui.CardDepthStyleRepository as Depth
+import com.nuvio.app.core.ui.NuvioCardDepthSurface
 import com.nuvio.app.core.ui.AppTheme
 import com.nuvio.app.core.ui.PosterCardStyleRepository as Posters
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository as Home
@@ -31,6 +33,7 @@ internal fun studioPrefs(): List<StudioPref> {
     Cards.ensureLoaded()
     Progress.ensureLoaded()
     Posters.ensureLoaded()
+    Depth.ensureLoaded()
     val result=mutableListOf<StudioPref>()
     fun flag(group:String,key:String,value:Boolean,write:(Boolean)->Unit) {
         result.add(StudioPref(group,key,value.toString()) { s ->
@@ -48,6 +51,22 @@ internal fun studioPrefs(): List<StudioPref> {
             return@StudioPref { write(checked) }
         })
     }
+    val depth=Depth.uiState.value
+    val surfaces=NuvioCardDepthSurface.entries
+    val depthData=listOf(depth.edgeStrength,depth.sheenStrength,depth.edgeCoverage).joinToString(",")+"|"+
+        (listOf(depth.enabled)+surfaces.map{depth.isSurfaceEnabled(it)}).joinToString(",")
+    result.add(StudioPref("Appearance","cardDepth",depthData){ data ->
+        val numbers=data.substringBefore('|').split(',').map{it.toInt()}
+        val switches=data.substringAfter('|').split(',').map{it.toBooleanStrict()}
+        require(numbers.size==3 && numbers.all{it in 0..100} && switches.size==surfaces.size+1)
+        return@StudioPref {
+            Depth.setEdgeStrength(numbers[0])
+            Depth.setSheenStrength(numbers[1])
+            Depth.setEdgeCoverage(numbers[2])
+            surfaces.forEachIndexed{ i,item -> Depth.setSurfaceEnabled(item,switches[i+1]) }
+            Depth.setEnabled(switches[0])
+        }
+    })
     result.add(StudioPref("Appearance","theme",Theme.selectedTheme.value.name) { s ->
         val theme=AppTheme.valueOf(s)
         return@StudioPref { Theme.setTheme(theme) }
@@ -142,7 +161,7 @@ internal fun parseSnapshot(text:String):RestorePlan {
     val style=ShieldStyle.parse(raw.getValue("Design"))
     val fields=studioPrefs()
     val full=fields.map { it.key }.toSet()+setOf("format","Design")
-    require(raw.size==2 || raw.keys==full || raw.keys==full-"liquidGlass")
+    require(raw.size==2 || raw.keys==full || raw.keys==full-"liquidGlass" || raw.keys==full-"cardDepth" || raw.keys==full-setOf("liquidGlass","cardDepth"))
     val actions=fields.mapNotNull { p -> raw[p.key]?.let { p.group to p.prepare(it) } }
     return RestorePlan(style,actions)
 }

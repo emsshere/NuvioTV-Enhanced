@@ -119,6 +119,8 @@ internal class PlayerScreenRuntime(
 
     var gestureController: PlayerGestureController? = null
 
+    var exitStarted = false
+    var exitProgressSaved = false
     var shieldMenuOpen by mutableStateOf(false)
     var controlsActivityTick by mutableStateOf(0)
     var controlsVisible by mutableStateOf(false)

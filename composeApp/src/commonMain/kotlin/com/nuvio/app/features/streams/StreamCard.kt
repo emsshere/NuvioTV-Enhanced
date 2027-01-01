@@ -109,7 +109,7 @@ internal fun StreamCard(
                 spotColor = Color.Black.copy(alpha = 0.04f),
             )
             .clip(cardShape)
-            .ambientLiquidGlass(
+            .then(if(tv) Modifier else Modifier.ambientLiquidGlass(
                 shape = cardShape,
                 tint = if (isCurrent) {
                     MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
@@ -124,8 +124,8 @@ internal fun StreamCard(
                 },
                 blurRadius = 18.dp,
                 staticFromBackdrop = true,
-            )
-            .then(if (tv) Modifier.background(if (outlined || isCurrent) MaterialTheme.colorScheme.primary.copy(alpha=.18f) else design.cardFill) else Modifier)
+            ))
+            .then(if (tv) Modifier.background(design.cardFill) else Modifier)
             .then(
                 if (isCurrent || outlined) {
                     Modifier.border(
@@ -197,7 +197,7 @@ internal fun StreamCard(
                 }
                 if (facts.isNotBlank()) Text(
                     text = facts, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFFE1E2F0), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = design.paint(R14.SourceMeta,Color(0xFFE1E2F0)), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 3.dp),
                 )
             }
@@ -214,7 +214,7 @@ internal fun StreamCard(
                         lineHeight = 18.sp,
                         shadow = streamGlassTextShadow(),
                     ),
-                    color = if (tv) Color(0xFFB4B6C7) else Color.White,
+                    color = if (tv) design.paint(R14.SourceMeta,Color(0xFFB4B6C7)) else Color.White,
                 )
             }
 

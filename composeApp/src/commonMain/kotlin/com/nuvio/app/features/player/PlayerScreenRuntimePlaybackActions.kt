@@ -712,10 +712,36 @@ internal fun PlayerScreenRuntime.resendAddonPlayerStateAfterSeek() {
 }
 
 internal fun PlayerScreenRuntime.exitPlayer() {
-    flushWatchProgress()
-    playerController?.releaseForExit()
-    SmartDownloadsManager.flushPendingWatchedDeletions()
-    args.onBack()
+    if (exitStarted) return
+    exitStarted = true
+    val start = kotlin.time.TimeSource.Monotonic.markNow()
+    fun stage(name: String, action: () -> Unit): Boolean {
+        try {
+            action()
+            InAppLogger.info("ShieldExit", "$name at ${start.elapsedNow().inWholeMilliseconds}ms")
+            return true
+        } catch (e: Exception) {
+            InAppLogger.warn("ShieldExit", "$name failed: ${e::class.simpleName}")
+            return false
+        }
+    }
+    listOfNotNull(seekProgressSyncJob, accumulatedSeekResetJob, sleepTimerJob,
+        nextEpisodeAutoPlayJob, nextEpisodePreloadJob, stillWatchingJob, credentialRefreshJob,
+        sourceFallbackJob, sportsFallbackJob, usenetFallbackJob, serverTrackSwitchJob,
+        autoSubtitleMuteActivationJob).forEach { it.cancel() }
+    // Preserve the last reached frame before controller callbacks can change the snapshot.
+    exitProgressSaved = stage("progress") { flushWatchProgress() }
+    shouldPlay = false
+    stage("pause") { playerController?.pause() }
+    stage("release request") { playerController?.releaseForExit() }
+    // scheduleExitFlush runs from the disposal effect, including on a failed source.
+    try {
+        args.onBack()
+    } catch (e: Exception) {
+        exitStarted = false
+        exitProgressSaved = false
+        throw e
+    }
 }
 
 internal fun PlayerScreenRuntime.notifySmartDownloadsProgress() {

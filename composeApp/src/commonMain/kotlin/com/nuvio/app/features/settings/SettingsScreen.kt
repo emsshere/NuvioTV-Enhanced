@@ -776,6 +776,11 @@ private fun ShieldSettingsScreen(
                                     description="Customize your nuvio Your way and love it.",
                                     isTablet=true,onClick={ launchDesigner(12) })
                             }
+                            listOf("Colors" to 32,"Layout" to 2,"Cards" to 13,"Navigation" to 0,"Player" to 4,"Sources" to 29,"My designs" to 21).forEach { (name,panel) ->
+                                item(key="studio$panel") {
+                                    SettingsNavigationRow(title=name,description="Edit in Design Studio",isTablet=true,onClick={launchDesigner(panel)})
+                                }
+                            }
                         } else {
                             if(activeCategory==SettingsCategory.System) item(key="backup") {
                                 SettingsNavigationRow(title="Backup & restore",description="Save or restore this profile",isTablet=true,onClick={ launchDesigner(8) })
@@ -848,7 +853,7 @@ private fun ShieldSettingsScreen(
                         onMetaScreenClick = { openInlinePage(SettingsPage.MetaScreen) },
                         onStreamsClick = { openInlinePage(SettingsPage.Streams) },
                         onContinueWatchingClick = { openInlinePage(SettingsPage.ContinueWatching) },
-                        onPosterCustomizationClick = { openInlinePage(SettingsPage.PosterCustomization) },
+                        onPosterCustomizationClick = { launchDesigner(13) },
                     )
                     SettingsPage.About -> aboutSettingsContent(
                         isTablet = true,

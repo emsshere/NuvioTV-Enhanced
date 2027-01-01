@@ -37,6 +37,11 @@ import com.nuvio.app.features.home.HomeCatalogSettingsRepository as Home
 import com.nuvio.app.features.watchprogress.ContinueWatchingCardDisplayRepository as Cards
 import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepository as Progress
 import com.nuvio.app.features.player.tvLabel
+import com.nuvio.app.features.player.inlineTools
+import com.nuvio.app.features.player.extraSlots
+import com.nuvio.app.features.player.PlayerToolbarPlacement
+import com.nuvio.app.core.ui.CardDepthStyleRepository as Depth
+import com.nuvio.app.core.ui.NuvioCardDepthSurface
 import com.nuvio.app.features.player.PlayerToolbarLayout
 import com.nuvio.app.features.player.SubtitleAppearanceControls
 import com.nuvio.app.features.settings.PlayerToolbarEditorContent
@@ -46,11 +51,12 @@ import com.nuvio.app.features.profiles.ProfileRepository
 import org.jetbrains.compose.resources.stringResource
 
 internal val LocalStudio = staticCompositionLocalOf<(Int) -> Unit> { {} }
-private val panels=listOf("Navigation","Items & order","Home & layout","Dialogs & popups","Player","Timeline","Skip & Next Up","Favorites","Backup & restore","Player buttons","Subtitles","Recent changes","Appearance","Cards & posters","Continue Watching","Search","Library","Details","Sources","Pause screen","Animations","My designs","Button styles","Quick menus","Episodes","Settings window","Who’s watching","Avatars","Finding sources","Layout","Play Best","Motion")
-private val studioGroups=listOf("Appearance","Profiles","Navigation","Home","Browsing","Sources","Player","Overlays","Animations","My designs")
+private val panels=listOf("Navigation","Items & order","Home & layout","Dialogs & popups","Player","Timeline","Skip & Next Up","Favorites","Backup & restore","Player buttons","Subtitles","Recent changes","Appearance","Cards & posters","Continue Watching","Search","Library","Details","Sources","Pause screen","Animations","My designs","Button styles","Quick menus","Episodes","Settings window","Who’s watching","Avatars","Finding sources","Layout","Play Best","Motion","Surfaces","Text & focus","Borders & overlays","Status & player","Extra actions")
+private val studioGroups=listOf("Appearance","Colors","Profiles","Navigation","Home","Cards","Continue watching","Browsing","Details","Sources","Player","Overlays","Menus","Settings","Animations","My designs")
 private val studioSections=listOf(
-    listOf(12,25,3,23),listOf(26,27),listOf(0,1),listOf(2,13,14),listOf(15,16,17,24),
-    listOf(29,28,18,30),listOf(4,9,22,5,10),listOf(19,6),listOf(31,20),listOf(21,7,11,8)
+    listOf(12),listOf(32,33,34,35),listOf(26,27),listOf(0,1),listOf(2),listOf(13),listOf(14),
+    listOf(15,16),listOf(17,24),listOf(29,28,18,30),listOf(4,9,36,22,5,10),listOf(19,6),
+    listOf(23,3),listOf(25),listOf(31,20),listOf(21,7,11,8)
 )
 private fun tabName(index:Int)=when(index) {
     18->"Stream cards"
@@ -68,6 +74,111 @@ private val states = listOf("Playing","Paused","Seeking","Buffering","Next episo
 private val quiet = Color(0xFFB4B8C6)
 private val surface = Color(0xFF101017)
 private fun RailOption.panel() = when {
+    this==RailOption.PaintBackground -> 32
+    this==RailOption.PaintBackgroundAmoled -> 32
+    this==RailOption.PaintSurface -> 32
+    this==RailOption.PaintSurfaceElevated -> 32
+    this==RailOption.PaintSurfaceCard -> 32
+    this==RailOption.PaintSurfaceSheet -> 32
+    this==RailOption.PaintSurfaceDialog -> 32
+    this==RailOption.PaintSurfacePopover -> 32
+    this==RailOption.PaintNativeChrome -> 32
+    this==RailOption.PaintTextPrimary -> 33
+    this==RailOption.PaintTextSecondary -> 33
+    this==RailOption.PaintTextMuted -> 33
+    this==RailOption.PaintTextDisabled -> 33
+    this==RailOption.PaintTextInverse -> 33
+    this==RailOption.PaintAccent -> 33
+    this==RailOption.PaintAccentStrong -> 33
+    this==RailOption.PaintOnAccent -> 33
+    this==RailOption.PaintFocusRing -> 33
+    this==RailOption.PaintFocusBackground -> 33
+    this==RailOption.PaintBorderSubtle -> 34
+    this==RailOption.PaintBorderDefault -> 34
+    this==RailOption.PaintBorderStrong -> 34
+    this==RailOption.PaintBorderFocus -> 34
+    this==RailOption.PaintBorderSelected -> 34
+    this==RailOption.PaintSuccess -> 35
+    this==RailOption.PaintWarning -> 35
+    this==RailOption.PaintDanger -> 35
+    this==RailOption.PaintInfo -> 35
+    this==RailOption.PaintNeutral -> 35
+    this==RailOption.PaintOverlayScrim -> 34
+    this==RailOption.PaintOverlayHover -> 34
+    this==RailOption.PaintOverlayPressed -> 34
+    this==RailOption.PaintOverlaySelected -> 34
+    this==RailOption.PaintOverlayDisabled -> 34
+    this==RailOption.PaintShimmer -> 35
+    this==RailOption.PaintSkeleton -> 35
+    this==RailOption.PaintPlayerControlsBackground -> 35
+    this==RailOption.PaintPlayerControlsForeground -> 35
+    this==RailOption.PaintPlayerTimelineTrack -> 35
+    this==RailOption.PaintPlayerTimelineFill -> 35
+    this==RailOption.PaintPlayerSubtitlePreview -> 35
+    this==RailOption.PaintPlayerBuffering -> 35
+    this==RailOption.PaintParentalGuide -> 35
+    this==RailOption.ExtraSubs -> 36
+    this==RailOption.ExtraMini -> 36
+    this==RailOption.ExtraCustomize -> 36
+    this==RailOption.ExtraLock -> 36
+    this==RailOption.ExtraDisc -> 36
+    this==RailOption.ExtraCast -> 36
+    this==RailOption.ExtraParty -> 36
+    this==RailOption.ExtraStream -> 36
+    this==RailOption.ExtraRecommendations -> 36
+    this==RailOption.CardRatio -> 13
+    this==RailOption.CardHeight -> 13
+    this==RailOption.CardDim -> 13
+    this==RailOption.CardFit -> 13
+    this==RailOption.CardFocus -> 13
+    this==RailOption.CardStroke -> 13
+    this==RailOption.CardLabel -> 13
+    this==RailOption.CardYear -> 13
+    this==RailOption.CardScore -> 13
+    this==RailOption.CardSpacing -> 13
+    this==RailOption.CardBadge -> 13
+    this==RailOption.CardWatched -> 13
+    this==RailOption.CardBadgeInk -> 13
+    this==RailOption.CardBadgeFill -> 13
+    this==RailOption.CardZoom -> 13
+    this==RailOption.CardShadow -> 13
+    this==RailOption.CardGradient -> 13
+    this==RailOption.ProgressInk -> 14
+    this==RailOption.ProgressBase -> 14
+    this==RailOption.ProgressSize -> 14
+    this==RailOption.ProgressText -> 14
+    this==RailOption.PauseInk -> 19
+    this==RailOption.PauseWidth -> 19
+    this==RailOption.PauseLines -> 19
+    this==RailOption.PauseSpace -> 19
+    this==RailOption.PauseMargin -> 19
+    this==RailOption.PauseGap -> 19
+    this==RailOption.PauseLogoWidth -> 19
+    this==RailOption.PauseShadeColor -> 19
+    this==RailOption.PauseHeadingText -> 19
+    this==RailOption.SourceSide -> 29
+    this==RailOption.SourceText -> 29
+    this==RailOption.SourceBadge -> 29
+    this==RailOption.SourceCount -> 29
+    this==RailOption.SourceBackdrop -> 29
+    this==RailOption.SourceFill -> 18
+    this==RailOption.SourceMeta -> 18
+    this==RailOption.NavBackground -> 0
+    this==RailOption.NavIcons -> 0
+    this==RailOption.NavActive -> 0
+    this==RailOption.ControlInk -> 4
+    this==RailOption.ControlFill -> 4
+    this==RailOption.ControlActive -> 4
+    this==RailOption.ControlSelected -> 4
+    this==RailOption.TimelineFill -> 5
+    this==RailOption.TimelineTrack -> 5
+    this==RailOption.SkipColor -> 6
+    this==RailOption.NextColor -> 6
+    this==RailOption.MenuFill -> 23
+    this==RailOption.MenuInk -> 23
+    this==RailOption.ProfileInk -> 26
+    this==RailOption.StudioInk -> 25
+    this==RailOption.StudioOutline -> 25
     this==RailOption.DialogTone || this==RailOption.DialogAlpha -> 3
     ordinal>=RailOption.WindowRows.ordinal -> 25
     this==RailOption.WindowTone -> 25
@@ -160,8 +271,8 @@ internal fun StudioWindow(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Line(label:String,value:String="",active:Boolean=false,modifier:Modifier=Modifier,
-    onFocus:(() -> Unit)?=null, change:((Int)->Unit)?=null, run:()->Unit) {
+internal fun Line(label:String,value:String="",active:Boolean=false,modifier:Modifier=Modifier,
+    onFocus:(() -> Unit)?=null, change:((Int)->Unit)?=null, swatch:Color?=null, run:()->Unit) {
     var focused by remember { mutableStateOf(false) }
     val shape=RoundedCornerShape(10.dp)
     val color=MaterialTheme.colorScheme.primary
@@ -179,7 +290,8 @@ private fun Line(label:String,value:String="",active:Boolean=false,modifier:Modi
             }
         }.clickable(onClick=run).padding(horizontal=11.dp,vertical=8.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-        Text(label,Modifier.weight(1f,fill=value.isNotEmpty()),color=if(applyAction) MaterialTheme.colorScheme.onPrimary else Color.White,fontSize=15.sp,lineHeight=18.sp,
+        if(swatch!=null) Box(Modifier.size(21.dp).background(swatch,shape).border(1.dp,Color.White,shape))
+        Text(label,Modifier.weight(1f,fill=value.isNotEmpty()),color=if(applyAction) MaterialTheme.colorScheme.onPrimary else LocalShieldStyle.current.paint(RailOption.StudioInk,Color.White),fontSize=15.sp,lineHeight=18.sp,
             fontWeight=FontWeight.Medium,maxLines=2,overflow=TextOverflow.Ellipsis)
         if(value=="On" || value=="Off") {
             val on=value=="On"
@@ -257,23 +369,27 @@ internal fun StudioInspector(group:ShieldSettingsTargets,page:SettingsPage,categ
 }
 
 @Composable
-private fun Scene(style:ShieldStyle,panel:Int,state:Int,sample:Int) {
+private fun Scene(style:ShieldStyle,panel:Int,state:Int,sample:Int,field:RailOption?=null) {
     val art=LocalShieldTargets.current?.preview?.art
-    val home by Home.uiState.collectAsState()
-    val oled by Theme.amoledEnabled.collectAsState()
+    val heroVisible=panel!=2 || Home.uiState.collectAsState().value.heroEnabled
+    val oled=panel==12 && Theme.amoledEnabled.collectAsState().value
     val accent=style.accent(MaterialTheme.colorScheme.primary)
-    val player by PlayerSettingsRepository.uiState.collectAsState()
-    val poster by PosterCardStyleRepository.uiState.collectAsState()
+    val player=if(panel.playerPanel() || panel==9 || panel==10 || panel==36) PlayerSettingsRepository.uiState.collectAsState().value else PlayerSettingsRepository.uiState.value
+    val poster=if(panel in 0..2) PosterCardStyleRepository.uiState.collectAsState().value else PosterCardStyleRepository.uiState.value
     val demo=remember { ShieldTargets() }
     BoxWithConstraints(Modifier.aspectRatio(16f/9).clip(RoundedCornerShape(12.dp))
         .background(Brush.linearGradient(listOf(Color(0xFF263B59),Color(0xFF8F5666),Color(0xFF10101D))))) {
         val scale=constraints.maxWidth.coerceAtLeast(1)/960f
         CompositionLocalProvider(LocalDensity provides Density(scale,1f),LocalShieldStyle provides style) {
             Box(Modifier.fillMaxSize()) {
-                if((panel==12 && oled) || (panel==2 && !home.heroEnabled)) Box(Modifier.fillMaxSize().background(Color.Black))
+                if((panel==12 && oled) || (!heroVisible)) Box(Modifier.fillMaxSize().background(Color.Black))
                 else ShieldBackdrop(art)
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha=.15f),Color(0xE7080910)))))
-                if(panel==18 || panel in 25..31) {
+                if(panel in 32..35) {
+                    PaletteExample(style,field)
+                } else if(panel==13 || panel==14) {
+                    CardExample(style,panel,art,sample)
+                } else if(panel==18 || panel in 25..31) {
                     NewScene(style,panel,sample)
                 } else if(panel==10) {
                     val sub=player.subtitleStyle
@@ -282,7 +398,7 @@ private fun Scene(style:ShieldStyle,panel:Int,state:Int,sample:Int) {
                         fontSize=sub.fontSizeSp.sp,color=sub.textColor,fontWeight=if(sub.bold) FontWeight.Bold else FontWeight.Normal,
                         style=androidx.compose.ui.text.TextStyle(shadow=if(sub.outlineEnabled)
                             androidx.compose.ui.graphics.Shadow(color=sub.outlineColor,blurRadius=sub.outlineWidth.toFloat()) else null))
-                } else if(panel.playerPanel() || panel==9) {
+                } else if(panel.playerPanel() || panel==9 || panel==36) {
                     val demoActions=if(panel==22) RailOption.entries.slice(RailOption.Action0.ordinal..RailOption.Action22.ordinal).map { when(it) {
                         RailOption.Action0 -> "Play"
                         RailOption.Action1 -> "−10s"
@@ -294,10 +410,9 @@ private fun Scene(style:ShieldStyle,panel:Int,state:Int,sample:Int) {
                             add("−${player.skipBackwardSeconds}s")
                             add("+${player.skipForwardSeconds}s")
                         }
-                        if(player.toolbarLayout.entries==PlayerToolbarLayout.Default.entries)
-                            addAll(listOf("Sources","Audio","Subtitles","Quality","Speed"))
-                        else addAll(player.toolbarLayout.visibleButtons.map { it.tvLabel() })
-                        add("More"); add("Exit")
+                        val available=player.toolbarLayout.entries.map { it.button.tvLabel() }+extraSlots.keys+"Recommendations"
+                        addAll(inlineTools(player.toolbarLayout,available,style,panel==36 || (panel==9 && sample%2!=0)))
+                        add("Exit")
                     }
                     val showPause=state==1 && style[RailOption.PauseMode]!=2 && (player.pauseOverlayEnabled || style[RailOption.PauseMode]==1)
                     val bar=state!=1 || style[RailOption.PauseBar]==0
@@ -305,7 +420,7 @@ private fun Scene(style:ShieldStyle,panel:Int,state:Int,sample:Int) {
                         "Mia Vale   •   James Lee",style.facts("Adventure   ·   Drama","8.6","2026"),4958000L,bar)
                     if(bar && state<4) Box(Modifier.fillMaxSize(),contentAlignment=Alignment.BottomCenter) {
                         TransportFace(style,"Afterlight",null,if(style.lane==2) "S1 E2   ·   The crossing" else null,
-                            demoActions,if(panel==9 || panel==22) sample.mod(demoActions.size) else 0,state==2,state!=1,1122000L,if(style.lane==3) 0L else 6080000L,
+                            demoActions,if(panel==36 || panel==9 && sample%2!=0) (demoActions.indexOf("Less")+1).coerceAtMost(demoActions.lastIndex) else if(panel==22) sample.mod(demoActions.size) else 0,state==2,state!=1,1122000L,if(style.lane==3) 0L else 6080000L,
                             player.toolbarLayout.alignment,player.playerControlGlassEnabled,compact=showPause,
                             frame={ if(state==2) SeekBubble(style,1122000L,6080000L) {
                                 if(player.seekPreviewEnabled) Box(Modifier.fillMaxWidth().aspectRatio(16f/9).background(Color.DarkGray)) { ShieldBackdrop(art) }
@@ -330,7 +445,7 @@ private fun Scene(style:ShieldStyle,panel:Int,state:Int,sample:Int) {
                     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=listOf(0f,.12f,.35f,.62f)[style[RailOption.HeroShade]])))
                     Column(Modifier.fillMaxSize().padding(style.contentInset()).padding(26.dp),
                         verticalArrangement=Arrangement.spacedBy(10.dp,Alignment.Bottom)) {
-                        if(panel!=2 || home.heroEnabled) {
+                        if(heroVisible) {
                         Text("Afterlight",fontSize=44.sp,lineHeight=48.sp,color=Color.White,fontWeight=FontWeight.Bold)
                         if(style[RailOption.HeroInfo]==0) Text("S1 E2    The crossing    •    Adventure",color=Color.White,fontSize=19.sp)
                         if(style[RailOption.HeroRating]==0) Text("★  8.6",color=Color(0xFFFFCE68),fontSize=18.sp)
@@ -374,7 +489,7 @@ private fun Scene(style:ShieldStyle,panel:Int,state:Int,sample:Int) {
 @Composable
 internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Unit) {
     val profile by ProfileRepository.state.collectAsState()
-    LaunchedEffect(Unit) { PlayerSettingsRepository.ensureLoaded(); PosterCardStyleRepository.ensureLoaded(); Theme.ensureLoaded(); Cards.ensureLoaded(); Progress.ensureLoaded() }
+    LaunchedEffect(Unit) { PlayerSettingsRepository.ensureLoaded(); PosterCardStyleRepository.ensureLoaded(); Depth.ensureLoaded(); Theme.ensureLoaded(); Cards.ensureLoaded(); Progress.ensureLoaded() }
     val saved=LocalShieldStyle.current
     val update=LocalUpdateShieldStyle.current
     val files=LocalStudioFiles.current
@@ -389,11 +504,12 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
     var selected by remember { mutableStateOf<RailOption?>(null) }
     var hover by remember { mutableStateOf<Pair<RailOption,Int>?>(null) }
     var expanded by remember { mutableStateOf<RailOption?>(null) }
+    var picker by remember { mutableStateOf<RailOption?>(null) }
     var draft by remember(id) { mutableStateOf(saved) }
     val undo=remember(id) { mutableStateListOf<ShieldStyle>() }
     val redo=remember(id) { mutableStateListOf<ShieldStyle>() }
     var message by remember { mutableStateOf("") }
-    val dirty=remember(draft,saved) { draft.encode()!=saved.encode() }
+    val dirty=remember(draft,saved) { draft.copy(lane=0)!=saved.copy(lane=0) }
     val lists=remember(id) { mutableMapOf<Int, LazyListState>() }
     val list=lists.getOrPut(section) { LazyListState() }
     val groupIndex=studioSections.indexOfFirst { section in it }.coerceAtLeast(0)
@@ -403,6 +519,14 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
     val modalTarget=remember { FocusRequester() }
     val optionTargets=remember(id) { mutableMapOf<RailOption,FocusRequester>() }
     val previewActions=remember { FocusRequester() }
+    var readyPanel by remember { mutableStateOf(section) }
+    // Skip building intermediate previews while a held remote crosses several tabs.
+    LaunchedEffect(section) {
+        if(readyPanel!=section) {
+            kotlinx.coroutines.delay(85)
+            readyPanel=section
+        }
+    }
     val activeTab=remember { FocusRequester() }
     val childTab=remember { FocusRequester() }
     var restoreOption by remember { mutableStateOf(false) }
@@ -411,6 +535,7 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
         if(section==index) return
         last[groupIndex]=section
         section=index
+        last[studioSections.indexOfFirst { index in it }]=index
         selected=null
         expanded=null
         hover=null
@@ -437,13 +562,13 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
     }
     fun applyDraft() {
         val changed=RailOption.entries.filter { option ->
-            draft.names[option.ordinal]!=saved.names[option.ordinal] || (0..3).any { lane -> draft.copy(lane=lane)[option]!=saved.copy(lane=lane)[option] }
+            draft.colors[option.ordinal]!=saved.colors[option.ordinal] || draft.names[option.ordinal]!=saved.names[option.ordinal] || (0..3).any { lane -> draft.copy(lane=lane)[option]!=saved.copy(lane=lane)[option] }
         }.map { it.ordinal }
         recent=(changed+recent).distinct().take(20)
         files?.write("changes$id",recent.joinToString(","))
         update(draft)
         compare=false
-        message=if(changed.any{it in RailOption.ProfileTone.ordinal..RailOption.FaceZoom.ordinal}) "Profile chooser saved for this device" else "Saved to this profile"
+        message=if(changed.any{it in RailOption.ProfileTone.ordinal..RailOption.FaceZoom.ordinal || it==RailOption.ProfileInk.ordinal}) "Profile chooser saved for this device" else "Saved to this profile"
     }
     fun back() {
         when {
@@ -454,7 +579,8 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
             else -> close()
         }
     }
-    LaunchedEffect(expanded,full,confirm) {
+    LaunchedEffect(expanded,full,confirm,picker) {
+        if(picker!=null) return@LaunchedEffect
         val target=when {
             full || confirm -> modalTarget
             restorePreview -> previewActions
@@ -471,6 +597,11 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
         runCatching { body.requestFocus() }
     }
     Dialog(onDismissRequest={ back() },properties=DialogProperties(usePlatformDefaultWidth=false,dismissOnClickOutside=false)) {
+    picker?.let { opt ->
+        StudioColorDialog(opt,draft,{picker=null; restoreOption=expanded==null},{next->edit(next); picker=null;leaveChoice()}){trial->
+            Scene(trial,opt.panel(),mode,sample,opt)
+        }
+    }
         if(full) {
             Box(Modifier.fillMaxSize().background(Color.Black).focusRequester(modalTarget).tvPanel().onPreviewKeyEvent {
                 if(it.type!=KeyEventType.KeyDown) false
@@ -490,7 +621,7 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
                     }
                     else -> false
                 }
-            }.clickable { back() },contentAlignment=Alignment.Center) { Scene(displayed,visible,mode,sample) }
+            }.clickable { back() },contentAlignment=Alignment.Center) { Scene(displayed,visible,mode,sample,selected) }
         } else if(confirm) {
             Column(Modifier.width(360.dp).background(surface,RoundedCornerShape(20.dp)).padding(18.dp).tvPanel(),
                 verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -506,13 +637,14 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
                         Text("Design Studio",fontSize=27.sp,lineHeight=29.sp,fontWeight=FontWeight.Bold,color=Color.White)
                         Text("Customize your nuvio Your way and love it.",fontSize=14.sp,lineHeight=18.sp,color=quiet)
                     }
+                    Line("Reset colors") { edit(draft.copy(colors=emptyMap())) }
                     Line("Close") { back() }
                 }
                 ShieldTabs(studioGroups,groupIndex,anchor=activeTab,
                     enter={ runCatching { childTab.requestFocus() } }) { switchPanel(last[it]) }
                 Spacer(Modifier.height(4.dp))
-                ShieldTabs(children.map { tabName(it) },children.indexOf(section),small=true,anchor=childTab,
-                    enter={ runCatching { body.requestFocus() } }) { switchPanel(children[it]) }
+                key(groupIndex) { ShieldTabs(children.map { tabName(it) },children.indexOf(section),small=true,anchor=childTab,
+                    enter={ runCatching { body.requestFocus() } },up={runCatching{activeTab.requestFocus()} }) { switchPanel(children[it]) } }
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(17.dp)) {
                 Box(Modifier.weight(if(section==8 || section==21) 1f else .47f).fillMaxHeight().focusRequester(body).focusGroup()) {
@@ -546,6 +678,7 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
                         Column(Modifier.fillMaxSize().tvScrollContainer().verticalScroll(rememberScrollState()),
                             verticalArrangement=Arrangement.spacedBy(6.dp)) {
                             Line("‹  "+option.title,modifier=Modifier.fillMaxWidth()) { leaveChoice() }
+                            if(option.canPaint) Line("Custom color",draft.colors[option.ordinal]?.hexCode() ?: "Choose",modifier=Modifier.fillMaxWidth(),swatch=draft.colors[option.ordinal]?.let{Color(it)} ?: draft.defaultInk(option)) { hover=null; picker=option }
                             if(option.editableLabel) {
                                 androidx.compose.material3.OutlinedTextField(
                                     value=draft.names[option.ordinal].orEmpty(),
@@ -554,7 +687,7 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
                                     modifier=Modifier.fillMaxWidth().tvControl())
                             }
                             option.values.forEachIndexed { index,name ->
-                                Line(name,if(draft[option]==index) "✓" else "",draft[option]==index,
+                                Line(name,if(draft[option]==index && option.ordinal !in draft.colors) "✓" else "",draft[option]==index && option.ordinal !in draft.colors,
                                     Modifier.fillMaxWidth().onFocusChanged { focus ->
                                         if(focus.isFocused) hover=option to index
                                         else if(hover==(option to index)) hover=null
@@ -571,8 +704,25 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
                         val p by PlayerSettingsRepository.uiState.collectAsState()
                         Column(Modifier.fillMaxSize()) {
                             Text("Changes save immediately",color=quiet,fontSize=13.sp)
-                            if(section==9) PlayerToolbarEditorContent(p.toolbarLayout,PlayerSettingsRepository::setToolbarLayout,
-                                modifier=Modifier.fillMaxSize(),scrollHeaderWithList=true)
+                            if(section==9) {
+                                val layout=p.toolbarLayout
+                                LazyColumn(Modifier.fillMaxSize().tvScrollContainer(),state=list,verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                                    item { Line("Alignment",layout.alignment.name,modifier=Modifier.fillMaxWidth()){
+                                        val all=com.nuvio.app.features.player.PlayerControlBarAlignment.entries
+                                        PlayerSettingsRepository.setToolbarLayout(layout.withAlignment(all[(layout.alignment.ordinal+1)%all.size]))
+                                    } }
+                                    item { Text("OK changes group. Left / Right moves an action.",color=quiet,fontSize=13.sp) }
+                                    items(layout.entries,key={it.button.name}) { entry->
+                                        val i=layout.entries.indexOf(entry)
+                                        Line(entry.button.tvLabel(),listOf("Primary","Expanded","Hidden")[entry.placement.ordinal],modifier=Modifier.fillMaxWidth(),
+                                            change={delta->PlayerSettingsRepository.setToolbarLayout(layout.moved(i,i+delta))},
+                                            onFocus={ sample=if(entry.placement==PlayerToolbarPlacement.OVERFLOW) 1 else 0 }){
+                                            PlayerSettingsRepository.setToolbarLayout(layout.withPlacement(entry.button,PlayerToolbarPlacement.entries[(entry.placement.ordinal+1)%3]))
+                                        }
+                                    }
+                                    item { Line("Restore default buttons"){PlayerSettingsRepository.setToolbarLayout(PlayerToolbarLayout.Default)} }
+                                }
+                            }
                             else Column(Modifier.fillMaxWidth().tvScrollContainer().verticalScroll(rememberScrollState())) {
                                 SubtitleAppearanceControls(style=p.subtitleStyle,spacing=8.dp,onStyleChanged=PlayerSettingsRepository::setSubtitleStyle)
                             }
@@ -605,15 +755,20 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
                                     else -> option.title
                                 }
                                 Line((if(option.ordinal in draft.stars) "★ " else "")+title,
-                                    draft.names[option.ordinal] ?: option.values[draft[option]],false,
-                                    Modifier.fillMaxWidth().focusRequester(optionTargets.getOrPut(option) { FocusRequester() }),
-                                    change={ delta ->
-                                        if(delta>0 && draft[option]==option.values.lastIndex) runCatching { previewActions.requestFocus() }
-                                        else edit(draft.withLabel(option,"").set(option,draft[option]+delta))
-                                    },onFocus={
+                                    draft.colors[option.ordinal]?.hexCode() ?: draft.names[option.ordinal] ?: option.values[draft[option]],false,
+                                    Modifier.fillMaxWidth().focusRequester(optionTargets.getOrPut(option) { FocusRequester() }).onPreviewKeyEvent {
+                                        if(it.type!=KeyEventType.KeyDown) false
+                                        else when(it.key) {
+                                            Key.DirectionRight -> { runCatching { previewActions.requestFocus() }; true }
+                                            Key.DirectionLeft -> { runCatching { childTab.requestFocus() }; true }
+                                            else -> false
+                                        }
+                                    },
+                                    swatch=if(option.canPaint) draft.colors[option.ordinal]?.let{Color(it)} ?: draft.defaultInk(option) else null,
+                                    onFocus={
                                         selected=option
                                         if(option==RailOption.LoadEmpty) sample=3 else if(option.panel()==28) sample=0
-                                        if(option.panel()==22) sample=option.ordinal-RailOption.Action0.ordinal
+                                        if(option.panel()==22) sample=(option.ordinal-RailOption.Action0.ordinal).coerceIn(0,22)
                                         if(option.panel().playerPanel()) mode=when(option) {
                                             RailOption.RecapMode -> 6
                                             RailOption.OutroMode -> 7
@@ -621,10 +776,10 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
                                             RailOption.IntroMode,RailOption.SkipPlace,RailOption.SkipTime,RailOption.SkipSize,RailOption.SkipLook,RailOption.SkipOpacity -> 5
                                             RailOption.Pause -> 1
                                             RailOption.Seek -> 2
-                                            RailOption.SkipShape -> 5
+                                            RailOption.SkipShape,RailOption.SkipColor -> 5
                                             else -> option.panel().initialMode()
                                         }
-                                    }) { selected=option; expanded=option }
+                                    }) { selected=option; if(option.canPaint && option.values.size==1) picker=option else expanded=option }
                             }
                         }
                         if(section==4) item {
@@ -641,16 +796,23 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
                         Text(if(compare) "Saved design" else if(hovered!=null) "Live preview  ·  OK to choose" else "Live preview"+if(dirty) "   •   Unsaved" else "",
                             color=Color.White,fontSize=17.sp,lineHeight=20.sp,fontWeight=FontWeight.Bold)
                         Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
-                            Scene(displayed,visible,mode,sample)
+                            if(section==readyPanel && picker==null) Scene(displayed,visible,mode,sample,selected)
+                            else Text(panels[visible],color=quiet,fontSize=18.sp)
                         }
                         Row(Modifier.fillMaxWidth().focusRequester(previewActions).focusGroup(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                            Line("Full screen",modifier=Modifier.weight(1.16f)) { full=true }
+                            Line("Full screen",modifier=Modifier.weight(1.16f).onPreviewKeyEvent {
+                                if(it.type==KeyEventType.KeyDown && it.key==Key.DirectionLeft) {
+                                    val target=selected?.let { optionTargets[it] }
+                                    if(target==null || !runCatching{target.requestFocus()}.getOrDefault(false)) runCatching { body.requestFocus() }
+                                    true
+                                } else false
+                            }) { full=true }
                             Line(if(compare) "Draft" else "Compare",modifier=Modifier.weight(1f)) { compare=!compare }
                             Line("Apply",active=true,modifier=Modifier.weight(.86f)) { applyDraft() }
                         }
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                            Line(if(visible in 25..27 || visible==31) "Replay" else if(visible==28) "Cycle status" else if(visible.playerPanel()) states[mode] else if(visible==23 || visible==24 || visible==17) "Cycle focus" else if(sample<0) "Collapsed" else "Cycle focus",modifier=Modifier.weight(1.55f)) {
-                                if(visible.playerPanel()) mode=(mode+1)%states.size else if(visible==9) sample++ else if(visible>=25 || visible==18 || visible==23 || visible==24 || visible==17) sample=(sample+1)%5 else sample=if(sample>=4) -1 else sample+1
+                            Line(if(visible==9) "More / Less" else if(visible in 25..27 || visible==31) "Replay" else if(visible==28) "Cycle status" else if(visible.playerPanel()) states[mode] else if(visible==23 || visible==24 || visible==17) "Cycle focus" else if(sample<0) "Collapsed" else "Cycle focus",modifier=Modifier.weight(1.55f)) {
+                                if(visible.playerPanel()) mode=(mode+1)%states.size else if(visible==9) sample++ else if(visible==13 || visible==14) sample=(sample+1)%3 else if(visible>=25 || visible==18 || visible==23 || visible==24 || visible==17) sample=(sample+1)%5 else sample=if(sample>=4) -1 else sample+1
                             }
                             Line("Undo",modifier=Modifier.weight(1f)) { if(undo.isNotEmpty()) { redo.add(draft); draft=undo.removeAt(undo.lastIndex); compare=false } }
                             Line("Redo",modifier=Modifier.weight(1f)) { if(redo.isNotEmpty()) { undo.add(draft); draft=redo.removeAt(redo.lastIndex); compare=false } }
@@ -765,11 +927,22 @@ private fun StudioLinks(section:Int,dirty:Boolean,openTarget:(SettingsPage)->Uni
             toggle("Glass effects",liquid,Theme::setLiquidGlassEffectsEnabled)
             toggle("Artwork backgrounds",dynamicArt,Theme::setDynamicArtworkBackground)
             toggle("Catalog accent",tint,Theme::setShowCatalogAccent)
-            advanced("Themes · "+theme.name.lowercase(),SettingsPage.Appearance)
+            val all=com.nuvio.app.core.ui.AppTheme.entries
+            Line("Theme",theme.name.lowercase().replace('_',' '),modifier=Modifier.fillMaxWidth(),
+                change={ delta->Theme.setTheme(all[(theme.ordinal+delta).mod(all.size)]) }) {
+                Theme.setTheme(all[(theme.ordinal+1).mod(all.size)])
+            }
+            advanced("Advanced theme preferences",SettingsPage.Appearance)
         }
         2 -> {
             val home by Home.uiState.collectAsState()
             toggle("Hero",home.heroEnabled,Home::setHeroEnabled)
+            Line("Hero style",home.heroStyle.name,modifier=Modifier.fillMaxWidth()){
+                val all=com.nuvio.app.features.home.HomeHeroStyle.entries
+                Home.setHeroStyle(all[(home.heroStyle.ordinal+1)%all.size])
+            }
+            if(home.heroTrailerPlaybackEnabled) Line("Trailer delay",home.heroTrailerStartDelaySeconds.toString()+"s",
+                modifier=Modifier.fillMaxWidth(),change={Home.setHeroTrailerStartDelaySeconds(home.heroTrailerStartDelaySeconds+it)}){}
             toggle("Hero trailers",home.heroTrailerPlaybackEnabled,Home::setHeroTrailerPlaybackEnabled)
             toggle("Catalog type",home.showCatalogType,Home::setShowCatalogType)
             toggle("Hide unreleased",home.hideUnreleasedContent,Home::setHideUnreleasedContent)
@@ -782,16 +955,26 @@ private fun StudioLinks(section:Int,dirty:Boolean,openTarget:(SettingsPage)->Uni
             if(section==13) {
                 val sizes=listOf(100,112,126,140,156)
                 val corners=listOf(0,6,12,18,24)
-                Line("Card width",p.widthDp.toString(),modifier=Modifier.fillMaxWidth()) {
+                Line("Card width",p.widthDp.toString(),modifier=Modifier.fillMaxWidth(),change={PosterCardStyleRepository.setWidthDp((p.widthDp+it).coerceIn(80,200))}) {
                     PosterCardStyleRepository.setWidthDp(sizes[(sizes.indexOf(p.widthDp)+1)%sizes.size])
                 }
-                Line("Card corners",p.cornerRadiusDp.toString(),modifier=Modifier.fillMaxWidth()) {
+                Line("Card corners",p.cornerRadiusDp.toString(),modifier=Modifier.fillMaxWidth(),change={PosterCardStyleRepository.setCornerRadiusDp((p.cornerRadiusDp+it).coerceIn(0,50))}) {
                     PosterCardStyleRepository.setCornerRadiusDp(corners[(corners.indexOf(p.cornerRadiusDp)+1)%corners.size])
                 }
                 toggle("Landscape cards",p.catalogLandscapeModeEnabled,PosterCardStyleRepository::setCatalogLandscapeModeEnabled)
                 toggle("Hide labels",p.hideLabelsEnabled,PosterCardStyleRepository::setHideLabelsEnabled)
             }
-            advanced("More card options",SettingsPage.PosterCustomization)
+            toggle("Landscape logo",p.alwaysShowLandscapeClearlogo,PosterCardStyleRepository::setAlwaysShowLandscapeClearlogo)
+            if(section==13) {
+                val depth by Depth.uiState.collectAsState()
+                toggle("Card depth",depth.enabled,Depth::setEnabled)
+                if(depth.enabled) {
+                    Line("Edge strength",depth.edgeStrength.toString(),modifier=Modifier.fillMaxWidth(),change={Depth.setEdgeStrength((depth.edgeStrength+it).coerceIn(0,100))}){}
+                    Line("Sheen",depth.sheenStrength.toString(),modifier=Modifier.fillMaxWidth(),change={Depth.setSheenStrength((depth.sheenStrength+it).coerceIn(0,100))}){}
+                    Line("Coverage",depth.edgeCoverage.toString(),modifier=Modifier.fillMaxWidth(),change={Depth.setEdgeCoverage((depth.edgeCoverage+it).coerceIn(0,100))}){}
+                    NuvioCardDepthSurface.entries.forEach { surface->toggle(surface.name,depth.isSurfaceEnabled(surface)){Depth.setSurfaceEnabled(surface,it)} }
+                }
+            }
         }
         14 -> {
             val c by Cards.uiState.collectAsState()
@@ -801,6 +984,10 @@ private fun StudioLinks(section:Int,dirty:Boolean,openTarget:(SettingsPage)->Uni
             toggle("Status badges",c.showStatusBadge,Cards::setShowStatusBadge)
             toggle("Episode thumbnails",prefs.useEpisodeThumbnails,Progress::setUseEpisodeThumbnails)
             toggle("Blur next episode",prefs.blurNextUp,Progress::setBlurNextUp)
+            toggle("Use furthest episode",prefs.upNextFromFurthestEpisode,Progress::setUpNextFromFurthestEpisode)
+            toggle("Unaired episodes",prefs.showUnairedNextUp,Progress::setShowUnairedNextUp)
+            toggle("Premieres",prefs.showPremieresInCw,Progress::setShowPremieresInCw)
+            toggle("Resume prompt on launch",prefs.showResumePromptOnLaunch,Progress::setShowResumePromptOnLaunch)
             advanced("More progress options",SettingsPage.ContinueWatching)
         }
         17 -> advanced("Detail layout",SettingsPage.MetaScreen)

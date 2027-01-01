@@ -479,12 +479,12 @@ private fun MobileStreamsLayout(
             com.nuvio.app.ShieldBackdrop(heroArtwork)
             Box(Modifier.fillMaxSize().background(design.sourceDim)
                 .background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha=.55f),Color.Transparent))))
-            Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(1f-design.panelWidth).padding(16.dp),
+            Column(Modifier.align(if(design[R14.SourceSide]==0)Alignment.CenterStart else Alignment.CenterEnd).fillMaxWidth(1f-design.panelWidth).padding(16.dp),
                 horizontalAlignment=Alignment.CenterHorizontally) {
                 if(design[R14.SourceLogo]!=2) MovieHeroBlock(title.tvPlainText(),logo.takeIf{design[R14.SourceLogo]==0})
                 if(isEpisode && design[R14.SourceEpisode]==0) {
-                    if(seasonNumber!=null && episodeNumber!=null) Text("S$seasonNumber E$episodeNumber",fontWeight=FontWeight.Bold,color=Color.White,fontSize=22.sp)
-                    episodeTitle?.takeUnless{it==title}?.let { Text(it.tvPlainText(),color=Color.White,fontSize=17.sp,maxLines=2,overflow=TextOverflow.Ellipsis) }
+                    if(seasonNumber!=null && episodeNumber!=null) Text("S$seasonNumber E$episodeNumber",fontWeight=FontWeight.Bold,color=design.paint(R14.SourceText,Color.White),fontSize=22.sp)
+                    episodeTitle?.takeUnless{it==title}?.let { Text(it.tvPlainText(),color=design.paint(R14.SourceText,Color.White),fontSize=17.sp,maxLines=2,overflow=TextOverflow.Ellipsis) }
                 }
             }
         } else if (cinematic) {
@@ -499,8 +499,8 @@ private fun MobileStreamsLayout(
             com.nuvio.app.LocalSourceToolbar provides tv,
             LocalLiquidGlassBackdrop provides if (cinematic) streamsGlassBackdrop else null,
         ) {
-            MaterialTheme(colorScheme=if(tv) scheme.copy(primary=accent,onPrimary=if(accent.luminance()>.4f) Color.Black else Color.White) else scheme) {
-            Column(modifier = if(tv) Modifier.align(Alignment.CenterEnd).then(design.sourcePanel()).then(ShieldEntrance(design)) else Modifier.fillMaxSize()) {
+            MaterialTheme(colorScheme=if(tv) scheme.copy(primary=accent,onSurface=design.paint(R14.SourceText,Color.White),onPrimary=if(accent.luminance()>.4f) Color.Black else Color.White) else scheme) {
+            Column(modifier = if(tv) Modifier.align(if(design[R14.SourceSide]==0)Alignment.CenterEnd else Alignment.CenterStart).then(design.sourcePanel()).then(ShieldEntrance(design)) else Modifier.fillMaxSize()) {
                 if (tv) {
                     if(showSearchField || (resumePositionMs ?: 0L)>0L || (resumeProgressFraction ?: 0f)>0f)
                     Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {

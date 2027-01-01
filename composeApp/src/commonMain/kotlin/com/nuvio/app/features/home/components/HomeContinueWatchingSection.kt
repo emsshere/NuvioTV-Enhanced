@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import com.nuvio.app.features.watchprogress.ContinueWatchingCardDisplayRepository
 import androidx.compose.foundation.ExperimentalFoundationApi
+import com.nuvio.app.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -880,7 +881,7 @@ private fun ContinueWatchingCard(
                     fontSize = cardMetrics.badgeTextSize,
                     fontWeight = FontWeight.SemiBold,
                 ),
-                color = Color.White,
+                color = LocalShieldStyle.current.paint(RailOption.ProgressText,Color.White),
                 maxLines = 1,
             )
         }
@@ -894,15 +895,15 @@ private fun ContinueWatchingCard(
                     )
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(999.dp))
-                    .height(cardMetrics.progressHeight)
-                    .background(Color.Black.copy(alpha = 0.30f)),
+                    .height(LocalShieldStyle.current.progressThickness(cardMetrics.progressHeight))
+                    .background(LocalShieldStyle.current.paint(RailOption.ProgressBase,Color.Black.copy(alpha = 0.30f))),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(item.progressFraction.coerceIn(0f, 1f))
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(999.dp))
-                        .background(MaterialTheme.colorScheme.primary),
+                        .background(LocalShieldStyle.current.paint(RailOption.ProgressInk,MaterialTheme.colorScheme.primary)),
                 )
             }
         }
@@ -1286,7 +1287,7 @@ private fun UpNextBadge(
                 fontSize = textSize,
                 fontWeight = FontWeight.Bold,
             ),
-            color = Color.White,
+            color = LocalShieldStyle.current.paint(RailOption.ProgressText,Color.White),
             maxLines = 1,
         )
     }

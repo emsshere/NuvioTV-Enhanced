@@ -179,7 +179,8 @@ internal fun BoxScope.ShieldRail(
     }
     val dock = style[RailOption.Dock]
     val frame = RoundedCornerShape(if (dock == 0) 0.dp else 22.dp)
-    val color = background.copy(alpha = opacity * if (dock == 3) .72f else 1f)
+    val base=style.paint(RailOption.NavBackground,background)
+    val color = base.copy(alpha = base.alpha * opacity * if (dock == 3) .72f else 1f)
     val anchor=style[RailOption.RailAlignment]
     val align = when(edge) {
         1 -> listOf(Alignment.TopCenter,Alignment.TopStart,Alignment.TopEnd)[anchor]
@@ -217,8 +218,8 @@ internal fun BoxScope.ShieldRail(
                 val alt = style[RailOption.Icons] == 1
                 val tint = when {
                     focused && !outline -> if (accent.luminance() > .35f) Color.Black else Color.White
-                    tab == selected -> accent
-                    else -> MaterialTheme.colorScheme.onBackground
+                    tab == selected -> style.paint(RailOption.NavActive,accent)
+                    else -> style.paint(RailOption.NavIcons,MaterialTheme.colorScheme.onBackground)
                 }
                 val focusColor = if (focused && !outline) accent else if (tab == selected) accent.copy(alpha=.17f) else Color.Transparent
                 val fill = if(style[RailOption.Motion]==0 || style[RailOption.ReduceMotion]==1) focusColor else androidx.compose.animation.animateColorAsState(

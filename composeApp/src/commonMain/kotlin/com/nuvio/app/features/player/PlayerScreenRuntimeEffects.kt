@@ -563,7 +563,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
                 activeSourceUrl == effectSourceUrl &&
                 activeSourceAudioUrl == effectSourceAudioUrl
             ) {
-                flushWatchProgress()
+                if (!exitProgressSaved) flushWatchProgress()
             } else if (playbackSession.videoId != effectVideoId) {
                 SmartDownloadsManager.flushPendingWatchedDeletions()
             }

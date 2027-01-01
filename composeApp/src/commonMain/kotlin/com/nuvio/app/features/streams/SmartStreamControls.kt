@@ -305,7 +305,7 @@ internal fun SmartStreamControls(
             }
         }
 
-        if (result != null && result.totalCount > 0) {
+        if (result != null && result.totalCount > 0 && (!tv || design[R14.SourceCount]==1)) {
             val order = when (state.settings.sortMode) {
                 SmartSortMode.BEST_MATCH -> stringResource(Res.string.smart_streams_order_best)
                 SmartSortMode.HIGHEST_QUALITY -> stringResource(Res.string.smart_streams_order_quality)

@@ -47,6 +47,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.graphicsLayer
+import com.nuvio.app.*
 import coil3.compose.AsyncImage
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.home_view_all
@@ -155,6 +157,22 @@ fun NuvioPosterCard(
     val shouldShowTitleBelow = showTitleBelow && !posterCardStyle.hideLabelsEnabled
 
     val tvCard = com.nuvio.app.LocalShieldNavigation.current
+    val d = LocalShieldStyle.current
+    val badgeEdge = when(d[RailOption.CardBadge]) {
+        1 -> Alignment.TopEnd
+        2 -> Alignment.BottomStart
+        3 -> Alignment.BottomEnd
+        else -> Alignment.TopStart
+    }
+    val ratio = if(!tvCard) shape.aspectRatio else when(d[RailOption.CardRatio]){
+        1 -> 2f/3f
+        2 -> 1f
+        3 -> 16f/9
+        4 -> .8f
+        5 -> cardWidth.value/RailOption.CardHeight.values[d[RailOption.CardHeight]].toFloat()
+        else -> shape.aspectRatio
+    }
+    val stroke = RailOption.CardStroke.values[d[RailOption.CardStroke]].toInt().dp
     val focused = remember { androidx.compose.runtime.mutableStateOf(false) }
     val ring = tvCard && (focused.value || com.nuvio.app.LocalShieldCoverFocus.current)
     Column(
@@ -164,8 +182,16 @@ fun NuvioPosterCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(shape.aspectRatio)
-                .then(if (ring) Modifier.border(4.dp, MaterialTheme.colorScheme.primary, cardShape).padding(4.dp) else Modifier)
+                .then(if(tvCard) Modifier.padding(horizontal=(d[RailOption.CardSpacing]*3).dp) else Modifier)
+                .aspectRatio(ratio)
+                .then(if(ring) Modifier.graphicsLayer {
+                    val zoom = when(d[RailOption.CardZoom]) { 1 -> 1f; 2 -> 1.05f; 3 -> 1.1f; else -> 1.02f }
+                    scaleX=zoom
+                    scaleY=zoom
+                    this.shape=cardShape
+                    shadowElevation=(d[RailOption.CardShadow]*8).dp.toPx()
+                } else Modifier)
+                .then(if (ring) Modifier.border(stroke, d.paint(RailOption.CardFocus,MaterialTheme.colorScheme.primary), cardShape).padding(stroke) else Modifier)
                 .clip(cardShape)
                 .background(tokens.colors.surface)
                 .nuvioCardDepth(
@@ -180,6 +206,7 @@ fun NuvioPosterCard(
                 ),
             contentAlignment = Alignment.Center,
         ) {
+            val sample=LocalSamplePoster.current
             if (imageUrl != null) {
                 val platformContext = coil3.compose.LocalPlatformContext.current
                 val hasFallback = !fallbackImageUrl.isNullOrBlank() && fallbackImageUrl != imageUrl
@@ -194,23 +221,40 @@ fun NuvioPosterCard(
                     model = imageModel,
                     contentDescription = title,
                     modifier = Modifier.matchParentSize(),
-                    contentScale = ContentScale.Crop,
+                    contentScale = when(if(tvCard) d[RailOption.CardFit] else 0) {
+                        1 -> ContentScale.Fit
+                        2 -> ContentScale.FillBounds
+                        else -> ContentScale.Crop
+                    },
                 )
             } else {
+                if(sample>=0) {
+                    val tint=when(sample){ 0->Color(0xFFFF8B72);1->Color(0xFF61C5CA);else->Color(0xFFAA7AFF) }
+                    androidx.compose.foundation.Canvas(Modifier.matchParentSize()){
+                        drawRect(Brush.verticalGradient(listOf(tint,Color(0xFF101124))))
+                        val r=size.minDimension
+                        drawCircle(Color(0xAAFFF2D3),r*.21f,androidx.compose.ui.geometry.Offset(size.width*.69f,size.height*.28f))
+                        drawCircle(Color(0x770D0D23),size.width*.83f,androidx.compose.ui.geometry.Offset(size.width*.18f,size.height*.96f))
+                        drawCircle(Color(0x99050917),size.width*.77f,androidx.compose.ui.geometry.Offset(size.width*.92f,size.height*1.12f))
+                    }
+                }
                 Text(
                     text = title,
                     modifier = Modifier.padding(horizontal = NuvioTokens.Space.s14),
                     style = MaterialTheme.typography.titleMedium,
-                    color = tokens.colors.textMuted,
+                    color = if(sample>=0) Color.White else tokens.colors.textMuted,
                     textAlign = TextAlign.Center,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
 
-            if (!bottomLeftLogoUrl.isNullOrBlank() || !bottomLeftText.isNullOrBlank()) {
+            if(tvCard && d[RailOption.CardDim]!=0) Box(Modifier.matchParentSize().background(
+                Color.Black.copy(alpha=listOf(0f,.1f,.25f,.40f,.60f)[d[RailOption.CardDim]])))
+            val overlay = !bottomLeftLogoUrl.isNullOrBlank() || !bottomLeftText.isNullOrBlank()
+            if (overlay || (tvCard && d[RailOption.CardGradient]==1)) {
                 // Gradient scrim for readability — matching NuvioTV Modern Home style
-                Box(
+                if(!tvCard || d[RailOption.CardGradient]!=2) Box(
                     modifier = Modifier
                         .matchParentSize()
                         .drawWithCache {
@@ -252,9 +296,20 @@ fun NuvioPosterCard(
                 }
             }
 
-            NuvioPosterWatchedOverlay(isWatched = isWatched, isInLibrary = isInLibrary)
+            if(!tvCard) NuvioPosterWatchedOverlay(isWatched = isWatched, isInLibrary = isInLibrary)
+            else if((isWatched && d[RailOption.CardWatched]==0) || isInLibrary) {
+                val label=listOfNotNull("✓".takeIf { isWatched && d[RailOption.CardWatched]==0 }, "+".takeIf { isInLibrary }).joinToString(" ")
+                Text(label,Modifier.align(badgeEdge).padding(6.dp)
+                    .background(d.paint(RailOption.CardBadgeFill, Color(0xCC07070A)),RoundedCornerShape(6.dp))
+                    .padding(horizontal=6.dp,vertical=2.dp),color=d.paint(RailOption.CardBadgeInk,Color.White),
+                    style=MaterialTheme.typography.labelMedium)
+            }
+            if(sample==2 && d[RailOption.CardScore]==0)
+                Text("★ 8.6",Modifier.align(Alignment.TopStart).padding(6.dp)
+                    .background(Color(0xCC0D0C18),RoundedCornerShape(6.dp)).padding(4.dp),
+                    color=Color.White,style=MaterialTheme.typography.labelSmall)
             val ratingItem = com.nuvio.app.LocalShieldRatingItem.current
-            if (tvCard && ratingItem != null) {
+            if (tvCard && ratingItem != null && d[RailOption.CardScore]==0) {
                 val nav = com.nuvio.app.LocalShieldTargets.current
                 val meta = when {
                     !ring -> null
@@ -263,7 +318,7 @@ fun NuvioPosterCard(
                     else -> com.nuvio.app.shieldMetadata(ratingItem.type, ratingItem.id, ratingItem.imdbRating)
                 }
                 com.nuvio.app.features.details.components.ShieldRatings(
-                    ratingItem, meta, Modifier.align(Alignment.TopStart).padding(5.dp), compact = true,
+                    ratingItem, meta, Modifier.align(if(badgeEdge==Alignment.TopStart && (isWatched || isInLibrary)) Alignment.TopEnd else Alignment.TopStart).padding(5.dp), compact = true,
                 )
             }
         }
@@ -271,11 +326,11 @@ fun NuvioPosterCard(
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (ring) MaterialTheme.colorScheme.primary else tokens.colors.textPrimary,
+                color = d.paint(RailOption.CardLabel,if (ring) MaterialTheme.colorScheme.primary else tokens.colors.textPrimary),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (!detailLine.isNullOrBlank()) {
+            if (!detailLine.isNullOrBlank() && (!tvCard || d[RailOption.CardYear]==0)) {
                 Text(
                     text = detailLine,
                     style = MaterialTheme.typography.labelSmall,

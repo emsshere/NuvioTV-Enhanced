@@ -59,4 +59,30 @@ class ShieldQuickMenuTest {
         assertEquals("Welcome",ShieldStyle().withDevice(restored).caption(RailOption.ProfileHeading))
         assertEquals(0,ShieldStyle().withDevice(restored)[RailOption.SourceAlpha])
     }
+
+    @Test
+    fun customPaintSurvivesOlderDesignMigrationAndReset() {
+        val old=ShieldStyle.parse("v2|10:3,166:1|10|")
+        val color=0x80123456.toInt()
+        assertEquals(color,"#80123456".argbOrNull())
+        assertEquals(-1,"FFFFFF".argbOrNull())
+        assertEquals(null,"#12FG".argbOrNull())
+        val style=old.copy(colors=mapOf(RailOption.CardFocus.ordinal to color),
+            favorites=listOf(color),recentColors=listOf(-1))
+        assertEquals(style,ShieldStyle.parse(style.encode()))
+        assertTrue(style.reset(RailOption.CardFocus).colors.isEmpty())
+        assertEquals(3,style[RailOption.Edge])
+    }
+
+    @Test
+    fun inlineActionsRespectVisibilityAndAvailability() {
+        val layout=com.nuvio.app.features.player.PlayerToolbarLayout.Default
+        val style=ShieldStyle()
+        val extras=listOf("Watch party")
+        assertEquals(listOf("More"),com.nuvio.app.features.player.inlineTools(layout,extras,style,false))
+        assertEquals(listOf("Less","Watch party"),com.nuvio.app.features.player.inlineTools(layout,extras,style,true))
+        assertEquals(extras,com.nuvio.app.features.player.inlineTools(layout,extras,style.set(RailOption.ExtraParty,1),false))
+        assertTrue(com.nuvio.app.features.player.inlineTools(layout,extras,style.set(RailOption.ExtraParty,2),true).isEmpty())
+        assertTrue(com.nuvio.app.features.player.inlineTools(layout,emptyList(),style,true).isEmpty())
+    }
 }

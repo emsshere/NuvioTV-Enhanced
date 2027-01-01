@@ -16,6 +16,9 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
+import com.nuvio.app.LocalShieldStyle
+import com.nuvio.app.RailOption
+import com.nuvio.app.paint
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -241,8 +244,65 @@ private fun NuvioThemeContent(
     val palette = remember(appTheme, customThemeColors) {
         ThemeColors.getColorPalette(appTheme, customThemeColors)
     }
-    val colorScheme = buildColorScheme(palette, amoled = amoled)
-    val tokens = defaultNuvioThemeTokens(palette, amoled = amoled, colorScheme = colorScheme)
+    val design=LocalShieldStyle.current
+    val original=remember(palette,amoled) { buildColorScheme(palette,amoled) }
+    val colorScheme=remember(original,design.colors,amoled) { original.copy(
+        primary=design.paint(RailOption.PaintAccent,original.primary),onPrimary=design.paint(RailOption.PaintOnAccent,original.onPrimary),
+        surface=design.paint(RailOption.PaintSurface,original.surface),onSurface=design.paint(RailOption.PaintTextPrimary,original.onSurface),
+        onBackground=design.paint(RailOption.PaintTextPrimary,original.onBackground),
+        onSurfaceVariant=design.paint(RailOption.PaintTextMuted,original.onSurfaceVariant),
+        surfaceVariant=design.paint(RailOption.PaintSurfaceCard,original.surfaceVariant),
+        background=design.paint(if(amoled) RailOption.PaintBackgroundAmoled else RailOption.PaintBackground,original.background),
+        outline=design.paint(RailOption.PaintBorderDefault,original.outline),error=design.paint(RailOption.PaintDanger,original.error)) }
+    val tokens=remember(palette,amoled,colorScheme,design.colors) {
+        val t=defaultNuvioThemeTokens(palette, amoled = amoled, colorScheme = colorScheme)
+        val c=t.colors
+        t.copy(colors=c.copy(
+            background=design.paint(RailOption.PaintBackground,c.background),
+            backgroundAmoled=design.paint(RailOption.PaintBackgroundAmoled,c.backgroundAmoled),
+            surface=design.paint(RailOption.PaintSurface,c.surface),
+            surfaceElevated=design.paint(RailOption.PaintSurfaceElevated,c.surfaceElevated),
+            surfaceCard=design.paint(RailOption.PaintSurfaceCard,c.surfaceCard),
+            surfaceSheet=design.paint(RailOption.PaintSurfaceSheet,c.surfaceSheet),
+            surfaceDialog=design.paint(RailOption.PaintSurfaceDialog,c.surfaceDialog),
+            surfacePopover=design.paint(RailOption.PaintSurfacePopover,c.surfacePopover),
+            nativeChrome=design.paint(RailOption.PaintNativeChrome,c.nativeChrome),
+            textPrimary=design.paint(RailOption.PaintTextPrimary,c.textPrimary),
+            textSecondary=design.paint(RailOption.PaintTextSecondary,c.textSecondary),
+            textMuted=design.paint(RailOption.PaintTextMuted,c.textMuted),
+            textDisabled=design.paint(RailOption.PaintTextDisabled,c.textDisabled),
+            textInverse=design.paint(RailOption.PaintTextInverse,c.textInverse),
+            accent=design.paint(RailOption.PaintAccent,c.accent),
+            accentStrong=design.paint(RailOption.PaintAccentStrong,c.accentStrong),
+            onAccent=design.paint(RailOption.PaintOnAccent,c.onAccent),
+            focusRing=design.paint(RailOption.PaintFocusRing,c.focusRing),
+            focusBackground=design.paint(RailOption.PaintFocusBackground,c.focusBackground),
+            borderSubtle=design.paint(RailOption.PaintBorderSubtle,c.borderSubtle),
+            borderDefault=design.paint(RailOption.PaintBorderDefault,c.borderDefault),
+            borderStrong=design.paint(RailOption.PaintBorderStrong,c.borderStrong),
+            borderFocus=design.paint(RailOption.PaintBorderFocus,c.borderFocus),
+            borderSelected=design.paint(RailOption.PaintBorderSelected,c.borderSelected),
+            success=design.paint(RailOption.PaintSuccess,c.success),
+            warning=design.paint(RailOption.PaintWarning,c.warning),
+            danger=design.paint(RailOption.PaintDanger,c.danger),
+            info=design.paint(RailOption.PaintInfo,c.info),
+            neutral=design.paint(RailOption.PaintNeutral,c.neutral),
+            overlayScrim=design.paint(RailOption.PaintOverlayScrim,c.overlayScrim),
+            overlayHover=design.paint(RailOption.PaintOverlayHover,c.overlayHover),
+            overlayPressed=design.paint(RailOption.PaintOverlayPressed,c.overlayPressed),
+            overlaySelected=design.paint(RailOption.PaintOverlaySelected,c.overlaySelected),
+            overlayDisabled=design.paint(RailOption.PaintOverlayDisabled,c.overlayDisabled),
+            shimmer=design.paint(RailOption.PaintShimmer,c.shimmer),
+            skeleton=design.paint(RailOption.PaintSkeleton,c.skeleton),
+            playerControlsBackground=design.paint(RailOption.PaintPlayerControlsBackground,c.playerControlsBackground),
+            playerControlsForeground=design.paint(RailOption.PaintPlayerControlsForeground,c.playerControlsForeground),
+            playerTimelineTrack=design.paint(RailOption.PaintPlayerTimelineTrack,c.playerTimelineTrack),
+            playerTimelineFill=design.paint(RailOption.PaintPlayerTimelineFill,c.playerTimelineFill),
+            playerSubtitlePreview=design.paint(RailOption.PaintPlayerSubtitlePreview,c.playerSubtitlePreview),
+            playerBuffering=design.paint(RailOption.PaintPlayerBuffering,c.playerBuffering),
+            parentalGuide=design.paint(RailOption.PaintParentalGuide,c.parentalGuide),
+        ))
+    }
 
     val density = LocalDensity.current
     CompositionLocalProvider(

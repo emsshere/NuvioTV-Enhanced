@@ -62,7 +62,7 @@ private fun QuickMenuFace(style:ShieldStyle,title:String,subtitle:String?,art:St
         3->MaterialTheme.colorScheme.surface
         else->Color(0xFF101118)
     }
-    val ink=if(style[RailOption.MenuTone]==3) MaterialTheme.colorScheme.onSurface else Color.White
+    val ink=style.paint(RailOption.MenuInk,if(style[RailOption.MenuTone]==3) MaterialTheme.colorScheme.onSurface else Color.White)
     val border=when(style[RailOption.PopupBorder]) { 1->ink.copy(alpha=.28f);2->accent;3->Color.Transparent;else->accent.copy(alpha=.6f) }
     val radius=listOf(20,0,14,30)[style[RailOption.Popup]]
     val panel=RoundedCornerShape(radius.dp)
@@ -73,7 +73,7 @@ private fun QuickMenuFace(style:ShieldStyle,title:String,subtitle:String?,art:St
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=listOf(.40f,.16f,.72f)[style[RailOption.MenuShade]]))
         .padding(horizontal=34.dp,vertical=18.dp),contentAlignment=align) {
         Column(Modifier.width(listOf(462,364,590)[style[RailOption.PopupWidth]].dp)
-            .clip(panel).background(dark).border(if(style[RailOption.PopupBorder]==2) 2.dp else 1.dp,border,panel)
+            .clip(panel).background(style.paint(RailOption.MenuFill,dark)).border(if(style[RailOption.PopupBorder]==2) 2.dp else 1.dp,border,panel)
             .then(if(live) Modifier.shieldMenuKeys().tvPanel().tvScrollContainer().verticalScroll(rememberScrollState()) else Modifier)
             .padding(16.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
             Row(Modifier.fillMaxWidth().padding(6.dp),verticalAlignment=Alignment.CenterVertically,

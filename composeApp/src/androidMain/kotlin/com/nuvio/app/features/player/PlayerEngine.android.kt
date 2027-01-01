@@ -824,6 +824,31 @@ private fun ExoPlayerSurface(
         player
     }
 
+    // Bind teardown to the engine, independent of lifecycle owner changes. Register
+    // first so listener, track and subtitle effects are disposed before release.
+    DisposableEffect(exoPlayer) {
+        onDispose {
+            val started = SystemClock.elapsedRealtime()
+            try {
+                playerViewRef?.takeIf { it.player === exoPlayer }?.let { view ->
+                    view.keepScreenOn = false
+                    view.releaseLibassOverlay()
+                    view.player = null
+                }
+            } catch (e: RuntimeException) {
+                Log.w("ShieldExit", "Video view detach failed: ${e.javaClass.simpleName}")
+            } finally {
+                try {
+                    exoPlayer.release()
+                } catch (e: RuntimeException) {
+                    Log.e("ShieldExit", "ExoPlayer release failed: ${e.javaClass.simpleName}")
+                } finally {
+                    Log.i("ShieldExit", "Player cleanup ${SystemClock.elapsedRealtime()-started}ms")
+                }
+            }
+        }
+    }
+
     val nowPlayingController = remember(context, exoPlayer) {
         AndroidPlayerNowPlayingController(
             context = context,
@@ -1575,12 +1600,7 @@ private fun ExoPlayerSurface(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            InAppLogger.info(
-                "ExoPlayer/Android",
-                "release positionMs=${exoPlayer.currentPosition.coerceAtLeast(0L)} durationMs=${exoPlayer.duration.coerceAtLeast(0L)}",
-            )
-            playerViewRef?.releaseLibassOverlay()
-            exoPlayer.release()
+
         }
     }
 

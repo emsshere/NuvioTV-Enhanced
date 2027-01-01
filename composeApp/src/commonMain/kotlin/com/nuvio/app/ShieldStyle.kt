@@ -231,6 +231,111 @@ internal enum class RailOption(val title: String, vararg val values: String) {
     WindowSwitch("Switch color","Theme","Sky","Mint","Violet","Gold","Coral","White"),
     DialogTone("Dialog surface","OLED black","Graphite","Midnight","Plum","Theme"),
     DialogAlpha("Dialog opacity","100%","90%","75%"),
+    PaintBackground("Background", "Inherit"),
+    PaintBackgroundAmoled("Background amoled", "Inherit"),
+    PaintSurface("Surface", "Inherit"),
+    PaintSurfaceElevated("Surface elevated", "Inherit"),
+    PaintSurfaceCard("Surface card", "Inherit"),
+    PaintSurfaceSheet("Surface sheet", "Inherit"),
+    PaintSurfaceDialog("Surface dialog", "Inherit"),
+    PaintSurfacePopover("Surface popover", "Inherit"),
+    PaintNativeChrome("Native chrome", "Inherit"),
+    PaintTextPrimary("Text primary", "Inherit"),
+    PaintTextSecondary("Text secondary", "Inherit"),
+    PaintTextMuted("Text muted", "Inherit"),
+    PaintTextDisabled("Text disabled", "Inherit"),
+    PaintTextInverse("Text inverse", "Inherit"),
+    PaintAccent("Accent", "Inherit"),
+    PaintAccentStrong("Accent strong", "Inherit"),
+    PaintOnAccent("On accent", "Inherit"),
+    PaintFocusRing("Focus ring", "Inherit"),
+    PaintFocusBackground("Focus background", "Inherit"),
+    PaintBorderSubtle("Border subtle", "Inherit"),
+    PaintBorderDefault("Border default", "Inherit"),
+    PaintBorderStrong("Border strong", "Inherit"),
+    PaintBorderFocus("Border focus", "Inherit"),
+    PaintBorderSelected("Border selected", "Inherit"),
+    PaintSuccess("Success", "Inherit"),
+    PaintWarning("Warning", "Inherit"),
+    PaintDanger("Danger", "Inherit"),
+    PaintInfo("Info", "Inherit"),
+    PaintNeutral("Neutral", "Inherit"),
+    PaintOverlayScrim("Overlay scrim", "Inherit"),
+    PaintOverlayHover("Overlay hover", "Inherit"),
+    PaintOverlayPressed("Overlay pressed", "Inherit"),
+    PaintOverlaySelected("Overlay selected", "Inherit"),
+    PaintOverlayDisabled("Overlay disabled", "Inherit"),
+    PaintShimmer("Shimmer", "Inherit"),
+    PaintSkeleton("Skeleton", "Inherit"),
+    PaintPlayerControlsBackground("Player controls background", "Inherit"),
+    PaintPlayerControlsForeground("Player controls foreground", "Inherit"),
+    PaintPlayerTimelineTrack("Player timeline track", "Inherit"),
+    PaintPlayerTimelineFill("Player timeline fill", "Inherit"),
+    PaintPlayerSubtitlePreview("Player subtitle preview", "Inherit"),
+    PaintPlayerBuffering("Player buffering", "Inherit"),
+    PaintParentalGuide("Parental guide", "Inherit"),
+    ExtraSubs("Toggle subtitles", "Expanded", "Primary", "Hidden"),
+    ExtraMini("Mini player", "Expanded", "Primary", "Hidden"),
+    ExtraCustomize("Customize controls", "Expanded", "Primary", "Hidden"),
+    ExtraLock("Lock controls", "Expanded", "Primary", "Hidden"),
+    ExtraDisc("Disc titles", "Expanded", "Primary", "Hidden"),
+    ExtraCast("Cast", "Expanded", "Primary", "Hidden"),
+    ExtraParty("Watch party", "Expanded", "Primary", "Hidden"),
+    ExtraStream("Stream information", "Expanded", "Primary", "Hidden"),
+    ExtraRecommendations("Recommendations", "Expanded", "Primary", "Hidden"),
+    CardRatio("Aspect ratio", "Automatic", "2:3", "Square", "16:9", "4:5", "Custom"),
+    CardHeight("Custom height", "189", "96", "108", "120", "138", "150", "168", "180", "200", "216", "240"),
+    CardDim("Artwork shade", "Off", "10%", "25%", "40%", "60%"),
+    CardFit("Image fit", "Crop", "Fit", "Fill"),
+    CardFocus("Focus outline", "Inherit"),
+    CardStroke("Outline thickness", "4", "1", "2", "3", "5", "6"),
+    CardLabel("Title color", "Inherit"),
+    CardYear("Release date", "Show", "Hide"),
+    CardScore("Ratings", "Show", "Hide"),
+    CardSpacing("Card inset", "None", "Small", "Medium", "Large"),
+    CardBadge("Badge position", "Top left", "Top right", "Bottom left", "Bottom right"),
+    CardWatched("Watched mark", "Show", "Hide"),
+    CardBadgeInk("Badge text", "Inherit"),
+    CardBadgeFill("Badge fill", "Inherit"),
+    CardZoom("Focus scale", "Normal", "None", "105%", "110%"),
+    CardShadow("Focus shadow", "Off", "Soft", "Strong"),
+    CardGradient("Gradient", "Automatic", "Always", "Off"),
+    ProgressInk("Progress color", "Inherit"),
+    ProgressBase("Progress track", "Inherit"),
+    ProgressSize("Bar height", "Automatic", "2", "4", "6", "8"),
+    ProgressText("Card text", "Inherit"),
+    PauseInk("Text color", "Inherit"),
+    PauseWidth("Information width", "73%", "55%", "65%", "85%"),
+    PauseLines("Description lines", "2", "1", "3", "4"),
+    PauseSpace("Line spacing", "Normal", "Compact", "Open"),
+    PauseMargin("Side margin", "38", "20", "56", "72"),
+    PauseGap("Toolbar clearance", "128", "112", "150", "176"),
+    PauseLogoWidth("Logo width", "Automatic", "140", "200", "260"),
+    PauseShadeColor("Shade color", "Inherit"),
+    PauseHeadingText("Heading text", "You're watching", "Now playing", "Paused"),
+    SourceSide("Results position", "Right", "Left"),
+    SourceText("Source text", "Inherit"),
+    SourceBadge("Provider fill", "Inherit"),
+    SourceCount("Stream count", "Hidden", "Show"),
+    SourceBackdrop("Backdrop color", "Inherit"),
+    SourceFill("Stream background", "Inherit"),
+    SourceMeta("Stream details", "Inherit"),
+    NavBackground("Menu background", "Inherit"),
+    NavIcons("Inactive icons", "Inherit"),
+    NavActive("Selected icon", "Inherit"),
+    ControlInk("Button icons", "Inherit"),
+    ControlFill("Button fill", "Inherit"),
+    ControlActive("Selected button", "Inherit"),
+    ControlSelected("Selected icon", "Inherit"),
+    TimelineFill("Progress fill", "Inherit"),
+    TimelineTrack("Progress track", "Inherit"),
+    SkipColor("Skip button", "Inherit"),
+    NextColor("Up next panel", "Inherit"),
+    MenuFill("Menu background", "Inherit"),
+    MenuInk("Menu text", "Inherit"),
+    ProfileInk("Profile text", "Inherit"),
+    StudioInk("Window text", "Inherit"),
+    StudioOutline("Window outline", "Inherit"),
     ;
     val player get() = (ordinal in Player.ordinal..PauseBar.ordinal && this!=SkipShape) || ordinal in Action0.ordinal..Action22.ordinal
 }
@@ -240,6 +345,9 @@ internal data class ShieldStyle(
     val lane: Int = 0,
     val stars: Set<Int> = emptySet(),
     val names: Map<Int,String> = emptyMap(),
+    val colors: Map<Int,Int> = emptyMap(),
+    val favorites: List<Int> = emptyList(),
+    val recentColors: List<Int> = emptyList(),
 ) {
     operator fun get(option: RailOption): Int {
         val n = option.ordinal
@@ -247,17 +355,19 @@ internal data class ShieldStyle(
     }
     fun set(option: RailOption, index: Int): ShieldStyle {
         val k = option.ordinal + if (option.player) lane * 1000 else 0
-        return copy(indices = indices + (k to index.mod(option.values.size)))
+        return copy(colors=colors-option.ordinal,indices = indices + (k to index.mod(option.values.size)))
     }
     fun next(option: RailOption) = set(option, this[option] + 1)
-    fun reset(option: RailOption) = copy(names=names-option.ordinal,indices = indices - (option.ordinal + if (option.player) lane * 1000 else 0))
+    fun reset(option: RailOption) = copy(colors=colors-option.ordinal,names=names-option.ordinal,indices = indices - (option.ordinal + if (option.player) lane * 1000 else 0))
     fun withLabel(field:RailOption,label:String):ShieldStyle {
         val safe=label.filter { it!='|' && it!=',' && !it.isISOControl() }.take(18)
         return copy(names=if(safe.isBlank()) names-field.ordinal else names+(field.ordinal to safe))
     }
     fun originalPlayer()=this[RailOption.Player]==9
     fun encode() = "v2|" + indices.entries.sortedBy { it.key }.joinToString(",") { "${it.key}:${it.value}" } + "|" + stars.sorted().joinToString(",") +
-        "|" + names.entries.sortedBy { it.key }.joinToString(",") { "${it.key}:${it.value}" }
+        "|" + names.entries.sortedBy { it.key }.joinToString(",") { "${it.key}:${it.value}" } +
+        "|" + colors.entries.sortedBy { it.key }.joinToString(",") { "${it.key}:${it.value}" } +
+        "|" + favorites.joinToString(",") + "|" + recentColors.joinToString(",")
     fun startTab() = when(this[RailOption.Startup]) {
         1 -> if(this[RailOption.SearchRank]==6) AppScreenTab.Home else AppScreenTab.Search
         2 -> if(this[RailOption.LibraryRank]==6) AppScreenTab.Home else AppScreenTab.Library
@@ -267,7 +377,7 @@ internal data class ShieldStyle(
     val horizontal get() = this[RailOption.Edge] % 2 == 1
     val margin get() = (this[RailOption.Margin] * 6).dp
     val depth get() = if (horizontal) (if (this[RailOption.Labels] == 1) 54 else 72).dp else inset
-    fun tint(option: RailOption, theme: Color) = when(this[option]) {
+    fun tint(option: RailOption, theme: Color) = colors[option.ordinal]?.let{Color(it)} ?: when(this[option]) {
         1 -> Color(0xFF81CEFF)
         2 -> Color(0xFF72EDC0)
         3 -> Color(0xFFC1A6FF)
@@ -284,7 +394,7 @@ internal data class ShieldStyle(
     companion object {
         fun parse(raw: String): ShieldStyle {
             val parts = raw.split('|')
-            require(parts.size in 3..4 && parts[0] == "v2" && raw.length <= 8192)
+            require((parts.size in 3..4 || parts.size==7) && parts[0] == "v2" && raw.length <= 16384)
             val values = parts[1].split(',').filter { it.isNotBlank() }.associate {
                 val k = it.substringBefore(':').toInt()
                 val v = it.substringAfter(':').toInt()
@@ -293,7 +403,13 @@ internal data class ShieldStyle(
                 require(v in opt.values.indices && (k < 1000 || opt.player))
                 k to v
             }
-            return ShieldStyle(values, stars = parts[2].split(',').filter { it.isNotBlank() }.map {
+            fun swatches(i:Int)=parts.getOrNull(i).orEmpty().split(',').filter{it.isNotBlank()}.map{it.toInt()}.also{require(it.size<=16)}
+            val paint=parts.getOrNull(4).orEmpty().split(',').filter{it.isNotBlank()}.associate{
+                val key=it.substringBefore(':').toInt()
+                require(RailOption.entries[key].canPaint)
+                key to it.substringAfter(':').toInt()
+            }
+            return ShieldStyle(values,colors=paint,favorites=swatches(5),recentColors=swatches(6), stars = parts[2].split(',').filter { it.isNotBlank() }.map {
                 it.toInt().also { n -> require(n in RailOption.entries.indices) }
             }.toSet(),names=parts.getOrNull(3).orEmpty().split(',').filter { it.isNotBlank() }.associate {
                 val k=it.substringBefore(':').toInt()
@@ -349,14 +465,15 @@ internal fun ShieldStyle.buttonVariant(action:String):Int {
 }
 
 internal val RailOption.editableLabel get() = ordinal in RailOption.HomeName.ordinal..RailOption.SettingsName.ordinal ||
-    this==RailOption.ProfileHeading || this==RailOption.LoadLabel || this==RailOption.BestName
+    this==RailOption.PauseHeadingText || this==RailOption.ProfileHeading || this==RailOption.LoadLabel || this==RailOption.BestName
 internal fun ShieldStyle.withDevice(device:ShieldStyle):ShieldStyle {
-    val shared=RailOption.ProfileTone.ordinal..RailOption.FaceZoom.ordinal
+    val shared=(RailOption.ProfileTone.ordinal..RailOption.FaceZoom.ordinal).toSet()+RailOption.ProfileInk.ordinal
     return copy(indices=indices.filterKeys{it !in shared}+device.indices.filterKeys{it in shared},
+        colors=colors.filterKeys{it !in shared}+device.colors.filterKeys{it in shared},
         names=names.filterKeys{it !in shared}+device.names.filterKeys{it in shared})
 }
 internal fun ShieldStyle.caption(o:RailOption)=names[o.ordinal] ?: o.values[this[o]]
-internal fun ShieldStyle.tone(o:RailOption,fallback:Color=Color.Black)=when(this[o]){
+internal fun ShieldStyle.tone(o:RailOption,fallback:Color=Color.Black)=colors[o.ordinal]?.let{Color(it)} ?: when(this[o]){
     0->Color.Black
     1->Color(0xFF17171A)
     2->Color(0xFF081428)
@@ -368,3 +485,13 @@ internal fun ShieldStyle.duration(ms:Int)=if(this[RailOption.ReduceMotion]==1) 0
     2->ms*3/2
     else->ms
 }
+
+internal val RailOption.canPaint get()=values.first()=="Inherit" || this in listOf(
+    RailOption.Tint,RailOption.PlayerTint,RailOption.WindowAccent,RailOption.WindowTabs,RailOption.WindowSwitch,
+    RailOption.WindowTone,RailOption.DialogTone,RailOption.ProfileTone,RailOption.FaceAccent,
+    RailOption.LoadTone,RailOption.LoadAccent,RailOption.SourceTone,RailOption.SourceFocus,RailOption.BestAccent)
+internal fun ShieldStyle.paint(o:RailOption,fallback:Color)=colors[o.ordinal]?.let{Color(it)} ?: fallback
+internal fun ShieldStyle.opacity(o:RailOption,value:Float)=if(colors.containsKey(o.ordinal)) value*Color(colors.getValue(o.ordinal)).alpha else value
+
+internal fun ShieldStyle.progressThickness(base:androidx.compose.ui.unit.Dp)=
+    if(this[RailOption.ProgressSize]==0) base else (this[RailOption.ProgressSize]*2).dp

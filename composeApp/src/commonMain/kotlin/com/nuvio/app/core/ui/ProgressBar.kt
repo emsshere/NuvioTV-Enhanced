@@ -1,5 +1,6 @@
 package com.nuvio.app.core.ui
 
+import com.nuvio.app.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,22 +21,23 @@ fun NuvioProgressBar(
     trackColor: Color = MaterialTheme.nuvio.colors.playerTimelineTrack,
     fillColor: Color = MaterialTheme.nuvio.colors.playerTimelineFill,
 ) {
+    val d=LocalShieldStyle.current
     val tokens = MaterialTheme.nuvio
     val clampedProgress = progress.coerceIn(0f, 1f)
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(height)
+            .height(d.progressThickness(height))
             .clip(tokens.shapes.chip)
-            .background(trackColor),
+            .background(d.paint(RailOption.ProgressBase,trackColor)),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth(clampedProgress)
                 .width(NuvioTokens.Space.none)
-                .height(height)
+                .height(d.progressThickness(height))
                 .clip(tokens.shapes.chip)
-                .background(fillColor),
+                .background(d.paint(RailOption.ProgressInk,fillColor)),
         )
     }
 }

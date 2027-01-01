@@ -43,7 +43,7 @@ internal fun PlayerScreenRuntime.BindShieldRemote(remote: ShieldTransport, enabl
     val dispatcher = LocalShieldKeys.current ?: return
     DisposableEffect(dispatcher, remote, this) {
         val handler: (Key) -> Boolean = { key ->
-            if (playerControlsLocked && !isMiniPresentation && !hasInteractiveOverlay) {
+            if (exitStarted) true else if (playerControlsLocked && !isMiniPresentation && !hasInteractiveOverlay) {
                 if (key == Key.DirectionCenter && lockedOverlayVisible) unlockPlayerControls()
                 else revealLockedOverlay()
                 true
@@ -63,7 +63,7 @@ internal fun PlayerScreenRuntime.BindShieldRemote(remote: ShieldTransport, enabl
         }
         dispatcher.handler = handler
         dispatcher.media = { action ->
-            if (isMiniPresentation || errorMessage != null || playerControlsLocked ||
+            if (exitStarted || isMiniPresentation || errorMessage != null || playerControlsLocked ||
                 stillWatchingCountdown != null || hasInteractiveOverlay || showPartyPanel || showPartyChat ||
                 showSwitchEngineConfirm || showSubtitleSyncByEar) false
             else {
@@ -104,6 +104,8 @@ internal class ShieldTransport(val commitSeek: State<(Long) -> Unit>) {
     }
     var menu by mutableStateOf("")
     var index by mutableStateOf(0)
+    var expanded by mutableStateOf(false)
+    var design by mutableStateOf(ShieldStyle())
     var toolbar by mutableStateOf(false)
     var prompt by mutableStateOf(false)
     var choice by mutableStateOf(0)
@@ -123,7 +125,7 @@ internal class ShieldTransport(val commitSeek: State<(Long) -> Unit>) {
 
 private class Choice(val text: String, val run: () -> Unit)
 
-private fun PlayerScreenRuntime.buttons(canRate: Boolean): List<String> = buildList {
+private fun PlayerScreenRuntime.buttons(canRate: Boolean, remote:ShieldTransport): List<String> = buildList {
     val layout = playerSettingsUiState.toolbarLayout
     add(if (shouldPlay) "Pause" else "Play")
     if (playerSettingsUiState.showSkipButtons && !isLiveTvPlayback) {
@@ -133,24 +135,35 @@ private fun PlayerScreenRuntime.buttons(canRate: Boolean): List<String> = buildL
     if (canSkip()) {
         add("Skip segment")
     }
-    if (layout.entries == PlayerToolbarLayout.Default.entries) {
-        // Keep the common case independent of the full More menu and its callbacks.
-        if ((!isLiveTvPlayback || sportsSession?.hasSources == true) && sourcesVideoId != null) add("Sources")
-        add("Audio")
-        if (!isLiveTvPlayback) add("Subtitles")
-        add("Quality")
-        if (!isLiveTvPlayback) add("Speed")
-        add("Picture")
-        if (nextEpisodeInfo?.hasAired == true && !nextEpisodeAutoPlaySearching && nextEpisodeAutoPlayCountdown == null)
-            add("Next")
-        add("Timer")
-    } else {
-        val available = options("More", canRate).map { it.text }.toSet()
-        addAll(layout.visibleButtons.map { it.tvLabel() }.filter { it in available })
-    }
-    add("More")
+    val available = options("Toolbar", canRate).map { it.text }
+    addAll(inlineTools(layout,available,remote.design,remote.expanded))
     add("Exit")
 }
+
+internal fun inlineTools(layout:PlayerToolbarLayout, available:List<String>, style:ShieldStyle, expanded:Boolean):List<String> {
+    val primary=layout.visibleButtons.map { it.tvLabel() }.filter { it in available }.toMutableList()
+    val secondary=layout.overflowButtons.map { it.tvLabel() }.filter { it in available }.toMutableList()
+    val managed=layout.entries.map { it.button.tvLabel() }.toSet()
+    for(name in available.distinct()) if(name !in managed) {
+        val option=extraSlots[name] ?: RailOption.ExtraRecommendations
+        when(style[option]) {
+            0 -> secondary.add(name)
+            1 -> primary.add(name)
+        }
+    }
+    if(secondary.isNotEmpty()){
+        if(expanded) {
+            primary.add("Less")
+            primary.addAll(secondary)
+        } else primary.add("More")
+    }
+    return primary
+}
+
+internal val extraSlots=mapOf("Toggle subtitles" to RailOption.ExtraSubs,"Mini player" to RailOption.ExtraMini,
+    "Customize controls" to RailOption.ExtraCustomize,"Lock controls" to RailOption.ExtraLock,
+    "Disc titles" to RailOption.ExtraDisc,"Cast" to RailOption.ExtraCast,"Watch party" to RailOption.ExtraParty,
+    "Stream information" to RailOption.ExtraStream)
 
 internal fun PlayerToolbarButton.tvLabel(): String = when (this) {
     PlayerToolbarButton.NEXT_EPISODE -> "Next"
@@ -182,7 +195,7 @@ private fun PlayerScreenRuntime.options(menu: String, ratingAllowed: Boolean): L
                 add(Choice("$minutes minutes") { setSleepTimer(PlayerSleepTimer.After(minutes)) })
             }
         }
-        "More" -> {
+        "Toolbar" -> {
             if ((!isLiveTvPlayback || sportsSession?.hasSources == true) && sourcesVideoId != null)
                 add(Choice("Sources") { openSourcesPanel() })
             add(Choice("Audio") { refreshTracks(); showAudioModal = true })
@@ -406,13 +419,8 @@ private fun PlayerScreenRuntime.navigate(remote: ShieldTransport, key: Key, cent
         when {
             center -> {
                 val choice = choices.getOrNull(current)
-                val fromMore = remote.menu == "More"
                 remote.close(this)
-                if (fromMore && (choice?.text == "Timer" || choice?.text == "Speed")) {
-                    remote.menu = choice?.text.orEmpty()
-                    remote.index = if (remote.menu == "Speed") PlayerPlaybackSpeedOptions.indexOf(playbackSnapshot.playbackSpeed).coerceAtLeast(0) else 0
-                    shieldMenuOpen = true
-                } else choice?.run?.invoke()
+                choice?.run?.invoke()
             }
             key == Key.DirectionLeft -> remote.close(this)
             key == Key.DirectionUp -> remote.index = (current - 1).coerceAtLeast(0)
@@ -437,7 +445,7 @@ private fun PlayerScreenRuntime.navigate(remote: ShieldTransport, key: Key, cent
         }
         return
     }
-    val actions = buttons(remote.ratingAllowed)
+    val actions = buttons(remote.ratingAllowed,remote)
     val current = remote.button.coerceIn(0, actions.lastIndex)
     when {
         key == Key.DirectionUp -> remote.timeline = !isLiveTvPlayback && playbackSnapshot.durationMs > 0
@@ -454,13 +462,15 @@ private fun PlayerScreenRuntime.navigate(remote: ShieldTransport, key: Key, cent
             "Skip segment" -> skipCurrent()
             "−${playerSettingsUiState.skipBackwardSeconds}s" -> seekBy(-skipStepMs(PlayerSeekDirection.Backward))
             "+${playerSettingsUiState.skipForwardSeconds}s" -> seekBy(skipStepMs(PlayerSeekDirection.Forward))
-            "More", "Audio", "Subtitles", "Speed", "Timer" -> {
+            "More" -> { remote.expanded=true; remote.button=current+1 }
+            "Less" -> remote.expanded=false
+            "Audio", "Subtitles", "Speed", "Timer" -> {
                 if (action == "Audio" || action == "Subtitles") refreshTracks()
                 remote.index = if (action == "Speed") PlayerPlaybackSpeedOptions.indexOf(playbackSnapshot.playbackSpeed).coerceAtLeast(0) else 0
                 remote.menu = action
                 shieldMenuOpen = true
             }
-            else -> options("More", remote.ratingAllowed).firstOrNull { it.text == action }?.run?.invoke()
+            else -> options("Toolbar", remote.ratingAllowed).firstOrNull { it.text == action }?.run?.invoke()
         }
     }
 }
@@ -483,7 +493,10 @@ internal fun PlayerScreenRuntime.ShieldTransportBar(remote: ShieldTransport, can
     val style=remember(sourceStyle,isLiveTvPlayback,isMoviePlayback) {
         sourceStyle.copy(lane=if(isLiveTvPlayback) 3 else if(isMoviePlayback) 1 else 2)
     }
-    SideEffect { remote.speed=style[RailOption.HoldSpeed] }
+    SideEffect { remote.speed=style[RailOption.HoldSpeed]; remote.design=style }
+    LaunchedEffect(controlsVisible) {
+        if(!controlsVisible){ remote.expanded=false; remote.button=0 }
+    }
     LaunchedEffect(remote.quickTick) {
         if(remote.quick!=null) {
             kotlinx.coroutines.delay(930)
@@ -492,7 +505,7 @@ internal fun PlayerScreenRuntime.ShieldTransportBar(remote: ShieldTransport, can
         }
     }
     LaunchedEffect(shouldPlay) {
-        remote.button=0; remote.toolbar=false; remote.quick=null
+        remote.expanded=false; remote.button=0; remote.toolbar=false; remote.quick=null
         remote.leaveTimeline()
     }
     val next=nextEpisodeInfo?.takeIf { canNext() }
@@ -547,6 +560,10 @@ internal fun PlayerScreenRuntime.ShieldTransportBar(remote: ShieldTransport, can
         if (remote.menu.isNotEmpty()) remote.close(this)
         else if (remote.timeline) {
             remote.leaveTimeline()
+            controlsActivityTick++
+        } else if(remote.expanded) {
+            remote.expanded=false
+            remote.button=buttons(canRate,remote).indexOf("More").coerceAtLeast(0)
             controlsActivityTick++
         } else { controlsVisible = false; remote.toolbar=false; remote.quick=null }
     }
@@ -630,7 +647,7 @@ internal fun PlayerScreenRuntime.ShieldTransportBar(remote: ShieldTransport, can
                 PlayerControlBarAlignment.CENTER -> Alignment.CenterHorizontally
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, alignment)) {
-                val actions = buttons(canRate)
+                val actions = buttons(canRate,remote)
                 val start = (remote.button - 2).coerceIn(0, (actions.size - 5).coerceAtLeast(0))
                 if (start > 0) Text("‹", color = Color.White, fontSize = 24.sp)
                 actions.drop(start).take(5).forEachIndexed { offset, action ->
@@ -657,7 +674,7 @@ internal fun PlayerScreenRuntime.ShieldTransportBar(remote: ShieldTransport, can
     }
     TransportFace(style,if(isLiveTvPlayback) activeStreamTitle else title,logo.takeIf { playerSettingsUiState.showPlayerTitleLogo && !isLiveTvPlayback },
         episode ?: if(playerSettingsUiState.chapterTitleEnabled) chapters.lastOrNull { it.startMs <= position }?.title else null,
-        buttons(canRate), remote.button,remote.timeline || remote.quick!=null,shouldPlay,position,if(isLiveTvPlayback) 0L else duration,
+        buttons(canRate,remote), remote.button,remote.timeline || remote.quick!=null,shouldPlay,position,if(isLiveTvPlayback) 0L else duration,
         playerSettingsUiState.toolbarLayout.alignment, glass,
         compact=info && ready,
         frame = {
@@ -723,8 +740,8 @@ internal fun TransportFace(
             val h = listOf(if(preset==3 || preset==8) 3 else 5,3,8,12)[style[RailOption.Bar]]
             Box(Modifier.weight(1f).height((h+if(timeline) 5 else 0).dp)
                 .clip(RoundedCornerShape(if(style[RailOption.Round]==0) 50 else 0))
-                .background(Color.White.copy(alpha=listOf(.30f,.14f,.54f)[style[RailOption.Track]]))) {
-                Box(Modifier.fillMaxHeight().fillMaxWidth((position.toFloat()/duration).coerceIn(0f,1f)).background(ink))
+                .background(style.paint(RailOption.TimelineTrack,Color.White.copy(alpha=listOf(.30f,.14f,.54f)[style[RailOption.Track]])))) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth((position.toFloat()/duration).coerceIn(0f,1f)).background(style.paint(RailOption.TimelineFill,ink)))
             }
             if(style[RailOption.Times]==0) { Text(tvTime(duration),color=Color.White); endTime() }
         }

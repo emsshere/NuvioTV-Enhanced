@@ -18,6 +18,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
+import com.nuvio.app.paint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -357,7 +358,7 @@ private fun FilterChip(
                 staticFromBackdrop = true,
             )
             .then(if (tv) Modifier.background(if (isSelected) MaterialTheme.colorScheme.primary
-                else androidx.compose.ui.graphics.Color.Black).border(1.dp,androidx.compose.ui.graphics.Color.White.copy(alpha=.32f),RoundedCornerShape(16.dp)) else Modifier)
+                else com.nuvio.app.LocalShieldStyle.current.paint(com.nuvio.app.RailOption.SourceBadge,androidx.compose.ui.graphics.Color.Black)).border(1.dp,androidx.compose.ui.graphics.Color.White.copy(alpha=.32f),RoundedCornerShape(16.dp)) else Modifier)
             .tvRing(16).combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,

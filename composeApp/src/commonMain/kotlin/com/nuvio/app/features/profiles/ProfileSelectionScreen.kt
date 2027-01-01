@@ -263,7 +263,7 @@ fun ProfileSelectionScreen(
                         fontSize = 30.sp,
                         letterSpacing = 0.sp,
                     ),
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = design.paint(R14.ProfileInk,MaterialTheme.colorScheme.onBackground),
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.graphicsLayer {
                         alpha = titleAlpha.value
@@ -658,7 +658,7 @@ private fun ProfileAvatarCard(
                 stringResource(Res.string.profile_label_number, profile.profileIndex)
             },
             style = MaterialTheme.typography.bodyLarge.copy(fontSize = design.faceText),
-            color = MaterialTheme.colorScheme.onSurface,
+            color = design.paint(R14.ProfileInk,MaterialTheme.colorScheme.onSurface),
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
             maxLines = 1,
@@ -750,7 +750,7 @@ private fun AddProfileCard(
         Text(
             text = stringResource(Res.string.compose_profile_add_profile),
             style = MaterialTheme.typography.bodyLarge.copy(fontSize = design.faceText),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = design.paint(R14.ProfileInk,MaterialTheme.colorScheme.onSurfaceVariant),
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
         )
