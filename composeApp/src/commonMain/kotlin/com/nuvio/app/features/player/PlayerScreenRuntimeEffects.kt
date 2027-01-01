@@ -86,38 +86,36 @@ private fun rememberNetworkCondition(): NetworkCondition {
 
 @Composable
 internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
-    if (com.nuvio.app.DiscordTv.driver != null) {
-        val rpcMeta = playerMeta?.takeIf { it.id == parentMetaId && it.type == parentMetaType }
-            ?: metaUiState.meta?.takeIf { it.id == parentMetaId && it.type == parentMetaType }
-        val rpcEpisode = androidx.compose.runtime.remember(
-            rpcMeta, activeVideoId, activeSeasonNumber, activeEpisodeNumber, activeEpisodeTitle
-        ) {
-            val season = activeSeasonNumber
-            val ep = activeEpisodeNumber
-            val matching = rpcMeta?.videos?.firstOrNull { it.id == activeVideoId &&
-                (season == null || it.season == null || it.season == season) &&
-                (ep == null || it.episode == null || it.episode == ep) }
-                ?: rpcMeta?.videos?.firstOrNull { season != null && ep != null && it.season == season && it.episode == ep }
-            val sNum = season ?: matching?.season
-            val eNum = ep ?: matching?.episode
-            val code = if (sNum != null && eNum != null) "S$sNum E$eNum" else ""
-            val label = listOfNotNull(matching?.title, activeEpisodeTitle).map { it.trim() }
-                .firstOrNull { it.isNotBlank() && !it.equals(title, true) && !it.equals(code, true) &&
-                    !it.equals("Episode $eNum", true) }
-            if (isMoviePlayback) "" else listOfNotNull(code.takeIf { it.isNotEmpty() }, label).joinToString(" - ")
-        }
-        com.nuvio.app.DiscordTv.player(profileId) {
-            val s = playbackSnapshot
-            val inactive = s.isEnded || errorMessage != null || isLiveTvPlayback ||
-                (!s.isPlaying && (s.isLoading || s.positionMs <= 0L))
-            com.nuvio.app.TvVideo(
-                if (inactive) "" else rpcMeta?.name?.takeIf { it.isNotBlank() } ?: title,
-                rpcEpisode,
-                listOfNotNull(poster, rpcMeta?.poster).firstOrNull { it.startsWith("https://image.tmdb.org/t/p/") }.orEmpty(),
-                s.positionMs, s.durationMs, !s.isPlaying, rpcMeta?.genres.orEmpty(), parentMetaId,
-                rpcMeta?.imdbId.orEmpty(), parentMetaType, rpcMeta?.releaseInfo.orEmpty().take(4)
-            )
-        }
+    val rpcMeta = playerMeta?.takeIf { it.id == parentMetaId && it.type == parentMetaType }
+        ?: metaUiState.meta?.takeIf { it.id == parentMetaId && it.type == parentMetaType }
+    val rpcEpisode = androidx.compose.runtime.remember(
+        rpcMeta, activeVideoId, activeSeasonNumber, activeEpisodeNumber, activeEpisodeTitle
+    ) {
+        val season = activeSeasonNumber
+        val ep = activeEpisodeNumber
+        val matching = rpcMeta?.videos?.firstOrNull { it.id == activeVideoId &&
+            (season == null || it.season == null || it.season == season) &&
+            (ep == null || it.episode == null || it.episode == ep) }
+            ?: rpcMeta?.videos?.firstOrNull { season != null && ep != null && it.season == season && it.episode == ep }
+        val sNum = season ?: matching?.season
+        val eNum = ep ?: matching?.episode
+        val code = if (sNum != null && eNum != null) "S$sNum E$eNum" else ""
+        val label = listOfNotNull(matching?.title, activeEpisodeTitle).map { it.trim() }
+            .firstOrNull { it.isNotBlank() && !it.equals(title, true) && !it.equals(code, true) &&
+                !it.equals("Episode $eNum", true) }
+        if (isMoviePlayback) "" else listOfNotNull(code.takeIf { it.isNotEmpty() }, label).joinToString(" - ")
+    }
+    com.nuvio.app.DiscordTv.player(profileId) {
+        val s = playbackSnapshot
+        val inactive = s.isEnded || errorMessage != null || isLiveTvPlayback ||
+            (!s.isPlaying && (s.isLoading || s.positionMs <= 0L))
+        com.nuvio.app.TvVideo(
+            if (inactive) "" else rpcMeta?.name?.takeIf { it.isNotBlank() } ?: title,
+            rpcEpisode,
+            listOfNotNull(poster, rpcMeta?.poster).firstOrNull { it.startsWith("https://image.tmdb.org/t/p/") }.orEmpty(),
+            s.positionMs, s.durationMs, !s.isPlaying, rpcMeta?.genres.orEmpty(), parentMetaId,
+            rpcMeta?.imdbId.orEmpty(), parentMetaType, rpcMeta?.releaseInfo.orEmpty().take(4)
+        )
     }
     val networkCondition = rememberNetworkCondition()
     val currentFeedback = liveGestureFeedback ?: gestureFeedback

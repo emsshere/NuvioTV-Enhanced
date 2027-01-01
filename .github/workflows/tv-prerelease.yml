@@ -1,4 +1,4 @@
-name: TV prerelease
+name: Standard TV prerelease (without Discord)
 on: workflow_dispatch
 permissions:
   contents: read
@@ -8,15 +8,21 @@ jobs:
     timeout-minutes: 90
     steps:
       # checkout@v4 runs submodule foreach during credential cleanup even with submodules off.
-      - name: Fetch public Shield sources at the dispatched commit
+      - name: Fetch the standard TV source for the non-RPC package
         shell: bash
         run: |
           set -euo pipefail
+          # The default branch now targets RPC 8, which requires a separate SDK.
+          source_sha="$GITHUB_SHA"
+          if [[ "$GITHUB_REF" == "refs/heads/enhanced" ]]; then
+            source_sha=ad04e4ef528cdef97b904086549ab355dc5de359
+          fi
+          echo "Building standard TV commit $source_sha"
           git init -q
           git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
-          git fetch --no-tags --no-recurse-submodules --depth=1 origin "$GITHUB_SHA"
+          git fetch --no-tags --no-recurse-submodules --depth=1 origin "$source_sha"
           git -c submodule.recurse=false checkout --detach FETCH_HEAD
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$source_sha"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

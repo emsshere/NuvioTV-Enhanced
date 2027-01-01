@@ -1405,12 +1405,10 @@ private fun TabletSettingsScreen(
                         uiState = metaScreenSettingsUiState,
                     )
                     SettingsPage.Integrations -> {
-                        if (com.nuvio.app.DiscordTv.driver != null) {
-                            item(key = "shield-discord") {
-                                com.nuvio.app.DiscordTv.entry {
-                                    group.history[group.pageKey] = "Discord Rich Presence"
-                                    discordPane = true
-                                }
+                        item(key = "shield-discord") {
+                            com.nuvio.app.DiscordTv.entry {
+                                group.history[group.pageKey] = "Discord Rich Presence"
+                                discordPane = true
                             }
                         }
                         integrationsContent(

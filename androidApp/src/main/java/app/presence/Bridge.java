@@ -16,7 +16,7 @@ import java.util.Locale;
 
 // Called on the Android main looper. SDK callbacks use the session counter in presence.cpp.
 public final class Bridge implements DiscordDriver {
-    static final long APP = 0L; // Set your own Discord application ID locally.
+    static final long APP = 0L; // Replace locally with your application ID.
     private static native void restore(long app,long expected,byte[] token);
     private static native byte[] rotated();
     private static native long savedId();

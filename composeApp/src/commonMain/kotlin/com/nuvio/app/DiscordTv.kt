@@ -79,7 +79,6 @@ object DiscordTv {
     // A player created for a different profile must never be rebound to the new account.
     @Composable
     internal fun player(index: Int, sample: () -> TvVideo) {
-        if (driver == null) return
         val token = remember(index) { Any() }
         val origin = remember(token) { current() }
         val latest by rememberUpdatedState(sample)
@@ -101,7 +100,6 @@ object DiscordTv {
 
     @Composable
     internal fun entry(open: () -> Unit) {
-        if (driver == null) return
         SettingsSection(title = "Activity sharing", isTablet = true) {
             SettingsGroup(isTablet = true) {
                 SettingsNavigationRow(

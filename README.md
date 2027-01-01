@@ -2,7 +2,7 @@
 
 An unofficial Android TV port of [Nuvio Mobile Enhanced](https://github.com/luqmanfadlli/NuvioMobile-Enhanced) with remote controls, quick profile selection and optional Discord Rich Presence. Tested on NVIDIA Shield TV Pro (2019).
 
-[Releases](https://github.com/emsshere/NuvioTV-Enhanced/releases) · [What's new in RPC 8](./showcase/RPC-8.md) · [RPC source](https://github.com/emsshere/NuvioTV-Enhanced/tree/rpc/cinema-8) · [Report a bug](https://github.com/emsshere/NuvioTV-Enhanced/issues)
+[Releases](https://github.com/emsshere/NuvioTV-Enhanced/releases) · [What's new in RPC 8](./showcase/RPC-8.md) · [Build instructions](./RPC-SOURCE.md) · [Report a bug](https://github.com/emsshere/NuvioTV-Enhanced/issues)
 
 ![Nuvio TV home screen with the current episode, ratings and Continue Watching](./showcase/home.jpg)
 
@@ -30,7 +30,11 @@ Other profiles have their own settings. A profile with sharing disabled doesn't 
 
 Look for **RPC 8** under [Releases](https://github.com/emsshere/NuvioTV-Enhanced/releases). Choose the **arm64-v8a.apk** asset for Android TV 9 or newer with a 64-bit ARM operating system. Sideload it and open **Nuvio TV Enhanced RPC**. Bring your own sources.
 
-RPC 8 uses `com.emsshere.nuvio.tv.rpc` and installs alongside the standard TV edition. The standard APK and default source build omit Discord's runtime. Use the [RPC source branch](https://github.com/emsshere/NuvioTV-Enhanced/tree/rpc/cinema-8) for the integration. The in-app updater still shows an older testing message. Use GitHub Releases for updates.
+RPC 8 uses `com.emsshere.nuvio.tv.rpc` and installs alongside the standard TV edition. The in-app updater still shows an older testing message. Use [GitHub Releases](https://github.com/emsshere/NuvioTV-Enhanced/releases) for updates.
+
+## Source code
+
+The default branch includes the RPC 8 app and its Discord integration. [Build RPC 8](./RPC-SOURCE.md) with your own Discord registration and a separately obtained Social SDK. For a build without Discord, use the [standard TV source](https://github.com/emsshere/NuvioTV-Enhanced/tree/ad04e4ef528cdef97b904086549ab355dc5de359).
 
 ## Credits
 

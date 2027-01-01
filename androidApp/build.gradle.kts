@@ -67,12 +67,15 @@ android {
         }
     }
 
+    buildFeatures { prefab = true }
     defaultConfig {
-        applicationId = "com.emsshere.nuvio.tv"
-        minSdk = libs.versions.android.minSdk.get().toInt()
+        ndk { abiFilters.add("arm64-v8a") }
+        externalNativeBuild { cmake { arguments.add("-DANDROID_STL=c++_shared") } }
+        applicationId = "com.emsshere.nuvio.tv.rpc"
+        minSdk = 28
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = releaseAppVersionCode
-        versionName = releaseAppVersionName
+        versionCode = releaseAppVersionCode + 7
+        versionName = releaseAppVersionName + "-rpc.8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -134,7 +137,7 @@ android {
 
     splits {
         abi {
-            isEnable = buildsReleaseApks
+            isEnable = false
             reset()
             include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
             isUniversalApk = false
@@ -142,6 +145,10 @@ android {
     }
 
     buildTypes {
+        getByName("debug") {
+            signingConfig = null
+            isDebuggable = false
+        }
         getByName("release") {
             val minifyRelease = providers.gradleProperty("releaseMinifyEnabled")
                 .map(String::toBooleanStrict)
@@ -152,7 +159,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "../composeApp/proguard-rules.pro",
             )
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = null
             ndk {
                 debugSymbolLevel = "FULL"
             }
@@ -222,7 +229,7 @@ val rust = tasks.register<CargoNdkBuild>("buildRust") {
     workspace = native
     sources.from(fileTree(native) { exclude("target/**", "**/*.md") })
     crate = "aiostreams-native-android"
-    abis = listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+    abis = listOf("arm64-v8a")
     minSdk = libs.versions.android.minSdk.get().toInt()
     ndkVersion = androidComponents.sdkComponents.ndkDirectory.map { it.asFile.name }
     ndk = androidComponents.sdkComponents.ndkDirectory
@@ -231,7 +238,7 @@ val rust = tasks.register<CargoNdkBuild>("buildRust") {
 
 androidComponents {
     onVariants(selector().withBuildType("debug")) { variant ->
-        variant.applicationId.set("com.emsshere.nuvio.tv.debug")
+        variant.applicationId.set("com.emsshere.nuvio.tv.rpc")
     }
     onVariants { variant ->
         variant.sources.jniLibs?.addGeneratedSourceDirectory(rust, CargoNdkBuild::jniLibs)
@@ -268,6 +275,9 @@ baselineProfile {
 
 dependencies {
     implementation(project(":composeApp"))
+    implementation(files("discord_partner_sdk.aar"))
+    implementation("androidx.browser:browser:1.8.0")
+    implementation("androidx.activity:activity:1.10.1")
     implementation(libs.androidx.profileinstaller)
     baselineProfile(project(":baselineprofile"))
     implementation(libs.androidx.appcompat)
@@ -286,3 +296,4 @@ dependencies {
 extra["usenetSdkDirectory"] = androidComponents.sdkComponents.sdkDirectory.get().asFile.absolutePath
 extra["usenetNdkVersion"] = android.ndkVersion
 apply(from = rootProject.file("native/usenet/android.gradle.kts"))
+
