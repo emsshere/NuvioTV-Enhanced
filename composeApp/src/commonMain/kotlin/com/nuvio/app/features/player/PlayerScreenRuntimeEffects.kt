@@ -14,6 +14,9 @@ import com.nuvio.app.features.shuffle.EpisodeShuffleRepository
 import com.nuvio.app.features.shuffle.ShuffleSurface
 import com.nuvio.app.features.shuffle.watchedShuffleEpisodes
 import com.nuvio.app.features.shuffle.shuffleEpisodeProgress
+import com.nuvio.app.RailOption
+import com.nuvio.app.skipOption
+import com.nuvio.app.nextSeconds
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -628,7 +631,7 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
             !controlsVisible || shieldMenuOpen || modalOpen ||
             isScrubbingTimeline ||
             isTouchingTimeline ||
-            (!shield && !playbackSnapshot.isPlaying) ||
+            (if(shield) !shouldPlay else !playbackSnapshot.isPlaying) ||
             (playbackSnapshot.isLoading && (!shield || shouldPlay)) ||
             showParentalGuide ||
             showSpeedPanel ||
@@ -728,6 +731,32 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
 
 @Composable
 private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
+    val shieldUI=com.nuvio.app.LocalShieldNavigation.current
+    val design=com.nuvio.app.LocalShieldStyle.current.copy(lane=if(isLiveTvPlayback) 3 else if(isMoviePlayback) 1 else 2)
+    val nextMode=if(shieldUI) design[RailOption.NextMode] else 0
+    val autoNext=if(nextMode==0) playerSettingsUiState.streamAutoPlayNextEpisodeEnabled else nextMode==3
+    val skipEnabled=playerSettingsUiState.skipIntroEnabled || (shieldUI && listOf(RailOption.IntroMode,RailOption.RecapMode,RailOption.OutroMode,RailOption.CreditsMode).any { design[it]>=2 })
+    fun policy(type:String):Int {
+        val choice=if(shieldUI) design.skipOption(type)?.let { design[it] } ?: 0 else 0
+        return if(choice==0 && !playerSettingsUiState.skipIntroEnabled) 1 else choice
+    }
+    LaunchedEffect(activePlaybackKey,nextEpisodeInfo?.videoId,shieldNextSeconds,shouldPlay,playbackSnapshot.isEnded,
+        showNextEpisodeCard,stillWatchingCountdown,autoNext,isPartyControlLocked,sleepTimer,hasInteractiveOverlay) {
+        val seconds=shieldNextSeconds ?: return@LaunchedEffect
+        if(!shieldUI || !autoNext || nextEpisodeInfo?.hasAired!=true || !showNextEpisodeCard ||
+            nextEpisodeCardDismissed || isPartyControlLocked || sleepTimer==PlayerSleepTimer.EndOfEpisode) {
+            shieldNextSeconds=null
+            return@LaunchedEffect
+        }
+        if(stillWatchingCountdown!=null || (!shouldPlay && !playbackSnapshot.isEnded) || hasInteractiveOverlay) return@LaunchedEffect
+        delay(1000L)
+        if(shieldNextSeconds!=seconds || !showNextEpisodeCard || nextEpisodeCardDismissed || isPartyControlLocked) return@LaunchedEffect
+        if(seconds>1) shieldNextSeconds=seconds-1
+        else {
+            shieldNextSeconds=null
+            if(!partyBlocksControl()) playNextEpisode(automatic=true)
+        }
+    }
     val networkCondition = rememberNetworkCondition()
     val shuffleProfile by remember {
         EpisodeShuffleRepository.ensureLoaded()
@@ -774,7 +803,7 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
 
     LaunchedEffect(
         activeVideoId, parentMetaId, parentMetaType, contentType, activeSeasonNumber, activeEpisodeNumber,
-        playerSettingsUiState.skipIntroEnabled, networkCondition,
+        skipEnabled, networkCondition,
     ) {
         skipIntervals = emptyList()
         contentEndIntervals = emptyList()
@@ -786,6 +815,7 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         skipIntervalDismissed = false
         showNextEpisodeCard = false
         nextEpisodeCardDismissed = false
+        shieldNextSeconds=null
         cancelNextEpisodeAutoPlay()
 
         val season = activeSeasonNumber
@@ -800,7 +830,7 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
             contentEndIntervals = resolveCreditsMarkerIntervals(isMovie = isMovie, vid = vid)
         }
 
-        if (!playerSettingsUiState.skipIntroEnabled) return@LaunchedEffect
+        if (!skipEnabled) return@LaunchedEffect
         if (isMovie) {
             val api = SkipIntroRepository.getMovieSkipIntervals(parentMetaId, vid)
             apiSkipIntervals = api
@@ -858,6 +888,7 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         val offsetSeconds = playerSettingsUiState.skipIntroOffsetSeconds
         val durationMs = playbackSnapshot.durationMs
         val eligible = skipIntervals.mapNotNull { interval ->
+            if (policy(interval.type)==1) return@mapNotNull null
             if (!interval.isEligibleForSkipButton(positionSec, offsetSeconds)) return@mapNotNull null
             val action = interval.internalSkipAction(skipIntervals, durationMs) ?: return@mapNotNull null
             interval to action
@@ -877,6 +908,7 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
                 // starts within 2s (chapter replacing API with a slightly later start).
                 val posSec = playbackSnapshot.positionMs / 1000.0
                 val nearby = skipIntervals.firstOrNull {
+                    policy(it.type)!=1 &&
                     segmentCategory(it.type) == segmentCategory(activeSkipInterval?.type ?: "") &&
                         posSec < it.startTime &&
                         it.startTime - posSec <= 2.0
@@ -892,12 +924,16 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         val controller = playerController
         val autoSkip = if (controller != null &&
             isControllerOnActivePlayback() &&
-            playerSettingsUiState.skipIntroEnabled && playbackSnapshot.isPlaying &&
+            skipEnabled && playbackSnapshot.isPlaying &&
             !isScrubbingTimeline && initialSeekApplied && !isPartyControlLocked
         ) {
             eligible.filter { (interval, _) ->
                 positionSec >= maxOf(interval.startTime, interval.skipButtonStartTime(offsetSeconds)) &&
-                    interval.shouldAutoSkip(playerSettingsUiState.autoSkipSegmentTypes) &&
+                    (when(policy(interval.type)) {
+                        3 -> interval.endTime.isFinite() && interval.startTime>=0 && interval.endTime>interval.startTime
+                        2,1 -> false
+                        else -> interval.shouldAutoSkip(playerSettingsUiState.autoSkipSegmentTypes)
+                    }) &&
                     interval !in autoSkippedIntervals
             }.maxByOrNull { (_, action) -> action.targetMs }
         } else {
@@ -986,8 +1022,8 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
     }
 
     LaunchedEffect(playbackSnapshot.isEnded) {
-        if (playbackSnapshot.isEnded && nextEpisodeCardDismissed &&
-            playerSettingsUiState.streamAutoPlayNextEpisodeEnabled &&
+        if (!shieldUI && playbackSnapshot.isEnded && nextEpisodeCardDismissed &&
+            autoNext &&
             nextEpisodeInfo?.hasAired == true
         ) {
             nextEpisodeCardDismissed = false
@@ -1006,19 +1042,19 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         playerSettingsUiState.nextEpisodeThresholdMode,
         playerSettingsUiState.nextEpisodeThresholdPercent,
         playerSettingsUiState.nextEpisodeThresholdMinutesBeforeEnd,
-        playerSettingsUiState.streamAutoPlayNextEpisodeEnabled,
+        autoNext,
         nextEpisodeCardDismissed,
     ) {
-        val shouldShow = nextEpisodeInfo != null && !nextEpisodeCardDismissed && !playbackSnapshot.discExtraPlaying &&
+        val shouldShow = nextMode!=1 && nextEpisodeInfo != null && !nextEpisodeCardDismissed && !playbackSnapshot.discExtraPlaying &&
             isAtNextEpisodeThreshold()
         if (nextEpisodeAutoPlayAutomatic &&
-            (!shouldShow || !playerSettingsUiState.streamAutoPlayNextEpisodeEnabled)
+            (!shouldShow || !autoNext)
         ) {
             cancelNextEpisodeAutoPlay()
         }
         if (shouldShow && !showNextEpisodeCard) {
             showNextEpisodeCard = true
-            val autoPlayNextEpisode = playerSettingsUiState.streamAutoPlayNextEpisodeEnabled
+            val autoPlayNextEpisode = autoNext
             val nextEpisodeHasAired = nextEpisodeInfo?.hasAired == true
             when {
                 // Only the party host advances episodes, so guests get neither autoplay nor the prompt.
@@ -1031,9 +1067,13 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
                     consecutiveAutoPlayCount = consecutiveAutoPlayCount,
                     threshold = playerSettingsUiState.stillWatchingEpisodeThreshold,
                 ) -> enterStillWatchingPrompt()
-                autoPlayNextEpisode && nextEpisodeHasAired -> playNextEpisode(automatic = true)
+                autoPlayNextEpisode && nextEpisodeHasAired -> {
+                    if(shieldUI) shieldNextSeconds=design.nextSeconds()
+                    else playNextEpisode(automatic = true)
+                }
             }
         } else if (!shouldShow && (stillWatchingCountdown == null || nextEpisodeInfo == null)) {
+            shieldNextSeconds=null
             showNextEpisodeCard = false
             cancelStillWatchingPrompt()
         }

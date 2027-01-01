@@ -82,11 +82,14 @@ fun DetailMetaInfo(
             .animateContentSize(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        val design=com.nuvio.app.LocalShieldStyle.current
+        val scores=design[com.nuvio.app.RailOption.DetailScores]==0
+        val credits=design[com.nuvio.app.RailOption.DetailCredits]==0
         val releaseLine = formatMetaReleaseLineForDetails(meta)
         val runtimeText = formatRuntimeForDisplay(meta.runtime)
         val ageBadge = meta.ageRating?.trim()?.takeIf { it.isNotBlank() }
         val validImdbRating = meta.imdbRating
-            ?.takeIf { showOverallRatings && !isMdbListActive }
+            ?.takeIf { scores && showOverallRatings && !isMdbListActive }
             ?.toDoubleOrNull()
             ?.takeIf { it > 0.0 }
             ?.let(::formatOneDecimal)
@@ -139,7 +142,7 @@ fun DetailMetaInfo(
         }
 
         AnimatedVisibility(
-            visible = isMdbListActive && meta.externalRatings.isNotEmpty(),
+            visible = scores && isMdbListActive && meta.externalRatings.isNotEmpty(),
             enter = fadeIn() + expandVertically(),
             exit = fadeOut() + shrinkVertically(),
         ) {
@@ -150,14 +153,14 @@ fun DetailMetaInfo(
             )
         }
 
-        if (meta.director.isNotEmpty()) {
+        if (credits && meta.director.isNotEmpty()) {
             MetaLabelValueRow(
                 label = stringResource(Res.string.details_director),
                 value = meta.director.joinToString(", "),
             )
         }
 
-        if (meta.writer.isNotEmpty()) {
+        if (credits && meta.writer.isNotEmpty()) {
             MetaLabelValueRow(
                 label = stringResource(Res.string.details_writer),
                 value = meta.writer.joinToString(", "),

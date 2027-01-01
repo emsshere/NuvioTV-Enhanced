@@ -687,7 +687,8 @@ fun LibraryScreen(
             val density = LocalDensity.current
             val windowShortSide = with(density) { minOf(windowSize.width, windowSize.height).toDp() }
             val isLandscape = maxWidth > maxHeight
-            val gridColumns = remember(isLandscape, windowShortSide) {
+            val savedGrid=com.nuvio.app.LocalShieldStyle.current[com.nuvio.app.RailOption.LibraryGrid]
+            val gridColumns = if(savedGrid>0) savedGrid+3 else remember(isLandscape, windowShortSide) {
                 libraryGridColumnCount(
                     isLandscape = isLandscape,
                     isTablet = windowShortSide >= 600.dp,

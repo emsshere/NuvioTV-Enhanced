@@ -255,7 +255,8 @@ fun SearchScreen(
     BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
     ) {
-        val discoverColumns = rememberPosterGridColumnCount(maxWidth)
+        val design=com.nuvio.app.LocalShieldStyle.current
+        val discoverColumns = if(design[com.nuvio.app.RailOption.SearchGrid]>0) design[com.nuvio.app.RailOption.SearchGrid]+3 else rememberPosterGridColumnCount(maxWidth)
         val homeSectionPadding = remember(maxWidth) {
             homeSectionHorizontalPaddingForWidth(maxWidth.value)
         }
@@ -355,7 +356,7 @@ fun SearchScreen(
                 modifier = Modifier.weight(1f),
             ) {
                 if (query.isBlank()) {
-                    if (isSearchFocused && recentSearches.isNotEmpty()) {
+                    if (design[com.nuvio.app.RailOption.History]==0 && isSearchFocused && recentSearches.isNotEmpty()) {
                         item(key = "recent_searches") {
                             SearchRecentSection(
                                 recentSearches = recentSearches,

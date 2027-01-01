@@ -50,14 +50,14 @@ internal enum class RailOption(val title: String, vararg val values: String) {
     Popup("Dialog corners","Theme","Square","Soft","Round"),
     PopupWidth("Dialog width","Standard","Narrow","Wide"),
     PopupBorder("Dialog outline","Accent","Subtle","Bold","None"),
-    Player("Player preset","Nuvio Original","Cinematic","Liquid Glass","Minimal","AMOLED","Floating","Classic","Custom"),
+    Player("Player preset","Nuvio Cinema","Cinematic","Liquid Glass","Minimal","AMOLED","Floating","Nuvio Classic","Custom","Netflix","Legacy"),
     PlayerTint("Controls accent","Theme","Ice","Mint","Lilac","Gold","Coral","White"),
     Title("Title size","Original","Small","Large","Hidden"),
     Surface("Panel","Preset","Glass","Black","Clear"),
     Buttons("Button shape","Preset","Pill","Rounded","Square"),
     ControlSize("Button size","Medium","Compact","Large"),
     Gap("Button spacing","Standard","Tight","Wide"),
-    Count("Visible controls","5","3","4"),
+    Count("Visible controls","Auto","3","4","5","8"),
     Bar("Progress height","Standard","Thin","Thick","Extra thick"),
     Round("Progress corners","Round","Square"),
     Ink("Progress color","Preset","Accent","White","Mint","Gold"),
@@ -72,8 +72,81 @@ internal enum class RailOption(val title: String, vararg val values: String) {
     NextShape("Next episode corners","Standard","Square","Pill"),
     NextOpacity("Next episode panel","Standard","Dark","Light"),
     SkipShape("Skip button corners","Standard","Square","Round"),
+    LabelsMode("Controls","Icons","Icons and text","Text","Label on focus","Floating circles","Glass icons"),
+    GlassTint("Glass opacity","Medium","Light","Deep"),
+    HoldSpeed("Hold to seek","Accelerate","Constant","Fast"),
+    ThumbSize("Seek thumbnail","Medium","Small","Large","Time only"),
+    ThumbPlace("Preview anchor","Follow position","Center","Left","Right"),
+    ThumbCorner("Thumbnail corners","Soft","Square","Round"),
+    ThumbBorder("Thumbnail border","Accent","White","None"),
+    IntroMode("Skip intro","Player setting","Off","Ask","Automatic"),
+    RecapMode("Skip recap","Player setting","Off","Ask","Automatic"),
+    OutroMode("Skip outro","Player setting","Off","Ask","Automatic"),
+    CreditsMode("Movie credits","Player setting","Off","Ask","Automatic"),
+    NextMode("Next episode","Player setting","Off","Ask","Automatic"),
+    NextLook("Up next style","Cinematic","Compact","Netflix","Glass","Minimal"),
+    NextPlace("Up next position","Bottom right","Bottom left","Top right","Top left"),
+    NextTimer("Autoplay countdown","10 seconds","5 seconds","15 seconds","30 seconds"),
+    NextArt("Episode art","Show","Hide","Blur"),
+    NextInfo("Episode description","Show","Hide"),
+    SkipPlace("Skip position","Bottom right","Bottom left","Top right","Top left"),
+    SkipLook("Skip button","Icon and text","Icon","Text","Glass"),
+    SkipTime("Prompt duration","Entire segment","5 seconds","10 seconds","20 seconds"),
+    SkipSize("Skip size","Standard","Small","Large"),
+    SkipOpacity("Skip opacity","Solid","Medium","Light"),
+    PauseMode("Pause information","Player setting","On","Off"),
+    PauseHeading("You're watching","Show","Hide"),
+    PauseLogo("Artwork","Logo","Title","Hidden"),
+    PauseEpisode("Episode line","Show","Hide"),
+    PauseDetails("Description","Show","Hide"),
+    PauseCast("Cast","Show","Hide"),
+    PauseGenres("Genres","Show","Hide"),
+    PauseRating("Rating","Show","Hide"),
+    PauseYear("Year","Show","Hide"),
+    PauseClock("Clock","Show","Hide"),
+    PauseTime("Remaining time","Show","Hide"),
+    PauseEnd("Finishes at","Show","Hide"),
+    PauseSide("Position","Left","Center","Right"),
+    PauseOrder("Order","Title first","Episode first","Cast before description"),
+    PauseSize("Text size","Medium","Small","Large"),
+    LogoSize("Logo size","Medium","Small","Large"),
+    PauseDim("Shade","Medium","Light","Dark","Black"),
+    PauseLayer("Background","Side gradient","Bottom gradient","Glass","Clear"),
+    PauseDelay("Show after","Immediately","1 second","3 seconds","5 seconds"),
+    PauseBar("Paused controls","Visible","On navigation"),
+    SearchGrid("Discover columns","Automatic","4","5","6","7"),
+    History("Recent searches","Show","Hide"),
+    LibraryGrid("Library columns","Automatic","4","5","6","7"),
+    DetailScores("Detail ratings","Show","Hide"),
+    DetailCredits("Directors and writers","Show","Hide"),
+    StreamShape("Stream corners","Soft","Square","Round"),
+    StreamDensity("Stream spacing","Normal","Compact","Roomy"),
+    Fade("Player transitions","Smooth","Instant","Slow"),
+    Action0("Play / Pause","Default","Compact","Large","Glass","Circle","With label"),
+    Action1("Rewind","Default","Compact","Large","Glass","Circle","With label"),
+    Action2("Forward","Default","Compact","Large","Glass","Circle","With label"),
+    Action3("Next","Default","Compact","Large","Glass","Circle","With label"),
+    Action4("Channels","Default","Compact","Large","Glass","Circle","With label"),
+    Action5("Match details","Default","Compact","Large","Glass","Circle","With label"),
+    Action6("Speed","Default","Compact","Large","Glass","Circle","With label"),
+    Action7("Picture","Default","Compact","Large","Glass","Circle","With label"),
+    Action8("Subtitles","Default","Compact","Large","Glass","Circle","With label"),
+    Action9("Chapters","Default","Compact","Large","Glass","Circle","With label"),
+    Action10("Audio","Default","Compact","Large","Glass","Circle","With label"),
+    Action11("Quality","Default","Compact","Large","Glass","Circle","With label"),
+    Action12("Sources","Default","Compact","Large","Glass","Circle","With label"),
+    Action13("Episodes","Default","Compact","Large","Glass","Circle","With label"),
+    Action14("Rate","Default","Compact","Large","Glass","Circle","With label"),
+    Action15("External player","Default","Compact","Large","Glass","Circle","With label"),
+    Action16("Playback information","Default","Compact","Large","Glass","Circle","With label"),
+    Action17("Switch engine","Default","Compact","Large","Glass","Circle","With label"),
+    Action18("Video enhancements","Default","Compact","Large","Glass","Circle","With label"),
+    Action19("Timer","Default","Compact","Large","Glass","Circle","With label"),
+    Action20("Submit intro","Default","Compact","Large","Glass","Circle","With label"),
+    Action21("More","Default","Compact","Large","Glass","Circle","With label"),
+    Action22("Exit","Default","Compact","Large","Glass","Circle","With label"),
     ;
-    val player get() = ordinal >= Player.ordinal && this!=SkipShape
+    val player get() = (ordinal in Player.ordinal..PauseBar.ordinal && this!=SkipShape) || ordinal>=Action0.ordinal
 }
 
 internal data class ShieldStyle(
@@ -96,7 +169,7 @@ internal data class ShieldStyle(
         val safe=label.filter { it!='|' && it!=',' && !it.isISOControl() }.take(18)
         return copy(names=if(safe.isBlank()) names-field.ordinal else names+(field.ordinal to safe))
     }
-    fun originalPlayer()=RailOption.entries.none { it.player && this[it]!=0 }
+    fun originalPlayer()=this[RailOption.Player]==9
     fun encode() = "v2|" + indices.entries.sortedBy { it.key }.joinToString(",") { "${it.key}:${it.value}" } + "|" + stars.sorted().joinToString(",") +
         "|" + names.entries.sortedBy { it.key }.joinToString(",") { "${it.key}:${it.value}" }
     fun startTab() = when(this[RailOption.Startup]) {
@@ -164,4 +237,27 @@ internal fun ShieldStyleHost(read: (Int) -> String?, write: (Int,String) -> Unit
     var style by remember(id) { mutableStateOf(ShieldStyle.decode(read(id))) }
     val update: (ShieldStyle) -> Unit = remember(id) { { next -> style = next.copy(lane=0); write(id,next.encode()) } }
     CompositionLocalProvider(LocalShieldStyle provides style, LocalUpdateShieldStyle provides update, content = content)
+}
+
+internal val LocalCinemaClock=staticCompositionLocalOf<(Long)->String> { { "" } }
+internal fun ShieldStyle.fadeMs()=listOf(160,0,320)[this[RailOption.Fade]]
+internal fun ShieldStyle.nextSeconds()=listOf(10,5,15,30)[this[RailOption.NextTimer]]
+internal fun ShieldStyle.skipOption(type:String) = when(com.nuvio.app.features.player.skip.AutoSkipSegmentType.fromSkipIntervalType(type)) {
+    com.nuvio.app.features.player.skip.AutoSkipSegmentType.INTRO -> RailOption.IntroMode
+    com.nuvio.app.features.player.skip.AutoSkipSegmentType.RECAP -> RailOption.RecapMode
+    com.nuvio.app.features.player.skip.AutoSkipSegmentType.OUTRO -> RailOption.OutroMode
+    com.nuvio.app.features.player.skip.AutoSkipSegmentType.MOVIE_CREDITS -> RailOption.CreditsMode
+    else -> null
+}
+
+private val actionOptions by lazy { RailOption.entries.drop(RailOption.Action0.ordinal).associateBy { it.title } }
+internal fun ShieldStyle.buttonVariant(action:String):Int {
+    val name=when {
+        action=="Play" || action=="Pause" -> "Play / Pause"
+        action.startsWith("−") -> "Rewind"
+        action.startsWith("+") -> "Forward"
+        else -> action
+    }
+    val option=actionOptions[name] ?: return 0
+    return this[option]
 }

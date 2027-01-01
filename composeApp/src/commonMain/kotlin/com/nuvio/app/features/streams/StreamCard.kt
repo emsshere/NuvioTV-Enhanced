@@ -89,7 +89,9 @@ internal fun StreamCard(
     val partyLabel = if (isCurrent) null else LocalStreamHighlight.current(stream)
     val lastUsed = (!isCurrent || showLastUsedWhenCurrent) && LocalLastUsedStream.current(stream)
     val tv = com.nuvio.app.LocalSourceToolbar.current
-    val cardShape = RoundedCornerShape(12.dp)
+    val design=com.nuvio.app.LocalShieldStyle.current
+    val densityKey=design[com.nuvio.app.RailOption.StreamDensity]
+    val cardShape = RoundedCornerShape(listOf(12,0,24)[design[com.nuvio.app.RailOption.StreamShape]].dp)
     val badgeImages = stream.badges.filter { it.imageURL.isNotBlank() }
     val labelBadges = stream.badges.filter { it.isLabelBadge() }
     val hasBadges = badgeImages.isNotEmpty() || labelBadges.isNotEmpty() ||
@@ -97,7 +99,7 @@ internal fun StreamCard(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = if (tv) 82.dp else 68.dp)
+            .heightIn(min = if (tv) listOf(82,64,98)[densityKey].dp else 68.dp)
             .shadow(
                 elevation = if (tv) 0.dp else 2.dp,
                 shape = cardShape,
@@ -140,7 +142,7 @@ internal fun StreamCard(
                 onClick = onClick,
                 onLongClick = onLongClick,
             )
-            .padding(horizontal = if (tv) 18.dp else 14.dp, vertical = if (tv) 10.dp else 14.dp),
+            .padding(horizontal = if (tv) 18.dp else 14.dp, vertical = if (tv) listOf(10,5,16)[densityKey].dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (tv && enabled) {

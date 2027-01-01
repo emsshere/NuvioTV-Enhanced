@@ -917,6 +917,7 @@ private fun BoxScope.RenderPlaybackOverlays(
     folded: Boolean,
 ) {
     runtime.run {
+        val cinema=com.nuvio.app.LocalShieldNavigation.current
         val overlaySnapshot = if (playerControlsLocked && lockedOverlayVisible) {
             playbackSnapshot
         } else {
@@ -973,7 +974,7 @@ private fun BoxScope.RenderPlaybackOverlays(
         renderedGestureFeedback = renderedGestureFeedback,
         initialLoadCompleted = initialLoadCompleted,
         pausedOverlayVisible = pausedOverlayVisible,
-        activeSkipInterval = activeSkipInterval,
+        activeSkipInterval = if(cinema) null else activeSkipInterval,
         skipsToPostCredits = activeSkipInterval?.internalSkipAction(skipIntervals, snapshotDurationMs)?.skipsToPostCredits == true,
         skipIntervalDismissed = skipIntervalDismissed,
         controlsVisible = controlsVisible,
@@ -1011,7 +1012,7 @@ private fun BoxScope.RenderPlaybackOverlays(
         overlayBottomPadding = overlayBottomPadding,
         isSeries = isSeries,
         nextEpisodeInfo = nextEpisodeInfo,
-        showNextEpisodeCard = showNextEpisodeCard,
+        showNextEpisodeCard = showNextEpisodeCard && (!cinema || stillWatchingCountdown!=null || nextEpisodeInfo?.hasAired!=true),
         nextEpisodeAutoPlaySearching = nextEpisodeAutoPlaySearching,
         nextEpisodeAutoPlaySourceName = nextEpisodeAutoPlaySourceName,
         nextEpisodeAutoPlayCountdown = nextEpisodeAutoPlayCountdown,

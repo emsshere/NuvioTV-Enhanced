@@ -550,7 +550,7 @@ private fun ShieldSettingsScreen(
     var studio by remember { mutableStateOf<Int?>(null) }
     val launchDesigner: (Int) -> Unit = { studio = it }
     val stage = studio
-    if (stage != null && paneActive) StudioEditor(stage) { studio = null }
+
 
     var discordPane by remember(page) { mutableStateOf(false) }
     val buttons = remember { SettingsCategory.entries.map { androidx.compose.ui.focus.FocusRequester() } }
@@ -596,6 +596,11 @@ private fun ShieldSettingsScreen(
         selectedCategory = page.category.name
         onPageChange(page)
     }
+
+    if(stage!=null && paneActive) StudioEditor(stage,openPage={ target ->
+        studio=null
+        openInlinePage(target)
+    }) { studio=null }
 
     val saveableStateHolder = rememberSaveableStateHolder()
 
@@ -665,20 +670,6 @@ private fun ShieldSettingsScreen(
             if (page == SettingsPage.WhatsNew) {
                 WhatsNewSettingsScreen(onBack = onNavigateBack)
             } else {
-            var settingsSearchQuery by rememberSaveable { mutableStateOf("") }
-            fun openSearchTarget(target: SettingsSearchTarget) {
-                when (target) {
-                    is SettingsSearchTarget.Page -> {
-                        if (target.page.isEnabledByPolicy()) {
-                            openInlinePage(target.page)
-                        }
-                    }
-                    SettingsSearchTarget.Collections -> onCollectionsClick()
-                    SettingsSearchTarget.SwitchProfile -> onSwitchProfile?.invoke()
-                    SettingsSearchTarget.CheckForUpdates -> checkUpdate?.invoke()
-                }
-            }
-
             val listState = rememberLazyListState()
             ScreenActivityEffect(listState) { screenActive ->
                 if (!screenActive) listState.stopScroll()
@@ -714,45 +705,16 @@ private fun ShieldSettingsScreen(
             ) {
                 when (page) {
                     SettingsPage.Root -> {
-                        item(key="studio") {
-                            val section = when(activeCategory) {
-                                SettingsCategory.Look -> 0
-                                SettingsCategory.Watch -> 4
-                                SettingsCategory.System -> 8
-                                else -> 3
+                        if(activeCategory==SettingsCategory.Look) {
+                            item(key="studio") {
+                                SettingsNavigationRow(title="Design Studio",
+                                    description="Customize your nuvio Your way and love it.",
+                                    isTablet=true,onClick={ launchDesigner(12) })
                             }
-                            SettingsNavigationRow(
-                                title = when(section) {
-                                    0 -> "Navigation designer"
-                                    4 -> "Player designer"
-                                    8 -> "Backup & restore"
-                                    else -> "Design studio"
-                                },
-                                description = "Live previews, presets and backups",
-                                isTablet = true, onClick = { launchDesigner(section) },
-                            )
-                        }
-                        settingsSearchRootContent(
-                            query = settingsSearchQuery,
-                            entries = {
-                                settingsSearchEntries(
-                                    isTablet = true,
-                                    pluginsEnabled = AppFeaturePolicy.pluginsEnabled,
-                                    supportersContributorsPageEnabled = AppFeaturePolicy.supportersContributorsPageEnabled,
-                                    accountDeletionEnabled = AppFeaturePolicy.accountDeletionEnabled,
-                                    personalMediaAddonCopyEnabled = AppFeaturePolicy.personalMediaAddonCopyEnabled,
-                                    liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
-                                    switchProfileAvailable = onSwitchProfile != null,
-                                    checkForUpdatesAvailable = onCheckForUpdatesClick != null,
-                                )
-                            },
-                            isTablet = true,
-                            showSearchField = true,
-                            animateSearchField = false,
-                            onQueryChange = { settingsSearchQuery = it },
-                            onTargetClick = { openSearchTarget(it) },
-                        )
-                        if (settingsSearchQuery.isBlank()) {
+                        } else {
+                            if(activeCategory==SettingsCategory.System) item(key="backup") {
+                                SettingsNavigationRow(title="Backup & restore",description="Save or restore this profile",isTablet=true,onClick={ launchDesigner(8) })
+                            }
                             settingsRootContent(
                                 isTablet = true,
                                 onPageClick = ::openInlinePage,

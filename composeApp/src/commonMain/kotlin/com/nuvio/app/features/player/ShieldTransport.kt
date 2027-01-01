@@ -1,7 +1,6 @@
 package com.nuvio.app.features.player
 
-import com.nuvio.app.RailOption
-import com.nuvio.app.LocalShieldStyle
+import com.nuvio.app.*
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
@@ -31,6 +31,7 @@ import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.features.player.skip.internalSkipAction
 
 internal class ShieldKeyDispatcher {
+    var repeat = 0
     var handler: ((Key) -> Boolean)? = null
     var media: ((String) -> Boolean)? = null
 }
@@ -56,7 +57,7 @@ internal fun PlayerScreenRuntime.BindShieldRemote(remote: ShieldTransport, enabl
                 true
             } else if (!enabled.value || errorMessage != null || showPartyPanel || isMiniPresentation) false
             else {
-                navigate(remote, key, key == Key.DirectionCenter)
+                navigate(remote, key, key == Key.DirectionCenter, dispatcher.repeat)
                 true
             }
         }
@@ -68,6 +69,8 @@ internal fun PlayerScreenRuntime.BindShieldRemote(remote: ShieldTransport, enabl
             else {
                 showParentalGuide = false
                 if (remote.menu.isNotEmpty()) remote.close(this@BindShieldRemote)
+                remote.toolbar=false
+                remote.prompt=false
                 remote.button = 0
                 remote.leaveTimeline()
                 when (action) {
@@ -101,6 +104,12 @@ internal class ShieldTransport(val commitSeek: State<(Long) -> Unit>) {
     }
     var menu by mutableStateOf("")
     var index by mutableStateOf(0)
+    var toolbar by mutableStateOf(false)
+    var prompt by mutableStateOf(false)
+    var choice by mutableStateOf(0)
+    var quick by mutableStateOf<Long?>(null)
+    var quickTick by mutableStateOf(0)
+    var speed=0
     var centerDown = false
     var ratingAllowed = false
 
@@ -116,12 +125,12 @@ private class Choice(val text: String, val run: () -> Unit)
 
 private fun PlayerScreenRuntime.buttons(canRate: Boolean): List<String> = buildList {
     val layout = playerSettingsUiState.toolbarLayout
-    add(if (playbackSnapshot.isPlaying) "Pause" else "Play")
+    add(if (shouldPlay) "Pause" else "Play")
     if (playerSettingsUiState.showSkipButtons && !isLiveTvPlayback) {
         add("−${playerSettingsUiState.skipBackwardSeconds}s")
         add("+${playerSettingsUiState.skipForwardSeconds}s")
     }
-    if (!skipIntervalDismissed && activeSkipInterval?.internalSkipAction(skipIntervals, playbackSnapshot.durationMs) != null) {
+    if (canSkip()) {
         add("Skip segment")
     }
     if (layout.entries == PlayerToolbarLayout.Default.entries) {
@@ -295,18 +304,101 @@ internal fun Modifier.shieldRemote(
     true
 }.focusable()
 
-private fun PlayerScreenRuntime.navigate(remote: ShieldTransport, key: Key, center: Boolean) {
+private fun PlayerScreenRuntime.skipCurrent() {
+    if(isPartyControlLocked || skipIntervalDismissed) return
+    val duration=playbackSnapshot.durationMs
+    val interval=activeSkipInterval ?: return
+    val target=interval.internalSkipAction(skipIntervals,duration)?.targetMs ?: return
+    if(target<=playbackSnapshot.positionMs || duration<=0) return
+    val clipped=target.coerceAtMost(duration-1)
+    val controller=playerController ?: return
+    controller.seekTo(clipped)
+    scheduleProgressSyncAfterSeek(clipped)
+    publishPartyPlayback(positionMs=clipped)
+    autoSkippedIntervals.add(interval)
+    skipIntervalDismissed=true
+}
+private fun PlayerScreenRuntime.canNext()=showNextEpisodeCard && !nextEpisodeCardDismissed &&
+    nextEpisodeInfo?.hasAired==true && !isPartyControlLocked && stillWatchingCountdown==null
+
+private fun PlayerScreenRuntime.canSkip()=!skipIntervalDismissed && !isPartyControlLocked &&
+    activeSkipInterval?.internalSkipAction(skipIntervals,playbackSnapshot.durationMs)!=null
+
+private fun PlayerScreenRuntime.dismissNext() {
+    shieldNextSeconds=null
+    cancelNextEpisodeAutoPlay()
+    nextEpisodeCardDismissed=true
+    showNextEpisodeCard=false
+}
+
+private fun PlayerScreenRuntime.navigate(remote: ShieldTransport, key: Key, center: Boolean, repeats:Int=0) {
     if (stillWatchingCountdown != null) {
         if (center && !partyBlocksControl()) onStillWatchingContinue()
         return
     }
     controlsActivityTick++
-    // Up opens the controls on the first press, including during a paused frame.
-    if (!controlsVisible) {
-        remote.button = 0
+    val left=key==Key.DirectionLeft
+    val right=key==Key.DirectionRight
+    if(!controlsVisible) {
+        remote.toolbar=false
         remote.leaveTimeline()
-        controlsVisible = true
+        remote.button=0
+    }
+    if(remote.prompt && (canNext() || canSkip())) {
+        when {
+            left || right -> remote.choice=if(right) 1 else 0
+            center -> {
+                remote.prompt=false
+                if(canNext()) {
+                    if(remote.choice==1) dismissNext()
+                    else if(!partyBlocksControl()) {
+                        dismissNext()
+                        playNextEpisode()
+                    }
+                } else skipCurrent()
+            }
+            else -> remote.prompt=false
+        }
         return
+    }
+    if(!remote.timeline && remote.menu.isEmpty()) {
+        if(remote.quick!=null && !left && !right) remote.quick=null
+        if(key==Key.DirectionUp && (canNext() || canSkip()) && (!remote.toolbar || remote.button==0)) {
+            remote.prompt=true; remote.choice=0; remote.quick=null
+            return
+        }
+        if(shouldPlay && !remote.toolbar) {
+            if((left || right) && !isLiveTvPlayback && playbackSnapshot.durationMs>0) {
+                if(partyBlocksControl()) return
+                if(repeats>0 && repeats%3!=0) return
+                val factor=when {
+                    remote.speed==1 || repeats<6 -> 1
+                    remote.speed==2 || repeats>=18 -> 5
+                    else -> 2
+                }
+                val step=if(right) skipStepMs(PlayerSeekDirection.Forward) else -skipStepMs(PlayerSeekDirection.Backward)
+                val to=((remote.quick ?: playbackSnapshot.positionMs)+step*factor).coerceIn(0L,playbackSnapshot.durationMs-1)
+                remote.quick=to
+                remote.quickTick++
+                remote.commitSeek.value(to)
+                controlsVisible=true
+                return
+            }
+            remote.quick=null
+            remote.button=0
+            controlsVisible=true
+            if(center) {
+                setPlaybackPlaying(false)
+                remote.toolbar=false
+            } else remote.toolbar=true
+            return
+        }
+        if(!controlsVisible && center) {
+            setPlaybackPlaying(true)
+            return
+        }
+        controlsVisible=true
+        remote.toolbar=true
     }
     if (remote.menu.isNotEmpty()) {
         val choices = options(remote.menu, remote.ratingAllowed)
@@ -353,21 +445,13 @@ private fun PlayerScreenRuntime.navigate(remote: ShieldTransport, key: Key, cent
         key == Key.DirectionLeft -> remote.button = (current - 1).coerceAtLeast(0)
         key == Key.DirectionRight -> remote.button = (current + 1).coerceAtMost(actions.lastIndex)
         center -> when (val action = actions[current]) {
-            "Play", "Pause" -> togglePlayback()
-            "Exit" -> exitPlayer()
-            "Skip segment" -> {
-                val duration = playbackSnapshot.durationMs
-                activeSkipInterval?.internalSkipAction(skipIntervals, duration)?.let {
-                    val requested = if (duration > 0) it.targetMs.coerceAtMost(duration - 1) else it.targetMs
-                    val target = if (isPartyControlLocked) ownSeekTarget(requested) else requested
-                    if (target != null) {
-                        playerController?.seekTo(target)
-                        scheduleProgressSyncAfterSeek(target)
-                        publishPartyPlayback(positionMs = target)
-                        skipIntervalDismissed = true
-                    }
-                }
+            "Play", "Pause" -> {
+                setPlaybackPlaying(!shouldPlay)
+                remote.toolbar=false
+                remote.button=0
             }
+            "Exit" -> exitPlayer()
+            "Skip segment" -> skipCurrent()
             "−${playerSettingsUiState.skipBackwardSeconds}s" -> seekBy(-skipStepMs(PlayerSeekDirection.Backward))
             "+${playerSettingsUiState.skipForwardSeconds}s" -> seekBy(skipStepMs(PlayerSeekDirection.Forward))
             "More", "Audio", "Subtitles", "Speed", "Timer" -> {
@@ -395,18 +479,78 @@ internal fun PlayerScreenRuntime.ShieldTransportBar(remote: ShieldTransport, can
             if (remote.menu.isNotEmpty()) remote.close(this@ShieldTransportBar)
         }
     }
-    if (!controlsVisible || stillWatchingCountdown != null) return
+    val sourceStyle=LocalShieldStyle.current
+    val style=remember(sourceStyle,isLiveTvPlayback,isMoviePlayback) {
+        sourceStyle.copy(lane=if(isLiveTvPlayback) 3 else if(isMoviePlayback) 1 else 2)
+    }
+    SideEffect { remote.speed=style[RailOption.HoldSpeed] }
+    LaunchedEffect(remote.quickTick) {
+        if(remote.quick!=null) {
+            kotlinx.coroutines.delay(930)
+            remote.quick=null
+            if(shouldPlay && !remote.toolbar) controlsVisible=false
+        }
+    }
+    LaunchedEffect(shouldPlay) {
+        remote.button=0; remote.toolbar=false; remote.quick=null
+        remote.leaveTimeline()
+    }
+    val next=nextEpisodeInfo?.takeIf { canNext() }
+    val interval=activeSkipInterval?.takeIf { canSkip() && next==null }
+    LaunchedEffect(next?.videoId,interval) { remote.prompt=false; remote.choice=0 }
+    LaunchedEffect(interval,style[RailOption.SkipTime]) {
+        val time=listOf(0,5,10,20)[style[RailOption.SkipTime]]
+        if(interval!=null && time>0) {
+            kotlinx.coroutines.delay(time*1000L)
+            if(!remote.prompt && interval==activeSkipInterval) skipIntervalDismissed=true
+        }
+    }
+    if(stillWatchingCountdown!=null) return
+    val paused=!shouldPlay && initialLoadCompleted && !playbackSnapshot.isEnded
+    val showBar=controlsVisible && (!paused || style[RailOption.PauseBar]==0 || remote.toolbar || remote.menu.isNotEmpty())
+    val info=paused && controlsVisible && !remote.timeline && remote.menu.isEmpty() &&
+        (style[RailOption.PauseMode]==1 || (style[RailOption.PauseMode]==0 && playerSettingsUiState.pauseOverlayEnabled))
+    var ready by remember(info) { mutableStateOf(false) }
+    LaunchedEffect(info) { if(info) { kotlinx.coroutines.delay(listOf(0L,1000L,3000L,5000L)[style[RailOption.PauseDelay]]); ready=true } }
+    val episode=if(activeSeasonNumber!=null && activeEpisodeNumber!=null) listOfNotNull(activeSeasonNumber?.let { "S"+it },activeEpisodeNumber?.let { "E"+it },activeEpisodeTitle).joinToString("  ") else null
+    if(info && ready) {
+        val meta=playerMeta ?: metaUiState.meta
+        PauseFace(style,if(isLiveTvPlayback) activeStreamTitle else title,if(isLiveTvPlayback) activeLogo else logo,episode,
+            activePauseDescription ?: meta?.description ?: activeStreamSubtitle,meta?.cast?.take(5)?.joinToString("   •   "){ it.name }.orEmpty(),
+            style.facts(meta?.genres?.take(3)?.joinToString("  ·  "),meta?.imdbRating,meta?.releaseInfo),
+            if(isLiveTvPlayback) 0L else ((playbackSnapshot.durationMs-playbackSnapshot.positionMs)/playbackSnapshot.playbackSpeed.toDouble().coerceAtLeast(.1)).toLong(),showBar)
+    }
+    val promptVisible=(interval!=null || next!=null) && !remote.timeline && remote.quick==null && remote.menu.isEmpty()
+    if(promptVisible) {
+        val label=when(style.skipOption(interval?.type.orEmpty())) {
+            RailOption.IntroMode -> "Skip intro"
+            RailOption.RecapMode -> "Skip recap"
+            RailOption.CreditsMode -> "Skip credits"
+            else -> "Skip outro"
+        }
+        Box(Modifier.fillMaxSize().then(Modifier.zIndex(2f))) {
+            PromptFace(style,next,label,shieldNextSeconds ?: nextEpisodeAutoPlayCountdown,remote.prompt,remote.choice,showBar,nextEpisodeAutoPlaySearching)
+        }
+    }
+    PlatformBackHandler(enabled=promptVisible && (remote.prompt || !controlsVisible)) {
+        if(next!=null) dismissNext() else skipIntervalDismissed=true
+        remote.prompt=false
+    }
+    if(!showBar) {
+        PlatformBackHandler(enabled=controlsVisible && !remote.prompt) { controlsVisible=false }
+        return
+    }
     LaunchedEffect(remote.timeline, activePlaybackSourceUrl) {
         if (remote.timeline && playbackSnapshot.durationMs <= 0L) remote.leaveTimeline()
     }
-    PlatformBackHandler(enabled = true) {
+    PlatformBackHandler(enabled = !remote.prompt) {
         if (remote.menu.isNotEmpty()) remote.close(this)
         else if (remote.timeline) {
             remote.leaveTimeline()
             controlsActivityTick++
-        } else controlsVisible = false
+        } else { controlsVisible = false; remote.toolbar=false; remote.quick=null }
     }
-    val style = LocalShieldStyle.current.copy(lane=if(isLiveTvPlayback) 3 else if(isMoviePlayback) 1 else 2)
+
     val accent = style.tint(RailOption.PlayerTint,MaterialTheme.colorScheme.primary)
     val onAccent = if(style[RailOption.PlayerTint]==0) MaterialTheme.colorScheme.onPrimary else Color.Black
     val glass = playerSettingsUiState.playerControlGlassEnabled
@@ -440,9 +584,9 @@ internal fun PlayerScreenRuntime.ShieldTransportBar(remote: ShieldTransport, can
     }
     val snapshot = playbackSnapshot
     val duration = snapshot.durationMs
-    val position = remote.previewMs ?: snapshot.positionMs
+    val position = remote.quick ?: remote.previewMs ?: snapshot.positionMs
     // Keep the original SHIELD transport for profiles that have not opted into a design.
-    if(style.originalPlayer()) {
+    if(style.originalPlayer() && !remote.timeline && remote.quick==null && !info) {
         Column(
             Modifier.fillMaxWidth().wrapContentHeight().background(Brush.verticalGradient(
                 if (playerSettingsUiState.playerControlGlassEnabled)
@@ -511,14 +655,17 @@ internal fun PlayerScreenRuntime.ShieldTransportBar(remote: ShieldTransport, can
         }
         return
     }
-    TransportFace(style,title,logo.takeIf { playerSettingsUiState.showPlayerTitleLogo && !isLiveTvPlayback },
-        if(playerSettingsUiState.chapterTitleEnabled) chapters.lastOrNull { it.startMs <= position }?.title else null,
-        buttons(canRate), remote.button,remote.timeline,snapshot.isPlaying,position,if(isLiveTvPlayback) 0L else duration,
+    TransportFace(style,if(isLiveTvPlayback) activeStreamTitle else title,logo.takeIf { playerSettingsUiState.showPlayerTitleLogo && !isLiveTvPlayback },
+        episode ?: if(playerSettingsUiState.chapterTitleEnabled) chapters.lastOrNull { it.startMs <= position }?.title else null,
+        buttons(canRate), remote.button,remote.timeline || remote.quick!=null,shouldPlay,position,if(isLiveTvPlayback) 0L else duration,
         playerSettingsUiState.toolbarLayout.alignment, glass,
+        compact=info && ready,
         frame = {
-            if(remote.timeline && playerSettingsUiState.seekPreviewEnabled && !isLiveTvPlayback &&
-                activeTorrentInfoHash == null && duration>0 && style[RailOption.Seek]==0)
-                ShieldSeekFrame(position,duration,Modifier.align(Alignment.CenterHorizontally))
+            if((remote.timeline || remote.quick!=null) && !isLiveTvPlayback && duration>0)
+                SeekBubble(style,position,duration) {
+                    if(playerSettingsUiState.seekPreviewEnabled && activeTorrentInfoHash==null)
+                        ShieldSeekFrame(position,duration,Modifier.fillMaxSize())
+                }
         },
         endTime = {
             PlayerEndTimeLabel(positionMs=position,durationMs=duration,playbackSpeed=snapshot.playbackSpeed,
@@ -531,7 +678,7 @@ internal fun TransportFace(
     style: com.nuvio.app.ShieldStyle, title: String, logo: String?, chapter: String?,
     actions: List<String>, button: Int, timeline: Boolean, playing: Boolean, position: Long, duration: Long,
     alignmentSetting: PlayerControlBarAlignment, defaultGlass: Boolean,
-    frame: @Composable ColumnScope.() -> Unit = {}, endTime: @Composable RowScope.() -> Unit = {},
+    compact:Boolean=false, frame: @Composable ColumnScope.() -> Unit = {}, endTime: @Composable RowScope.() -> Unit = {},
 ) {
     val preset = style[RailOption.Player]
     val accent = style.tint(RailOption.PlayerTint,MaterialTheme.colorScheme.primary)
@@ -542,7 +689,7 @@ internal fun TransportFace(
         else -> if(preset==0 || preset==7) defaultGlass else preset in listOf(2,5)
     }
     val shape = RoundedCornerShape(listOf(if(preset==6) 2 else 20,30,10,0)[style[RailOption.Buttons]].dp)
-    val ink = listOf(if(timeline || preset in 1..2) accent else Color.White,accent,Color.White,Color(0xFF72EDC0),Color(0xFFFFD174))[style[RailOption.Ink]]
+    val ink = listOf(if(preset==8) Color(0xFFE32134) else if(timeline || preset in 0..2) accent else Color.White,accent,Color.White,Color(0xFF72EDC0),Color(0xFFFFD174))[style[RailOption.Ink]]
     val base = when {
         style[RailOption.Surface]==3 -> Color.Transparent
         glass -> Color(0xCE141826)
@@ -558,7 +705,8 @@ internal fun TransportFace(
     Column(Modifier.fillMaxWidth().wrapContentHeight().then(outer).background(gradient)
         .padding(start=pad,end=pad,top=if(preset==1) 62.dp else 36.dp,bottom=listOf(26,12,54)[style[RailOption.Lift]].dp),
         verticalArrangement=Arrangement.spacedBy(if(preset==3) 6.dp else 11.dp)) {
-        frame()
+        if(!compact && !timeline) {
+        Column(Modifier.fillMaxWidth(),horizontalAlignment=if(preset==8) Alignment.End else Alignment.Start) {
         if(!playing && style[RailOption.Pause]==1) Text("PAUSED",color=accent,fontWeight=FontWeight.Bold)
         if(style[RailOption.Title]!=3 && (playing || style[RailOption.Pause]!=2)) {
             if(!logo.isNullOrBlank() && style[RailOption.Title]==0) com.nuvio.app.ShieldTitle(title,logo)
@@ -567,9 +715,12 @@ internal fun TransportFace(
                 maxLines=1,overflow=TextOverflow.Ellipsis)
         }
         if(!chapter.isNullOrBlank()) Text(chapter,color=Color.LightGray,fontSize=14.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+        }
+        }
+        frame()
         if(duration>0) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
             if(style[RailOption.Times]!=2) Text(tvTime(position),color=Color.White)
-            val h = listOf(if(preset==3) 3 else 5,3,8,12)[style[RailOption.Bar]]
+            val h = listOf(if(preset==3 || preset==8) 3 else 5,3,8,12)[style[RailOption.Bar]]
             Box(Modifier.weight(1f).height((h+if(timeline) 5 else 0).dp)
                 .clip(RoundedCornerShape(if(style[RailOption.Round]==0) 50 else 0))
                 .background(Color.White.copy(alpha=listOf(.30f,.14f,.54f)[style[RailOption.Track]]))) {
@@ -577,28 +728,24 @@ internal fun TransportFace(
             }
             if(style[RailOption.Times]==0) { Text(tvTime(duration),color=Color.White); endTime() }
         }
-        val alignment = when(alignmentSetting) {
+        val alignment = if(preset==8) Alignment.Start else when(alignmentSetting) {
             PlayerControlBarAlignment.LEFT -> Alignment.Start
             PlayerControlBarAlignment.RIGHT -> Alignment.End
             PlayerControlBarAlignment.CENTER -> Alignment.CenterHorizontally
         }
-        val count = listOf(5,3,4)[style[RailOption.Count]]
+        val labels=style.originalPlayer() || style[RailOption.LabelsMode] in 1..3 || actions.any { style.buttonVariant(it)==5 }
+        val count=listOf(if(labels) 5 else if(preset==8) 6 else 10,3,4,5,8)[style[RailOption.Count]]
         val current = button.coerceIn(0,actions.lastIndex.coerceAtLeast(0))
         val start = (current-count/2).coerceIn(0,(actions.size-count).coerceAtLeast(0))
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(listOf(8,4,14)[style[RailOption.Gap]].dp,alignment)) {
             if(start>0) Text("‹",color=Color.White,fontSize=24.sp)
             actions.drop(start).take(count).forEachIndexed { index, action ->
                 val selected = !timeline && index+start==current
-                Text(action,color=if(selected) onAccent else Color.White,fontWeight=FontWeight.Bold,
-                    fontSize=font.sp,maxLines=1,overflow=TextOverflow.Ellipsis,
-                    modifier=Modifier.widthIn(max=if(count==5) 130.dp else 166.dp)
-                        .background(if(selected) accent else if(glass) Color(0x76202330) else Color(0xFF343440),shape)
-                        .then(if(glass) Modifier.border(1.dp,Color.White.copy(alpha=if(selected) .72f else .24f),shape) else Modifier)
-                        .padding(horizontal=12.dp,vertical=(font-5).dp))
+                CinemaButton(style,action,selected,font,glass,shape,accent,onAccent,count)
             }
             if(start+count<actions.size) Text("›",color=Color.White,fontSize=24.sp)
         }
-        if(style[RailOption.Hints]==1 || (style[RailOption.Hints]==0 && preset!=3))
+        if(style[RailOption.Hints]==1)
             Text(when {
                 timeline -> "← / →  Preview     OK  Seek     ↓  Cancel"
                 duration<=0 -> "← / →  Controls     OK  Select"
@@ -620,11 +767,32 @@ private fun PlayerScreenRuntime.ShieldSeekFrame(position: Long, duration: Long, 
         kotlinx.coroutines.delay(90)
         controller.request(target * 1000L, duration)
     }
-    val frame = controller.frame ?: return
+    val frame = controller.frame?.takeIf { kotlin.math.abs(it.positionMs-position)<=5000L } ?: return
     androidx.compose.foundation.Image(
         bitmap = frame.bitmap,
         contentDescription = null,
-        modifier = modifier.size(width = 192.dp, height = 108.dp),
+        modifier = modifier,
         contentScale = androidx.compose.ui.layout.ContentScale.Fit,
     )
+}
+
+@Composable
+internal fun SeekBubble(style:ShieldStyle,position:Long,duration:Long,image:@Composable ()->Unit) {
+    val fraction=when(style[RailOption.ThumbPlace]) {
+        1 -> .5f
+        2 -> 0f
+        3 -> 1f
+        else -> (position.toFloat()/duration.coerceAtLeast(1L)).coerceIn(0f,1f)
+    }
+    val width=listOf(154,116,194,88)[style[RailOption.ThumbSize]].dp
+    val shape=RoundedCornerShape(listOf(9,0,20)[style[RailOption.ThumbCorner]].dp)
+    val color=listOf(style.tint(RailOption.PlayerTint,MaterialTheme.colorScheme.primary),Color.White,Color.Transparent)[style[RailOption.ThumbBorder]]
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val x=((maxWidth-width)*fraction).coerceAtLeast(0.dp)
+        Column(Modifier.offset(x=x).width(width).clip(shape).background(Color.Black).border(1.dp,color,shape),
+            horizontalAlignment=Alignment.CenterHorizontally) {
+            if(style[RailOption.ThumbSize]!=3 && style[RailOption.Seek]==0) Box(Modifier.fillMaxWidth().heightIn(max=width*9f/16f)) { image() }
+            Text(tvTime(position),Modifier.padding(4.dp),color=Color.White,fontSize=14.sp)
+        }
+    }
 }

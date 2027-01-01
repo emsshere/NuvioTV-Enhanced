@@ -52,6 +52,7 @@ internal fun studioPrefs(): List<StudioPref> {
         val theme=AppTheme.valueOf(s)
         return@StudioPref { Theme.setTheme(theme) }
     })
+    flag("Appearance","liquidGlass",Theme.liquidGlassEffectsEnabled.value,Theme::setLiquidGlassEffectsEnabled)
     flag("Appearance","amoled",Theme.amoledEnabled.value,Theme::setAmoled)
     flag("Appearance","dynamic",Theme.dynamicArtworkBackgroundEnabled.value,Theme::setDynamicArtworkBackground)
     flag("Appearance","accent",Theme.showCatalogAccentEnabled.value,Theme::setShowCatalogAccent)
@@ -140,7 +141,8 @@ internal fun parseSnapshot(text:String):RestorePlan {
     require(raw["format"]=="NuvioShield-1")
     val style=ShieldStyle.parse(raw.getValue("Design"))
     val fields=studioPrefs()
-    require(raw.size==2 || raw.keys==fields.map { it.key }.toSet()+setOf("format","Design"))
+    val full=fields.map { it.key }.toSet()+setOf("format","Design")
+    require(raw.size==2 || raw.keys==full || raw.keys==full-"liquidGlass")
     val actions=fields.mapNotNull { p -> raw[p.key]?.let { p.group to p.prepare(it) } }
     return RestorePlan(style,actions)
 }

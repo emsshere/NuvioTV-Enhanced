@@ -231,6 +231,7 @@ open class MainActivity : AppCompatActivity() {
             (key == androidx.compose.ui.input.key.Key.DirectionCenter ||
                 key == androidx.compose.ui.input.key.Key.DirectionUp ||
                 key == androidx.compose.ui.input.key.Key.DirectionDown)) return true
+        shieldKeys.repeat = event.repeatCount
         if (!handler(key)) return super.dispatchKeyEvent(event)
         handledDowns.add(code)
         return true
@@ -412,6 +413,9 @@ open class MainActivity : AppCompatActivity() {
                     CompositionLocalProvider(
                         LocalShieldNavigation provides true,
                         LocalStudioFiles provides studioFiles,
+                        LocalCinemaClock provides { delta:Long ->
+                            android.text.format.DateFormat.getTimeFormat(this@MainActivity).format(java.util.Date(System.currentTimeMillis()+delta))
+                        },
                         LocalShieldHold provides { key: androidx.compose.ui.input.key.Key ->
                             heldMenuKey = when (key) {
                                 androidx.compose.ui.input.key.Key.Enter -> android.view.KeyEvent.KEYCODE_ENTER
