@@ -1,6 +1,8 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.Alignment
@@ -403,11 +405,21 @@ internal fun PlayerScreenRuntime.ShieldTransportBar(remote: ShieldTransport, can
     }
     val accent = MaterialTheme.colorScheme.primary
     val onAccent = MaterialTheme.colorScheme.onPrimary
+    val glass = playerSettingsUiState.playerControlGlassEnabled
+    val pill = RoundedCornerShape(20.dp)
+    val railShape = RoundedCornerShape(50)
+    val sheen = remember { Brush.verticalGradient(listOf(Color(0x42FFFFFF), Color(0x16141723))) }
+    val pane = remember { Brush.verticalGradient(listOf(Color(0xAC252637), Color(0xD411121D))) }
     if (remote.menu.isNotEmpty()) {
         val choices = options(remote.menu, remote.ratingAllowed)
         val current = remote.index.coerceIn(0, choices.lastIndex.coerceAtLeast(0))
         val first = (current - 2).coerceIn(0, (choices.size - 5).coerceAtLeast(0))
-        Column(Modifier.fillMaxWidth().background(Color(0xF5101019)).padding(32.dp),
+        Column(Modifier.fillMaxWidth().then(
+            if (glass) Modifier.padding(horizontal = 22.dp, vertical = 12.dp)
+                .clip(pill).background(pane).border(1.dp, Color(0x44FFFFFF), pill)
+                .padding(horizontal = 22.dp, vertical = 18.dp)
+            else Modifier.background(Color(0xF5101019)).padding(32.dp)
+        ),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(remote.menu + "   " + (current + 1) + " / " + choices.size,
                 fontSize = 21.sp, color = Color.White, fontWeight = FontWeight.Bold)
@@ -428,7 +440,7 @@ internal fun PlayerScreenRuntime.ShieldTransportBar(remote: ShieldTransport, can
     Column(
         Modifier.fillMaxWidth().wrapContentHeight().background(Brush.verticalGradient(
             if (playerSettingsUiState.playerControlGlassEnabled)
-                listOf(Color.Transparent, Color(0xAB151625), Color(0xD51A1E2C))
+                listOf(Color.Transparent, Color(0x79111420), Color(0xA30B0D17), Color(0xC8151722))
             else listOf(Color.Transparent, Color(0xEF080808), Color.Black)
         )).padding(start = 36.dp, end = 36.dp, top = 40.dp, bottom = 26.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -449,7 +461,8 @@ internal fun PlayerScreenRuntime.ShieldTransportBar(remote: ShieldTransport, can
         if (!isLiveTvPlayback && duration > 0) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(tvTime(position), color = Color.White)
-                Box(Modifier.weight(1f).height(if (remote.timeline) 10.dp else 5.dp).background(Color.DarkGray)) {
+                Box(Modifier.weight(1f).height(if (remote.timeline) 10.dp else 5.dp)
+                    .then(if (glass) Modifier.clip(railShape).background(Color(0x4DFFFFFF)) else Modifier.background(Color.DarkGray))) {
                     Box(Modifier.fillMaxHeight().fillMaxWidth((position.toFloat() / duration).coerceIn(0f, 1f))
                         .background(if (remote.timeline) accent else Color.White))
                 }
@@ -475,7 +488,11 @@ internal fun PlayerScreenRuntime.ShieldTransportBar(remote: ShieldTransport, can
                 val selected = !remote.timeline && index == remote.button.coerceIn(0, actions.lastIndex)
                 Text(action, color = if (selected) onAccent else Color.White, fontSize = 15.sp,
                     fontWeight = FontWeight.Bold, maxLines = 1,
-                    modifier = Modifier.background(if (selected) accent else Color(0xFF343440), RoundedCornerShape(20.dp))
+                    modifier = Modifier.then(
+                        if (glass) Modifier.background(if (selected) accent else Color(0x60202330), pill)
+                            .background(sheen, pill).border(1.dp, Color.White.copy(alpha = if (selected) .72f else .24f), pill)
+                        else Modifier.background(if (selected) accent else Color(0xFF343440), pill)
+                    )
                         .padding(horizontal = 12.dp, vertical = 10.dp))
             }
             if (start + 5 < actions.size) Text("›", color = Color.White, fontSize = 24.sp)

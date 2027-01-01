@@ -1,5 +1,6 @@
 package com.nuvio.app.features.home.components
 
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import com.nuvio.app.features.watchprogress.ContinueWatchingCardDisplayRepository
@@ -238,14 +239,25 @@ private fun ContinueWatchingItem.fallbackUrlForArtwork(artworkUrl: String?): Str
     return null
 }
 
+private fun tvThumbnail(context: coil3.PlatformContext, url: String, fallback: String?): coil3.request.ImageRequest {
+    val builder = coil3.request.ImageRequest.Builder(context).data(url)
+        .size(coil3.size.Size(512, 288)).scale(coil3.size.Scale.FILL)
+    if (!fallback.isNullOrBlank() && fallback != url) {
+        builder.memoryCacheKeyExtras(mapOf(com.nuvio.app.core.poster.CustomPosterFallbackInterceptor.FALLBACK_URL_KEY to fallback))
+    }
+    return builder.build()
+}
+
 @Composable
 private fun continuewatchingImageModel(
     imageUrl: String?,
     fallbackUrl: String?,
 ): Any? {
     val platformContext = coil3.compose.LocalPlatformContext.current
-    return remember(imageUrl, fallbackUrl, platformContext) {
+    val tv = com.nuvio.app.LocalShieldNavigation.current
+    return remember(imageUrl, fallbackUrl, platformContext, tv) {
         if (imageUrl.isNullOrBlank()) return@remember imageUrl
+        if (tv) return@remember tvThumbnail(platformContext, imageUrl, fallbackUrl)
         if (!fallbackUrl.isNullOrBlank() && fallbackUrl != imageUrl) {
             coil3.request.ImageRequest.Builder(platformContext)
                 .data(imageUrl)
@@ -350,6 +362,26 @@ private fun HomeContinueWatchingSectionContent(
             )
         }
         val displayEntries = disintegration.sync(dataSourceKey, items, disintegrationRequest)
+        if (com.nuvio.app.LocalShieldNavigation.current && com.nuvio.app.core.ui.LocalScreenActive.current) {
+            val context = coil3.compose.LocalPlatformContext.current
+            LaunchedEffect(listState, displayEntries, useEpisodeThumbnails, context) {
+                val loader = coil3.SingletonImageLoader.get(context)
+                androidx.compose.runtime.snapshotFlow {
+                    val visible = listState.layoutInfo.visibleItemsInfo
+                    visible.firstOrNull()?.index to visible.lastOrNull()?.index
+                }.collectLatest { (first, last) ->
+                    if (first == null || last == null) return@collectLatest
+                    kotlinx.coroutines.delay(75L)
+                    for (i in listOf(last + 1, first - 1, last + 2)) {
+                        val row = displayEntries.getOrNull(i)?.item ?: continue
+                        val raw = row.continueWatchingCardArtworkUrl(useEpisodeThumbnails, false) ?: continue
+                        if (!raw.startsWith("https://")) continue
+                        val url = raw
+                        loader.execute(tvThumbnail(context, url, row.fallbackUrlForArtwork(raw)))
+                    }
+                }
+            }
+        }
 
         NuvioShelfSection(
             title = title ?: stringResource(Res.string.compose_settings_page_continue_watching),

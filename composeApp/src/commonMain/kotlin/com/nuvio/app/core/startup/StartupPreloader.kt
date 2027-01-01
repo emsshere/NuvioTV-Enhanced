@@ -31,6 +31,10 @@ private const val SlowPreloadWarningMs = 6_000L
 object StartupPreloader {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var job: Deferred<Unit>? = null
+    private val profilesReady = kotlinx.coroutines.CompletableDeferred<Unit>()
+    internal suspend fun awaitChooser() {
+        if (job != null) profilesReady.await()
+    }
 
     val isComplete: Boolean
         get() = job?.isCompleted == true
@@ -58,9 +62,12 @@ object StartupPreloader {
         }
     }
 
-    private fun start(tv: Boolean = false): Deferred<Unit> = scope.async {
+    private fun start(tv: Boolean = false): Deferred<Unit> = scope.async(
+        start = if (tv) kotlinx.coroutines.CoroutineStart.UNDISPATCHED else kotlinx.coroutines.CoroutineStart.DEFAULT
+    ) {
         val started = TimeSource.Monotonic.markNow()
         step("profiles") { ProfileRepository.loadCachedProfiles() }
+        profilesReady.complete(Unit)
         withContext(Dispatchers.IO) {
             // Keep the tracking providers in order. The Home file and independent
             // preferences can load alongside them, after profile identity is known.
@@ -68,6 +75,8 @@ object StartupPreloader {
                 launch { step("homeSnapshot") { HomeRepository.preloadSnapshot() } }
                 launch {
                     step("liveTv") { LiveTvRepository.ensureLoaded() }
+                }
+                launch {
                     step("playerSettings") { PlayerSettingsRepository.ensureLoaded() }
                     step("p2pSettings") { P2pSettingsRepository.ensureLoaded() }
                     step("metaScreen") { MetaScreenSettingsRepository.ensureLoaded() }

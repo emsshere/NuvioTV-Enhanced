@@ -1036,6 +1036,7 @@ private fun TabletSettingsScreen(
     val tv = com.nuvio.app.LocalShieldNavigation.current
     val paneActive = LocalScreenActive.current
     val group = remember { com.nuvio.app.ShieldSettingsTargets() }
+    var discordPane by remember(page) { mutableStateOf(false) }
     val buttons = remember { SettingsCategory.entries.map { androidx.compose.ui.focus.FocusRequester() } }
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val topOffset = if (tv) 24.dp else max(statusBarPadding + 24.dp, 48.dp) + 64.dp
@@ -1044,7 +1045,7 @@ private fun TabletSettingsScreen(
     } < 500.dp
     val sidebarTopOffset = if (isCompactHeight) max(statusBarPadding + 12.dp, 24.dp) else topOffset
 
-    LaunchedEffect(page, activeCategory, paneActive) {
+    LaunchedEffect(page, activeCategory, paneActive, discordPane) {
         if (page.opensInlineOnTablet && activeCategory != page.category) {
             selectedCategory = page.category.name
             return@LaunchedEffect
@@ -1052,7 +1053,7 @@ private fun TabletSettingsScreen(
         if (!tv || !paneActive) return@LaunchedEffect
         val wasNested = group.previous.isNotEmpty() && group.previous != SettingsPage.Root.name
         group.previous = page.name
-        group.pageKey = activeCategory.name + "/" + page.name
+        group.pageKey = activeCategory.name + "/" + page.name + (if (discordPane) "/Discord" else "")
         if (page == SettingsPage.Root && (!wasNested || group.sidebarFocused != null)) return@LaunchedEffect
         repeat(12) {
             androidx.compose.runtime.withFrameNanos { }
@@ -1123,7 +1124,10 @@ private fun TabletSettingsScreen(
 
         // Preserve the scroll anchor for each TV category as well as each nested page.
         val paneKey = if (tv) activeCategory.name + "/" + page.name else page.name
-        saveableStateHolder.SaveableStateProvider(paneKey) {
+        saveableStateHolder.SaveableStateProvider(paneKey + (if (discordPane) "/Discord" else "")) {
+            if (discordPane) {
+                com.nuvio.app.DiscordTv.page(paneActive) { discordPane = false }
+            } else
             if (page == SettingsPage.WhatsNew) {
                 WhatsNewSettingsScreen(onBack = onNavigateBack)
             } else {
@@ -1400,16 +1404,24 @@ private fun TabletSettingsScreen(
                         isTablet = true,
                         uiState = metaScreenSettingsUiState,
                     )
-                    SettingsPage.Integrations -> integrationsContent(
-                        isTablet = true,
-                        onDebridClick = { onPageChange(SettingsPage.Debrid) },
-                        onTmdbClick = { onPageChange(SettingsPage.TmdbEnrichment) },
-                        onMdbListClick = { onPageChange(SettingsPage.MdbListRatings) },
-                        onOmdbClick = { onPageChange(SettingsPage.Omdb) },
-                        onLiveTvClick = { onPageChange(SettingsPage.LiveTv) },
-                        onUsenetClick = { onPageChange(SettingsPage.Usenet) },
-                        onWebDavClick = { onPageChange(SettingsPage.WebDav) },
-                    )
+                    SettingsPage.Integrations -> {
+                        item(key = "shield-discord") {
+                            com.nuvio.app.DiscordTv.entry {
+                                group.history[group.pageKey] = "Discord Rich Presence"
+                                discordPane = true
+                            }
+                        }
+                        integrationsContent(
+                            isTablet = true,
+                            onDebridClick = { onPageChange(SettingsPage.Debrid) },
+                            onTmdbClick = { onPageChange(SettingsPage.TmdbEnrichment) },
+                            onMdbListClick = { onPageChange(SettingsPage.MdbListRatings) },
+                            onOmdbClick = { onPageChange(SettingsPage.Omdb) },
+                            onLiveTvClick = { onPageChange(SettingsPage.LiveTv) },
+                            onUsenetClick = { onPageChange(SettingsPage.Usenet) },
+                            onWebDavClick = { onPageChange(SettingsPage.WebDav) },
+                        )
+                    }
                     SettingsPage.Debrid -> debridSettingsContent(
                         isTablet = true,
                         settings = debridSettings,

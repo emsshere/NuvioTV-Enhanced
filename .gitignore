@@ -37,3 +37,26 @@ iosApp/Configuration/DeviceSigning.local.json
 
 # Local MPVKit iOS build environment (sparse APFS image, see MPVKit docs)
 .mpvkit-build.sparseimage
+
+# Local signing, development SDKs and private packaging
+*.p12
+*.jks
+*.keystore
+*.apk
+*.aab
+*.apks
+*.idsig
+*.pem
+*.key
+.env
+.env.*
+keystore.properties
+signing.properties
+discord*.aar
+discord*.zip
+DiscordSocialSdk*/
+discord_partner_sdk*/
+discordpp.h
+libdiscord_partner_sdk.so
+sdk.part*
+sdk.sha256

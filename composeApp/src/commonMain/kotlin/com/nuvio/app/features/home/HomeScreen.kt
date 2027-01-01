@@ -1159,13 +1159,13 @@ fun HomeScreen(
         SideEffect { shieldTargets?.bannerEnabled = fixedHero }
         val homeViewportHeight = maxHeight
         val bannerHeight = (homeViewportHeight * .45f).coerceIn(170.dp, 310.dp)
-        Column(Modifier.fillMaxSize()) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
         if (fixedHero && shieldSeed != null) androidx.compose.runtime.key(activeProfileId) {
             ShieldHomeBanner(shieldTargets?.takeIf { it.owner == activeProfileId }, shieldSeed, bannerHeight)
         }
-        DynamicArtworkBackground(artworkUrl = if (fixedHero) null else activeHeroArtworkUrl) {
+        HomeBackdropLayer(fixedHero, activeHeroArtworkUrl) {
             NuvioScreen(
-                modifier = Modifier.fillMaxSize().then(heroStretchModifier),
+                modifier = Modifier.fillMaxSize().padding(top = if (fixedHero) bannerHeight else 0.dp).then(heroStretchModifier),
                 horizontalPadding = 0.dp,
                 topPadding = if (showHeroSlot || fixedHero) 0.dp else null,
                 listState = homeListState,
@@ -2477,4 +2477,13 @@ private fun ShieldHomeBanner(targets: com.nuvio.app.ShieldTargets?, seed: com.nu
     if (com.nuvio.app.core.ui.LocalScreenActive.current) {
         com.nuvio.app.ShieldBanner(targets?.preview ?: seed, height)
     }
+}
+
+@Composable
+private fun HomeBackdropLayer(tvBanner: Boolean, url: String?, content: @Composable () -> Unit) {
+    if (tvBanner) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            com.nuvio.app.core.ui.LocalDynamicArtworkBackgroundActive provides true
+        ) { content() }
+    } else DynamicArtworkBackground(artworkUrl = url) { content() }
 }

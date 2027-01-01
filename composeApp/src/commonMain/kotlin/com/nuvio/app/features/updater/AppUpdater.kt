@@ -108,35 +108,14 @@ class AppUpdaterController internal constructor(
                 )
             }
 
-            val ignoredTag = AppUpdaterPlatform.getIgnoredTag()
             val result = fetchUpdate(channel)
             currentCoroutineContext().ensureActive()
             if (channel != preferences.channel.value) return@launch
 
             result.onSuccess { update ->
-                val remoteNewer = VersionUtils.isRemoteNewer(update.tag, AppVersionConfig.VERSION_NAME)
-                val ignored = ignoredTag != null && ignoredTag == update.tag
-                val shouldShowDialog = remoteNewer && (force || !ignored)
-                val retainedPath = AppUpdaterPlatform.retainDownloadedUpdate(update.takeIf { remoteNewer })
-
-                _uiState.update { state ->
-                    state.copy(
-                        isChecking = false,
-                        update = update.takeIf { remoteNewer },
-                        isUpdateAvailable = remoteNewer,
-                        isDownloading = false,
-                        downloadProgress = null,
-                        downloadedApkPath = retainedPath ?: state.downloadedApkPath.takeIf {
-                            remoteNewer && state.update?.tag == update.tag
-                        },
-                        showDialog = shouldShowDialog,
-                        showUnknownSourcesDialog = false,
-                        errorMessage = null,
-                    )
-                }
-
-                if (showNoUpdateFeedback && !remoteNewer) {
-                    NuvioToastController.show(noUpdateMessage(channel))
+                _uiState.value = AppUpdaterUiState(updateChannel = channel)
+                if (showNoUpdateFeedback) {
+                    NuvioToastController.show("Public TV release ${update.tag}: use Termux to update this private preview.")
                 }
             }.onFailure { error ->
                 _uiState.update { state ->
@@ -159,7 +138,7 @@ class AppUpdaterController internal constructor(
 
                 if (showNoUpdateFeedback) {
                     NuvioToastController.show(
-                        if (error is NoChannelReleaseException) noUpdateMessage(channel)
+                        if (error is NoChannelReleaseException) "No TV release on this channel. Update this private preview through Termux."
                         else error.message ?: getString(Res.string.updates_check_failed),
                     )
                 }

@@ -108,11 +108,20 @@ import kotlinx.coroutines.launch
 open class MainActivity : AppCompatActivity() {
     private val startupScope = MainScope()
     private val shieldKeys = com.nuvio.app.features.player.ShieldKeyDispatcher()
+    private var heldMenuKey = -1
     private val handledDowns = mutableSetOf<Int>()
 
     // The native player surface can own focus before Compose receives its first key.
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         val code = event.keyCode
+        if (code == heldMenuKey) {
+            if (event.action == android.view.KeyEvent.ACTION_UP) {
+                heldMenuKey = -1
+                return true
+            }
+            if (event.repeatCount > 0) return true
+            heldMenuKey = -1
+        }
         if (event.action == android.view.KeyEvent.ACTION_UP && handledDowns.remove(code)) return true
         val handler = shieldKeys.handler ?: return super.dispatchKeyEvent(event)
         if (event.action != android.view.KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(event)
@@ -165,6 +174,8 @@ open class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val tvBoot = isTvDevice()
+        val bootMark = android.os.SystemClock.elapsedRealtime()
         val splashScreen = installSplashScreen()
         applyEdgeToEdge()
         ThemeSettingsStorage.initialize(applicationContext)
@@ -175,6 +186,13 @@ open class MainActivity : AppCompatActivity() {
         com.nuvio.app.features.cloud.WebDavStorage.initialize(applicationContext)
         SentryInitializer.start(application)
         super.onCreate(savedInstanceState)
+        DiscordTv.driver?.dispose()
+        DiscordTv.select(false)
+        discordConnection = runCatching {
+            Class.forName("app.presence.Bridge")
+                .getConstructor(android.app.Activity::class.java).newInstance(this) as DiscordDriver
+        }.getOrNull()
+        DiscordTv.driver = discordConnection
         ProfileBiometricAuth.initialize(this)
         AutoSyncPreferencesAndroid.initialize(applicationContext) // AutoSync hook
         AudioSyncFallback.initialize(applicationContext)
@@ -259,13 +277,23 @@ open class MainActivity : AppCompatActivity() {
         PlatformLocalAccountDataCleaner.initialize(applicationContext)
         EpisodeReleaseNotificationPlatform.initialize(applicationContext)
         EpisodeReleaseNotificationPlatform.bindActivity(this)
-        splashScreen.setKeepOnScreenCondition { !contentShown || launchAnimationLoading }
+        splashScreen.setKeepOnScreenCondition { !contentShown || (!tvBoot && launchAnimationLoading) }
         splashScreen.setOnExitAnimationListener {
+            if (tvBoot) android.util.Log.i("ShieldStartup", "Activity to splash exit: ${android.os.SystemClock.elapsedRealtime() - bootMark} ms")
             it.remove()
             applyEdgeToEdge()
         }
 
-        if (isTvDevice()) StartupPreloader.beginTv() else StartupPreloader.begin()
+        if (tvBoot) {
+            android.util.Log.i("ShieldStartup", "Activity initialization: ${android.os.SystemClock.elapsedRealtime() - bootMark} ms")
+            StartupPreloader.beginTv()
+            startupScope.launch {
+                StartupPreloader.awaitChooser()
+                android.util.Log.i("ShieldStartup", "Profile cache ready: ${android.os.SystemClock.elapsedRealtime() - bootMark} ms")
+                StartupPreloader.awaitReady()
+                android.util.Log.i("ShieldStartup", "Preload ready: ${android.os.SystemClock.elapsedRealtime() - bootMark} ms")
+            }
+        } else StartupPreloader.begin()
         if (StartupPreloader.isComplete) {
             acceptIntents()
             showContent()
@@ -299,6 +327,13 @@ open class MainActivity : AppCompatActivity() {
                     val isTv = isTvDevice()
                     CompositionLocalProvider(
                         LocalShieldNavigation provides isTv,
+                        LocalShieldHold provides { key: androidx.compose.ui.input.key.Key ->
+                            heldMenuKey = when (key) {
+                                androidx.compose.ui.input.key.Key.Enter -> android.view.KeyEvent.KEYCODE_ENTER
+                                androidx.compose.ui.input.key.Key.NumPadEnter -> android.view.KeyEvent.KEYCODE_NUMPAD_ENTER
+                                else -> android.view.KeyEvent.KEYCODE_DPAD_CENTER
+                            }
+                        },
                         com.nuvio.app.features.player.LocalShieldKeys provides if (isTv) shieldKeys else null,
                         LocalShieldQr provides { url: String ->
                             val matrix = com.google.zxing.qrcode.QRCodeWriter().encode(
@@ -340,7 +375,25 @@ open class MainActivity : AppCompatActivity() {
         PlayerPictureInPictureManager.onPictureInPictureModeChanged(this, isInPictureInPictureMode)
     }
 
+    private var discordConnection: DiscordDriver? = null
+
+    override fun onStart() {
+        super.onStart()
+        discordConnection?.visible(true)
+    }
+
+    override fun onStop() {
+        discordConnection?.visible(false)
+        super.onStop()
+    }
+
     override fun onDestroy() {
+        if (DiscordTv.driver === discordConnection) {
+            DiscordTv.select(false)
+            discordConnection?.dispose()
+            DiscordTv.driver = null
+        }
+        discordConnection = null
         startupScope.cancel()
         EpisodeReleaseNotificationPlatform.unbindActivity(this)
         super.onDestroy()

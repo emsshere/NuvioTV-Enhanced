@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
 private fun bannerRequest(context: PlatformContext, url: String): ImageRequest =
     ImageRequest.Builder(context)
         .data(url)
-        .size(Size(1280, 720))
+        .size(Size(960, 540))
         .scale(Scale.FIT)
         .build()
 
@@ -46,7 +46,7 @@ internal fun ShieldNeighborArtwork(id: String, urls: () -> List<String?>) {
     val context = LocalPlatformContext.current
     val latest by androidx.compose.runtime.rememberUpdatedState(urls)
     LaunchedEffect(context, id) {
-        delay(180)
+        delay(285)
         val loader = SingletonImageLoader.get(context)
         // execute stays attached to this tile. Losing focus cancels speculative work.
         latest().filterNotNull().filter { it.isNotBlank() }.distinct().take(2).forEach { url ->

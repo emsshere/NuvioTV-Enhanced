@@ -104,7 +104,7 @@ object ProfileRepository {
     }
 
     suspend fun loadCachedProfiles(): Boolean {
-        val stored = decodeStoredPayload() ?: return false
+        val stored = withContext(Dispatchers.IO) { decodeStoredPayload() } ?: return false
         loadedCacheForUserId = stored.userId
         applyStoredPayload(stored)
         ThemeSettingsRepository.onProfileChanged()

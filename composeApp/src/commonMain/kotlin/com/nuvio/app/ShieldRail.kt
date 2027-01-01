@@ -231,7 +231,10 @@ internal fun ShieldTile(
     val poster = id.startsWith("catalog:")
     val scale = if (focused) 1.02f else 1f
     if (focused && nav != null && nav.currentTab == AppScreenTab.Home) {
-        SideEffect { if (nav.last == id) nav.preview = preview }
+        LaunchedEffect(nav, id, preview) {
+            if (nav.preview != null) kotlinx.coroutines.delay(105L)
+            if (focused && nav.last == id) nav.preview = preview
+        }
         if (nav.bannerEnabled) ShieldNeighborArtwork(id, neighbors)
     }
     DisposableEffect(nav, id, click != null) {
@@ -246,7 +249,6 @@ internal fun ShieldTile(
                 focused = it.isFocused
                 if (focused && nav != null && nav.currentTab == AppScreenTab.Home) {
                     nav.last = id
-                    nav.preview = preview
                 }
             }
             .onPreviewKeyEvent {
@@ -289,13 +291,20 @@ internal fun ShieldBanner(displayed: ShieldPreview, height: androidx.compose.ui.
                 })
     }
     val canvas = MaterialTheme.colorScheme.background
-    val shade = if (canvas.alpha == 0f) Color(0xFF090A12) else canvas
-    Box(Modifier.fillMaxWidth().height(height).background(canvas)) {
+    val shade = if (canvas.alpha < .95f) Color(0xFF090A12) else canvas
+    Box(Modifier.fillMaxSize()) {
         ShieldBackdrop(info.art)
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(
-            shade.copy(alpha = .98f), shade.copy(alpha = .81f), shade.copy(alpha = .22f), Color.Transparent)))
-            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, MaterialTheme.colorScheme.background))))
-        Column(Modifier.fillMaxHeight().fillMaxWidth(.62f).padding(horizontal = 24.dp, vertical = 10.dp),
+        val side = remember(shade) { Brush.horizontalGradient(
+            0f to Color.Black.copy(alpha = .84f), .38f to Color.Black.copy(alpha = .56f),
+            .77f to Color.Transparent, 1f to Color.Transparent
+        ) }
+        val floor = remember(shade) { Brush.verticalGradient(
+            0f to Color.Transparent, .22f to Color.Black.copy(alpha = .05f),
+            .44f to shade.copy(alpha = .48f), .66f to shade.copy(alpha = .86f),
+            .91f to shade, 1f to shade
+        ) }
+        Box(Modifier.fillMaxSize().background(side).background(floor))
+        Column(Modifier.height(height).fillMaxWidth(.62f).padding(horizontal = 24.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
             ShieldTitle(info.title, info.logo)
             if (!info.subtitle.isNullOrBlank()) Text(info.subtitle.orEmpty(), color = Color.White,
@@ -341,17 +350,17 @@ internal fun Modifier.tvHighlight(): Modifier {
     val color = MaterialTheme.colorScheme.primary
     // Read focus in the draw phase. Moving the D-pad only invalidates the two rings.
     return this.onFocusChanged { active = it.isFocused }.drawWithContent {
-        val radius = CornerRadius(12.dp.toPx())
+        val radius = CornerRadius(15.dp.toPx())
         if (active) drawRoundRect(color.copy(alpha = .22f), cornerRadius = radius)
         drawContent()
         if (active) {
             val stroke = 3.dp.toPx()
-            val inset = stroke / 2f
+            val inset = stroke / 2f + 1f
             drawRoundRect(
                 color = color,
                 topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
-                size = androidx.compose.ui.geometry.Size((size.width - stroke).coerceAtLeast(0f), (size.height - stroke).coerceAtLeast(0f)),
-                cornerRadius = radius,
+                size = androidx.compose.ui.geometry.Size((size.width - 2*inset).coerceAtLeast(0f), (size.height - 2*inset).coerceAtLeast(0f)),
+                cornerRadius = CornerRadius(15.dp.toPx() - inset),
                 style = Stroke(stroke),
             )
         }
@@ -371,7 +380,7 @@ internal fun Modifier.tvSettingsRow(enabled: Boolean, label: String = ""): Modif
             group?.labels?.remove(target)
         }
     }
-    return this.focusRequester(target).onFocusChanged {
+    return this.padding(horizontal = 7.dp, vertical = 5.dp).focusRequester(target).onFocusChanged {
         if (it.isFocused && group != null) group.history[group.pageKey] = label
     }.onPreviewKeyEvent {
         it.type == KeyEventType.KeyDown && it.key == Key.DirectionLeft &&

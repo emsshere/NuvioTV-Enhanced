@@ -93,6 +93,8 @@ fun ProfileSelectionScreen(
     onSignInWithAccount: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     startupUnlockProfileIndex: Int? = null,
+    flyingProfile: NuvioProfile? = null,
+    flightOrigin: Offset? = null,
 ) {
     val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -286,6 +288,11 @@ fun ProfileSelectionScreen(
                                     val profile = profiles[currentIndex]
                                     ProfileAvatarCard(
                                         profile = profile,
+                                        departure = if (tvChooser && flyingProfile != null) {
+                                            if (profile.profileIndex == flyingProfile.profileIndex) 0
+                                            else if (currentIndex < profiles.indexOfFirst { it.profileIndex == flyingProfile.profileIndex }) -1 else 1
+                                        } else null,
+                                        fade = { contentFadeAlpha.value },
                                         manage = { isEditMode = true; onProfileClick(profile, Offset.Zero) },
                                         isEditMode = isEditMode,
                                         animDelay = currentIndex * 80,
@@ -412,6 +419,23 @@ fun ProfileSelectionScreen(
             )
         }
 
+        if (tvChooser && flyingProfile != null) {
+            val flight = remember(flyingProfile) { Animatable(0f) }
+            LaunchedEffect(flight) { flight.animateTo(1f, tween(335, easing = FastOutSlowInEasing)) }
+            val cx = constraints.maxWidth / 2f
+            val cy = constraints.maxHeight / 2f
+            val origin = flightOrigin?.takeUnless { it == Offset.Zero }
+            Box(Modifier.align(Alignment.Center).graphicsLayer {
+                val p = flight.value
+                translationX = ((origin?.x ?: cx) - cx) * (1f - p)
+                translationY = ((origin?.y ?: cy) - cy + 18.dp.toPx()) * (1f - p)
+                scaleX = 1.08f + .29f * p
+                scaleY = scaleX
+            }) {
+                ProfileAvatarCard(profile = flyingProfile, isEditMode = false, animDelay = 0,
+                    enabled = false, onClick = {}, manage = {})
+            }
+        }
         NuvioToastHost(modifier = Modifier.align(Alignment.TopCenter))
     }
 
@@ -439,6 +463,8 @@ private fun ProfileAvatarCard(
     enabled: Boolean,
     onClick: (Offset) -> Unit,
     manage: () -> Unit,
+    departure: Int? = null,
+    fade: () -> Float = { 1f },
 ) {
     val avatarColor = remember(profile.avatarColorHex) {
         parseHexColor(profile.avatarColorHex)
@@ -486,7 +512,8 @@ private fun ProfileAvatarCard(
             .width(150.dp)
             .focusRequester(target)
             .graphicsLayer {
-                alpha = animAlpha.value
+                translationX = (departure ?: 0) * (1f - fade()) * size.width * .65f
+                alpha = if (departure == 0) 0f else animAlpha.value
                 scaleX = animScale.value * pressScale
                 scaleY = animScale.value * pressScale
                 translationY = animOffset.value
