@@ -186,8 +186,18 @@ internal fun AppGate(
         kotlinx.coroutines.delay(if (playLaunchIntro) AppLaunchIntroMaxDurationMs else AppIntroMinDurationMs)
         introHoldElapsed = true
     }
+    var autoSkipProfileSelection by rememberSaveable { mutableStateOf(false) }
     var startupDataReady by remember { mutableStateOf(!StartupPreloader.isPending) }
     LaunchedEffect(Unit) {
+        if (shieldStartup) {
+            StartupPreloader.awaitChooser()
+            val cached = ProfileRepository.state.value
+            if (cached.profiles.size > 1 && !cached.rememberLastProfileEnabled &&
+                gateScreen == AppGateScreen.Loading.name && authState is AuthState.Loading) {
+                autoSkipProfileSelection = true
+                gateScreen = AppGateScreen.ProfileSelection.name
+            }
+        }
         StartupPreloader.awaitIfStarted()
         startupDataReady = true
     }
@@ -207,7 +217,6 @@ internal fun AppGate(
     }
     var editingProfile by remember { mutableStateOf<NuvioProfile?>(null) }
     var profileEditReturnScreen by rememberSaveable { mutableStateOf(AppGateScreen.ProfileSelection.name) }
-    var autoSkipProfileSelection by rememberSaveable { mutableStateOf(false) }
     var profileSelectionLoading by rememberSaveable { mutableStateOf(false) }
     var profileSelectionTransitionActive by rememberSaveable { mutableStateOf(false) }
     // The profile just tapped, shown bouncing into center on the transition overlay below
@@ -241,7 +250,9 @@ internal fun AppGate(
     // freshly recomposed for the new cycle and, if it reads that stale `true` on its very first
     // frame, immediately plays its exit-and-close sequence instead of ever really appearing. This
     // was the exact bug reported: the animation worked once, then silently "didn't show" after.
+    val profileTimer = remember { mutableStateOf<kotlin.time.TimeMark?>(null) }
     fun beginProfileTransition(profile: NuvioProfile, origin: Offset? = null) {
+        if (shieldStartup) profileTimer.value = kotlin.time.TimeSource.Monotonic.markNow()
         profileTransitionMinDurationElapsed = false
         contentReadyDuringTransition = false
         profileTransitionExiting = false
@@ -254,6 +265,17 @@ internal fun AppGate(
     fun afterProfilePreload(profile: NuvioProfile, select: () -> Unit) {
         if (!shieldStartup) ThemeSettingsRepository.applyProfileTheme(profile.profileIndex)
         gateScope.launch {
+            if (shieldStartup) {
+                StartupPreloader.awaitIfStarted()
+                androidx.compose.runtime.withFrameNanos { }
+                if (!profileSelectionTransitionActive || profile !in ProfileRepository.state.value.profiles) {
+                    if (transitioningProfile == profile) {
+                        profileSelectionLoading = false
+                        profileSelectionTransitionActive = false
+                    }
+                    return@launch
+                }
+            }
             kotlinx.coroutines.coroutineScope {
                 if (shieldStartup) {
                     launch {
@@ -271,7 +293,12 @@ internal fun AppGate(
                 }
                 ProfileRepository.preload(profile.profileIndex)
             }
-            if (transitioningProfile?.profileIndex != profile.profileIndex) return@launch
+            if (transitioningProfile != profile || !profileSelectionTransitionActive) return@launch
+            if (shieldStartup && profile !in ProfileRepository.state.value.profiles) {
+                profileSelectionLoading = false
+                profileSelectionTransitionActive = false
+                return@launch
+            }
             select()
         }
     }
@@ -283,13 +310,17 @@ internal fun AppGate(
         } else {
             ProfileTransitionMinDurationMs
         }
-        if (!shieldStartup) kotlinx.coroutines.delay(minDuration)
+        kotlinx.coroutines.delay(if (shieldStartup) 350L else minDuration)
         profileTransitionMinDurationElapsed = true
     }
 
     LaunchedEffect(contentReadyDuringTransition, profileTransitionMinDurationElapsed) {
         if (contentReadyDuringTransition && profileTransitionMinDurationElapsed) {
             if (shieldStartup) {
+                profileTimer.value?.let {
+                    InAppLogger.info("App/Startup", "Profile to Home: ${it.elapsedNow().inWholeMilliseconds}ms")
+                }
+                profileTimer.value = null
                 profileSelectionLoading = false
                 profileSelectionTransitionActive = false
             } else profileTransitionExiting = true
@@ -530,6 +561,7 @@ internal fun AppGate(
             }
             is AuthState.Unauthenticated -> {
                 if (allowCachedProfileAccess) {
+                    if (shieldStartup && profileSelectionLoading) return@LaunchedEffect
                     enterProfileGate(cachedProfiles, syncOnEnter = false)
                 } else {
                     ProfileRepository.clearInMemory()
@@ -556,6 +588,7 @@ internal fun AppGate(
 
     LaunchedEffect(
         gateScreen,
+        startupDataReady,
         autoSkipProfileSelection,
         profileState.profiles,
         profileState.hasEverSelectedProfile,
@@ -563,6 +596,7 @@ internal fun AppGate(
         profileState.activeProfile?.profileIndex,
         profileState.activeProfile?.pinEnabled,
     ) {
+        if (shieldStartup && (!startupDataReady || profileSelectionLoading)) return@LaunchedEffect
         if (
             autoSkipProfileSelection &&
             gateScreen == AppGateScreen.ProfileSelection.name
@@ -582,6 +616,16 @@ internal fun AppGate(
             selectProfile(onlyProfile, sync = true)
             gateScreen = AppGateScreen.Main.name
             autoSkipProfileSelection = false
+        }
+    }
+
+    if (ownsAppRuntime) {
+        val rpcReady = gateScreen == AppGateScreen.Main.name && !profileSelectionLoading &&
+            !profileSelectionTransitionActive && profileState.activeProfile != null &&
+            authState is AuthState.Authenticated && introDismissed
+        androidx.compose.runtime.SideEffect { DiscordTv.select(rpcReady) }
+        androidx.compose.runtime.DisposableEffect(Unit) {
+            onDispose { DiscordTv.select(false) }
         }
     }
 
@@ -723,6 +767,7 @@ internal fun AppGate(
                                 )
                             },
                             onSwitchProfile = {
+                                DiscordTv.select(false)
                                 autoSkipProfileSelection = false
                                 profileSelectionLoading = false
                                 profileSelectionTransitionActive = false
@@ -777,7 +822,7 @@ internal fun AppGate(
             } else {
                 fadeIn(tween(400))
             },
-            exit = fadeOut(tween(if (shieldStartup) 85 else 400)),
+            exit = fadeOut(tween(if (shieldStartup) 165 else 400)),
             modifier = Modifier
                 .fillMaxSize()
                 .zIndex(NuvioTokens.Z.dialog),
@@ -796,8 +841,11 @@ internal fun AppGate(
                 ) {
                     onBack?.invoke()
                 }
-                val showChooser = gateScreen == AppGateScreen.ProfileSelection.name && !profileSelectionTransitionActive
-                if (!shieldStartup || showChooser) ProfileSelectionScreen(
+                val flying = if (shieldStartup && (profileSelectionTransitionActive ||
+                    gateScreen == AppGateScreen.Main.name)) transitioningProfile else null
+                ProfileSelectionScreen(
+                    flyingProfile = flying,
+                    flightOrigin = profileTransitionOrigin,
                     onProfileSelected = { profile, tapCenter ->
                         if (
                             !profileSelectionLoading &&
@@ -834,7 +882,7 @@ internal fun AppGate(
                     } else {
                         null
                     },
-                    interactionEnabled = !profileSelectionLoading,
+                    interactionEnabled = !profileSelectionLoading && flying == null,
                     onBack = onBack,
                     activeProfileIndex = if (autoSkipProfileSelection) null else profileState.activeProfile?.profileIndex,
                     // Also gated on `gateScreen`, not just `profileSelectionTransitionActive`:
@@ -850,9 +898,7 @@ internal fun AppGate(
                         gateScreen != AppGateScreen.Main.name,
                     modifier = Modifier.fillMaxSize(),
                 )
-                if (shieldStartup) {
-                    if (profileSelectionTransitionActive) ShieldLoadingScreen()
-                } else androidx.compose.animation.AnimatedVisibility(
+                if (!shieldStartup) androidx.compose.animation.AnimatedVisibility(
                     visible = profileSelectionTransitionActive,
                     enter = fadeIn(tween(180)),
                     exit = fadeOut(tween(450)),

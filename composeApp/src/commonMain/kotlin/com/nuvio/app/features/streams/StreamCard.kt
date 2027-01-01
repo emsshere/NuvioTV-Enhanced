@@ -97,9 +97,9 @@ internal fun StreamCard(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 68.dp)
+            .heightIn(min = if (tv) 82.dp else 68.dp)
             .shadow(
-                elevation = 2.dp,
+                elevation = if (tv) 0.dp else 2.dp,
                 shape = cardShape,
                 ambientColor = Color.Black.copy(alpha = 0.04f),
                 spotColor = Color.Black.copy(alpha = 0.04f),
@@ -121,6 +121,7 @@ internal fun StreamCard(
                 blurRadius = 18.dp,
                 staticFromBackdrop = true,
             )
+            .then(if (tv) Modifier.background(if (outlined || isCurrent) Color(0xFF2A1C2A) else Color(0xFF191A24)) else Modifier)
             .then(
                 if (isCurrent || outlined) {
                     Modifier.border(
@@ -139,11 +140,19 @@ internal fun StreamCard(
                 onClick = onClick,
                 onLongClick = onLongClick,
             )
-            .padding(14.dp),
+            .padding(horizontal = if (tv) 18.dp else 14.dp, vertical = if (tv) 10.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (tv && enabled) {
+            Box(Modifier.size(36.dp).background(Color.White.copy(alpha = .09f),
+                    androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+                androidx.compose.material3.Icon(Icons.Rounded.PlayArrow, contentDescription = null,
+                    modifier = Modifier.size(22.dp), tint = Color.White)
+            }
+            Spacer(Modifier.width(14.dp))
+        }
         Column(modifier = Modifier.weight(1f)) {
-            if (hasBadges && badgePlacement == StreamBadgePlacement.TOP) {
+            if (!tv && hasBadges && badgePlacement == StreamBadgePlacement.TOP) {
                 StreamCardBadgeRow(
                     badgeImages = badgeImages,
                     labelBadges = labelBadges,
@@ -179,37 +188,33 @@ internal fun StreamCard(
             }
 
             if (tv) {
-                val facts = remember(stream) {
-                    val info = SmartStreamQuality.cached(stream)
-                    (info.summary("Instant").split(" · ") + info.audio.map { it.label })
-                        .filter { it.isNotBlank() }.distinct()
+                val facts = remember(stream, showFileSizeBadges) {
+                    SmartStreamQuality.cached(stream).tvSourceSummary("Instant", showFileSizeBadges)
                 }
-                if (facts.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(vertical = 5.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    facts.take(8).forEach { fact ->
-                        Text(fact, maxLines = 1, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                            color = Color.White, modifier = Modifier.background(Color.White.copy(alpha = .12f),
-                                RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
-                    }
-                }
+                if (facts.isNotBlank()) Text(
+                    text = facts, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFFE1E2F0), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 3.dp),
+                )
             }
             val subtitle = stream.streamSubtitle
             if (!subtitle.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = subtitle.tvPlainText(),
-                    maxLines = if (tv) 2 else Int.MAX_VALUE,
+                    text = if (tv) subtitle.tvPlainText().lineSequence().map { it.trim() }
+                        .firstOrNull { it.isNotBlank() }.orEmpty() else subtitle.tvPlainText(),
+                    maxLines = if (tv) 1 else Int.MAX_VALUE,
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontSize = 12.sp,
                         lineHeight = 18.sp,
                         shadow = streamGlassTextShadow(),
                     ),
-                    color = Color.White,
+                    color = if (tv) Color(0xFFB4B6C7) else Color.White,
                 )
             }
 
-            if (hasBadges && badgePlacement == StreamBadgePlacement.BOTTOM) {
+            if (!tv && hasBadges && badgePlacement == StreamBadgePlacement.BOTTOM) {
                 Spacer(modifier = Modifier.height(5.dp))
                 StreamCardBadgeRow(
                     badgeImages = badgeImages,
@@ -220,13 +225,10 @@ internal fun StreamCard(
             }
         }
 
-        if (tv && enabled) {
-            Spacer(Modifier.width(10.dp))
-            androidx.compose.material3.Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White)
-        }
         if (showAddonLogo || tv) {
             Spacer(modifier = Modifier.width(12.dp))
             Column(
+                modifier = if (tv) Modifier.width(146.dp) else Modifier,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (!stream.addonLogo.isNullOrBlank()) {
@@ -242,7 +244,7 @@ internal fun StreamCard(
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = stream.usenetLabel ?: stream.displayAddonName(),
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, shadow = streamGlassTextShadow()),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = if (tv) 12.sp else 10.sp, shadow = streamGlassTextShadow()),
                     color = Color.White,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -415,4 +417,16 @@ private fun StreamItem.instantServiceLabel(): String? {
         .ifBlank { status.providerName.trim() }
         .ifBlank { DebridProviders.displayName(status.providerId) }
     return "- $providerLabel Instant"
+}
+
+
+internal fun SmartStreamInfo.tvSourceSummary(instantLabel: String, includeSize: Boolean = true): String {
+    val spoken = languages.codes.map { it.uppercase() }.distinct()
+    val language = spoken.take(2).joinToString(" / ") +
+        if (spoken.size > 2) " +${spoken.size - 2}" else ""
+    return listOfNotNull(
+        resolution?.label, hdr?.label, codec?.takeIf { it != SmartCodec.OTHER }?.label,
+        audio.firstOrNull()?.label, if (includeSize) sizeBytes?.let(::formatSmartSize) else null,
+        instantLabel.takeIf { instant == SmartInstant.YES }, language.takeIf { it.isNotBlank() }
+    ).distinct().joinToString("   ·   ")
 }

@@ -144,7 +144,7 @@ internal fun SmartStreamControls(
         val bestButton: @Composable (Modifier) -> Unit = { buttonModifier ->
             if (best != null) Row(
                 modifier = buttonModifier
-                    .heightIn(min = 60.dp)
+                    .heightIn(min = if (tv) 54.dp else 60.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .ambientLiquidGlass(
                         shape = RoundedCornerShape(16.dp),
@@ -158,7 +158,7 @@ internal fun SmartStreamControls(
                         onClick = { onPlay(best.stream) },
                         onLongClick = { showBest = true },
                     )
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(horizontal = 14.dp, vertical = if (tv) 7.dp else 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -178,7 +178,9 @@ internal fun SmartStreamControls(
                         color = colors.onAccent,
                         maxLines = 1,
                     )
-                    val summary = best.info.summary(stringResource(Res.string.smart_streams_instant)).ifBlank { best.stream.addonName }
+                    val instant = stringResource(Res.string.smart_streams_instant)
+                    val summary = (if (tv) best.info.tvSourceSummary(instant) else best.info.summary(instant))
+                        .ifBlank { best.stream.addonName }
                     Text(
                         text = summary,
                         style = MaterialTheme.typography.labelMedium,
@@ -337,7 +339,7 @@ private fun SmartBarButton(
     val shape = RoundedCornerShape(16.dp)
     Row(
         modifier = modifier
-            .height(if (com.nuvio.app.LocalSourceToolbar.current) 60.dp else 44.dp)
+            .height(if (com.nuvio.app.LocalSourceToolbar.current) 54.dp else 44.dp)
             .clip(shape)
             .ambientLiquidGlass(
                 shape = shape,
@@ -348,6 +350,7 @@ private fun SmartBarButton(
                 staticFromBackdrop = true,
             )
             .then(if (highlighted) Modifier.border(1.dp, colors.accent.copy(alpha = 0.55f), shape) else Modifier)
+            .then(if (com.nuvio.app.LocalSourceToolbar.current) Modifier.background(Color(0xFF242531)) else Modifier)
             .tvRing(16).clickable(onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

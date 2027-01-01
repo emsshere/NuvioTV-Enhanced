@@ -472,8 +472,8 @@ private fun MobileStreamsLayout(
         if (tv) {
             com.nuvio.app.ShieldBackdrop(heroArtwork)
             Box(Modifier.fillMaxSize()
-                .background(Brush.horizontalGradient(0f to Color(0xF306060A), 1f to Color(0x5606060A)))
-                .background(Brush.verticalGradient(0f to Color.Transparent, .42f to Color(0xDF08080D), 1f to Color(0xFF08080D))))
+                .background(Brush.horizontalGradient(0f to Color(0xF306060A), 1f to Color(0x9906060A)))
+                .background(Brush.verticalGradient(0f to Color.Transparent, .33f to Color(0xF008080D), 1f to Color(0xFF08080D))))
         } else if (cinematic) {
             ArtworkBackdrop(
                 image = rememberArtworkBackdrop(heroArtwork),
@@ -498,6 +498,7 @@ private fun MobileStreamsLayout(
                                 episodeTitle?.takeUnless { it == title }?.tvPlainText()
                             ).joinToString("  •  "), color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
+                        ResumeBanner(positionMs = resumePositionMs, progressFraction = resumeProgressFraction)
                         if (showSearchField) StreamSearchField(query = searchQuery, onQueryChange = onSearchQueryChange,
                             modifier = Modifier.fillMaxWidth(.33f).tvRing())
                     }
@@ -527,14 +528,19 @@ private fun MobileStreamsLayout(
                         .fillMaxWidth()
                         .weight(1f),
                 ) {
-                    if ((resumePositionMs != null && resumePositionMs > 0L) || (resumeProgressFraction != null && resumeProgressFraction > 0f)) {
+                    if (!tv && ((resumePositionMs != null && resumePositionMs > 0L) || (resumeProgressFraction != null && resumeProgressFraction > 0f))) {
                         ResumeBanner(
                             positionMs = resumePositionMs,
                             progressFraction = resumeProgressFraction,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                         )
                     }
+                    val tabs = if (tv) {
+                        val ids = listOf<String?>(null) + uiState.groups.sourceTabs().map { it.addonId }
+                        remember(ids) { TvProviderTabs(ids) }
+                    } else null
                     ProviderFilterRow(
+                        tvTabs = tabs,
                         groups = uiState.groups,
                         selectedFilter = uiState.selectedFilter,
                         onFilterSelected = { addonId -> StreamsRepository.selectFilter(addonId) },
@@ -551,7 +557,9 @@ private fun MobileStreamsLayout(
                     val smartStreams = if (smartSettings.smartSorting) {
                         rememberSmartStreams(
                             listState = listUiState.uiState,
-                            allState = uiState,
+                            allState = if (tv) listUiState.uiState.let { current ->
+                                current.copy(groups = current.filteredGroups)
+                            } else uiState,
                             debridEnabled = debridEnabled,
                             isEpisode = isEpisode,
                         ).also { state ->
@@ -592,7 +600,7 @@ private fun MobileStreamsLayout(
                         onStreamLongPress = onStreamLongPress,
                         resumePositionMs = resumePositionMs,
                         resumeProgressFraction = resumeProgressFraction,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).tvProviderKeys(tabs, uiState.selectedFilter, true),
                     )
                 }
             }
