@@ -1,6 +1,7 @@
 package com.nuvio.app.features.streams
 
-import com.nuvio.app.tvControl
+import com.nuvio.app.tvRing
+import com.nuvio.app.shieldPress
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -139,10 +140,10 @@ internal fun SmartStreamControls(
     val filters = state.settings.filters
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (best != null) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
+        val tv = com.nuvio.app.LocalSourceToolbar.current
+        val bestButton: @Composable (Modifier) -> Unit = { buttonModifier ->
+            if (best != null) Row(
+                modifier = buttonModifier
                     .heightIn(min = 60.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .ambientLiquidGlass(
@@ -153,7 +154,7 @@ internal fun SmartStreamControls(
                         refractionHeight = 8.dp,
                         staticFromBackdrop = true,
                     )
-                    .tvControl().combinedClickable(
+                    .tvRing(16).shieldPress({ onPlay(best.stream) }, { showBest = true }).combinedClickable(
                         onClick = { onPlay(best.stream) },
                         onLongClick = { showBest = true },
                     )
@@ -189,7 +190,9 @@ internal fun SmartStreamControls(
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!tv) bestButton(Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (tv && best != null) bestButton(Modifier.weight(2.2f))
             SmartBarButton(
                 icon = { Icon(Icons.Rounded.SwapVert, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 label = smartSortTitle(state.settings.sortMode),
@@ -260,7 +263,7 @@ internal fun SmartStreamControls(
                                     staticFromBackdrop = true,
                                 )
                                 .border(1.dp, colors.accent.copy(alpha = 0.55f), CircleShape)
-                                .tvControl().clickable(onClick = chip.remove)
+                                .tvRing(16).clickable(onClick = chip.remove)
                                 .padding(start = 12.dp, end = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -286,7 +289,7 @@ internal fun SmartStreamControls(
                     color = colors.textSecondary,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .tvControl().clickable { updateFilters { SmartStreamFilters() } }
+                        .tvRing(16).clickable { updateFilters { SmartStreamFilters() } }
                         .padding(horizontal = 8.dp, vertical = 8.dp),
                 )
             }
@@ -334,7 +337,7 @@ private fun SmartBarButton(
     val shape = RoundedCornerShape(16.dp)
     Row(
         modifier = modifier
-            .height(44.dp)
+            .height(if (com.nuvio.app.LocalSourceToolbar.current) 60.dp else 44.dp)
             .clip(shape)
             .ambientLiquidGlass(
                 shape = shape,
@@ -345,7 +348,7 @@ private fun SmartBarButton(
                 staticFromBackdrop = true,
             )
             .then(if (highlighted) Modifier.border(1.dp, colors.accent.copy(alpha = 0.55f), shape) else Modifier)
-            .tvControl().clickable(onClick = onClick)
+            .tvRing(16).clickable(onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -480,7 +483,7 @@ private fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChec
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .tvControl().clickable { onCheckedChange(!checked) }
+            .tvRing(16).clickable { onCheckedChange(!checked) }
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -533,7 +536,7 @@ private fun <T> Segmented(
                     .height(34.dp)
                     .clip(RoundedCornerShape(9.dp))
                     .background(if (isSelected) colors.accent else Color.Transparent)
-                    .tvControl().clickable { onSelect(option) },
+                    .tvRing(16).clickable { onSelect(option) },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -577,7 +580,7 @@ private fun <T> ChipSection(
                             if (isSelected) colors.accent.copy(alpha = 0.6f) else colors.borderDefault,
                             CircleShape,
                         )
-                        .tvControl().clickable { onToggle(option) }
+                        .tvRing(16).clickable { onToggle(option) }
                         .padding(horizontal = 14.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -602,7 +605,7 @@ private fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier 
             .height(52.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(colors.accent)
-            .tvControl().clickable(onClick = onClick),
+            .tvRing(16).clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -626,7 +629,7 @@ private fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifie
             .height(52.dp)
             .clip(RoundedCornerShape(14.dp))
             .border(1.dp, colors.borderDefault, RoundedCornerShape(14.dp))
-            .tvControl().clickable(onClick = onClick),
+            .tvRing(16).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -651,7 +654,7 @@ private fun SmartSortSheet(state: SmartStreamsState, onDismiss: () -> Unit) {
                         .fillMaxWidth()
                         .heightIn(min = 62.dp)
                         .background(if (isSelected) colors.accent.copy(alpha = 0.12f) else Color.Transparent)
-                        .tvControl().clickable {
+                        .tvRing(16).clickable {
                             SmartStreamSettingsRepository.update { it.copy(sortMode = mode) }
                             close()
                         }
@@ -796,7 +799,7 @@ internal fun SmartStreamPreferencesSheet(onDismiss: () -> Unit) {
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)
                             .background(if (isSelected) colors.accent.copy(alpha = 0.12f) else Color.Transparent)
-                            .tvControl().clickable { SmartStreamSettingsRepository.update { it.copy(sortMode = mode) } }
+                            .tvRing(16).clickable { SmartStreamSettingsRepository.update { it.copy(sortMode = mode) } }
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1026,11 +1029,10 @@ internal fun LazyListScope.smartSortedStreamSection(
     resumePositionMs: Long?,
     resumeProgressFraction: Float?,
 ) {
+    val keys = streams.stableStreamKeys("smart")
     itemsIndexed(
         items = streams,
-        key = { index, stream ->
-            streamCardRenderKey(sectionKey = "smart", sourceIndex = 0, itemIndex = index, stream = stream)
-        },
+        key = { index, _ -> keys[index] },
     ) { _, stream ->
         val isSelectable = stream.isSelectableForPlayback(debridEnabled)
         val isUnsupportedTorrentStream =

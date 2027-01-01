@@ -60,6 +60,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.nuvio.app.tvPlainText
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.format.extractReleaseYearForDisplay
 import com.nuvio.app.core.ui.ArtworkBackdrop
@@ -221,7 +223,11 @@ private fun BackdropArtwork(
             )
         }
 
-        if (!cinematic) Box(
+        if (com.nuvio.app.LocalShieldNavigation.current) {
+            Box(Modifier.fillMaxSize()
+                .background(Brush.horizontalGradient(0f to Color(0xF0000000), .46f to Color(0x99000000), .88f to Color.Transparent))
+                .background(Brush.verticalGradient(0f to Color.Transparent, .34f to Color(0x11000000), .78f to Color(0xEC08080B), 1f to Color(0xFF08080B))))
+        } else if (!cinematic) Box(
             modifier = Modifier
                 .fillMaxSize()
                 .drawWithCache {
@@ -297,6 +303,7 @@ fun TabletDetailHero(
     )
     var logoLoadError by remember(meta.id, meta.logo) { mutableStateOf(false) }
     val logoUrl = meta.logo?.takeIf { it.isNotBlank() }
+    val tv = com.nuvio.app.LocalShieldNavigation.current
     val heroMinHeight = if (viewportHeight > 0.dp) viewportHeight else TabletHeroHeight
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -314,92 +321,117 @@ fun TabletDetailHero(
                 .padding(
                     start = horizontalPadding,
                     end = horizontalPadding,
-                    top = TabletHeroTopInset,
-                    bottom = bottomInset + space.s24,
+                    top = if (tv) 46.dp else TabletHeroTopInset,
+                    bottom = if (tv) 14.dp else bottomInset + space.s24,
                 ),
         ) {
-            if (logoUrl != null && !logoLoadError) {
-                AsyncImage(
-                    model = logoUrl,
-                    contentDescription = stringResource(Res.string.detail_logo_content_description, meta.name),
-                    modifier = Modifier
-                        .widthIn(max = 560.dp)
-                        .height(120.dp),
-                    alignment = Alignment.CenterStart,
-                    contentScale = ContentScale.Fit,
-                    onError = { logoLoadError = true },
-                )
-            } else {
-                Text(
-                    text = meta.name,
-                    style = MaterialTheme.typography.displayLarge.copy(
-                        fontSize = NuvioTokens.Type.displayMd,
-                        lineHeight = NuvioTokens.LineHeight.displayMd,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = NuvioTokens.LetterSpacing.none,
-                    ),
-                    color = colorScheme.onBackground,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (showOverview) {
-                Spacer(modifier = Modifier.height(space.s20))
-                TabletHeroMetaRow(meta = meta, showImdbRating = showOverallRatings && !isMdbListActive)
-                AnimatedVisibility(
-                    visible = isMdbListActive && meta.externalRatings.isNotEmpty(),
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically(),
-                ) {
-                    Column {
-                        Spacer(modifier = Modifier.height(space.s12))
-                        DetailRatingsRow(
-                            ratings = meta.externalRatings,
-                            modifier = Modifier.widthIn(max = 520.dp),
-                            ratingOrder = ratingOrder,
+            if (tv) {
+                Column(Modifier.fillMaxWidth(.65f), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(7.dp)) {
+                    com.nuvio.app.ShieldTitle(meta.name.tvPlainText(), logoUrl)
+                    if (showOverview) {
+                        val facts = listOfNotNull(
+                            meta.releaseInfo?.trim()?.trimEnd('–','-', '—'),
+                            meta.genres.take(2).joinToString(" • ").ifBlank { null },
+                            formatRuntimeForDisplay(meta.runtime), meta.ageRating
+                        ).filter { it.isNotBlank() }
+                        Text(facts.joinToString("   •   "), fontSize = 15.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (showOverallRatings || isMdbListActive) ShieldRatings(null, meta)
+                        meta.description?.takeIf { it.isNotBlank() }?.let {
+                            ExpandableDescription(text = it.tvPlainText().replaceFirst(com.nuvio.app.leadingRating, ""), collapsedMaxLines = 3,
+                                style = MaterialTheme.typography.bodyLarge.copy(color = Color.White, fontSize = 16.sp, lineHeight = 21.sp))
+                        }
+                        val credits = listOfNotNull(
+                            meta.director.takeIf { it.isNotEmpty() }?.let { stringResource(Res.string.details_director) + "  " + it.joinToString() },
+                            meta.writer.takeIf { it.isNotEmpty() }?.let { stringResource(Res.string.details_writer) + "  " + it.joinToString() }
                         )
+                        if (credits.isNotEmpty()) Text(credits.joinToString("   •   ").tvPlainText(),
+                            fontSize = 13.sp, color = Color.White.copy(alpha = .8f), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
-            }
-            if (meta.genres.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(space.s12))
-                Text(
-                    text = meta.genres.take(4).joinToString(" • "),
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = NuvioTokens.Type.bodyMd,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = NuvioTokens.LetterSpacing.none,
-                    ),
-                    color = colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (showOverview) {
-                val credit = when {
-                    meta.director.isNotEmpty() -> stringResource(Res.string.details_director) to meta.director
-                    meta.writer.isNotEmpty() -> stringResource(Res.string.details_writer) to meta.writer
-                    else -> null
+            } else {
+                if (logoUrl != null && !logoLoadError) {
+                    AsyncImage(
+                        model = logoUrl,
+                        contentDescription = stringResource(Res.string.detail_logo_content_description, meta.name),
+                        modifier = Modifier
+                            .widthIn(max = 560.dp)
+                            .height(120.dp),
+                        alignment = Alignment.CenterStart,
+                        contentScale = ContentScale.Fit,
+                        onError = { logoLoadError = true },
+                    )
+                } else {
+                    Text(
+                        text = meta.name,
+                        style = MaterialTheme.typography.displayLarge.copy(
+                            fontSize = NuvioTokens.Type.displayMd,
+                            lineHeight = NuvioTokens.LineHeight.displayMd,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = NuvioTokens.LetterSpacing.none,
+                        ),
+                        color = colorScheme.onBackground,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                credit?.let { (label, names) ->
-                    Spacer(modifier = Modifier.height(space.s8))
-                    MetaLabelValueRow(label = label, value = names.joinToString(", "))
+                if (showOverview) {
+                    Spacer(modifier = Modifier.height(space.s20))
+                    TabletHeroMetaRow(meta = meta, showImdbRating = showOverallRatings && !isMdbListActive)
+                    AnimatedVisibility(
+                        visible = isMdbListActive && meta.externalRatings.isNotEmpty(),
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically(),
+                    ) {
+                        Column {
+                            Spacer(modifier = Modifier.height(space.s12))
+                            DetailRatingsRow(
+                                ratings = meta.externalRatings,
+                                modifier = Modifier.widthIn(max = 520.dp),
+                                ratingOrder = ratingOrder,
+                            )
+                        }
+                    }
                 }
-            }
-            meta.description?.takeIf { showOverview && it.isNotBlank() }?.let { synopsis ->
-                Spacer(modifier = Modifier.height(space.s16))
-                ExpandableDescription(
-                    text = synopsis,
-                    collapsedMaxLines = 4,
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        fontSize = NuvioTokens.Type.bodyLg,
-                        lineHeight = NuvioTokens.LineHeight.bodyLg,
-                        letterSpacing = NuvioTokens.LetterSpacing.none,
-                    ),
-                )
+                if (meta.genres.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(space.s12))
+                    Text(
+                        text = meta.genres.take(4).joinToString(" • "),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = NuvioTokens.Type.bodyMd,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = NuvioTokens.LetterSpacing.none,
+                        ),
+                        color = colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (showOverview) {
+                    val credit = when {
+                        meta.director.isNotEmpty() -> stringResource(Res.string.details_director) to meta.director
+                        meta.writer.isNotEmpty() -> stringResource(Res.string.details_writer) to meta.writer
+                        else -> null
+                    }
+                    credit?.let { (label, names) ->
+                        Spacer(modifier = Modifier.height(space.s8))
+                        MetaLabelValueRow(label = label, value = names.joinToString(", "))
+                    }
+                }
+                meta.description?.takeIf { showOverview && it.isNotBlank() }?.let { synopsis ->
+                    Spacer(modifier = Modifier.height(space.s16))
+                    ExpandableDescription(
+                        text = synopsis,
+                        collapsedMaxLines = 4,
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontSize = NuvioTokens.Type.bodyLg,
+                            lineHeight = NuvioTokens.LineHeight.bodyLg,
+                            letterSpacing = NuvioTokens.LetterSpacing.none,
+                        ),
+                    )
+                }
             }
             if (actions != null) {
-                Spacer(modifier = Modifier.height(space.s24))
+                Spacer(modifier = Modifier.height(if (tv) 14.dp else space.s24))
                 actions()
             }
         }

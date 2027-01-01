@@ -1,6 +1,7 @@
 package com.nuvio.app.features.details.components
 
 import com.nuvio.app.tvControl
+import com.nuvio.app.tvRing
 
 import com.nuvio.app.features.details.seasonLabel
 import androidx.compose.animation.AnimatedContent
@@ -285,7 +286,14 @@ fun DetailSeriesContent(
                             if (navigatorOrderInitialized) rowState.scrollToItem(0)
                             navigatorOrderInitialized = true
                         }
-                        EpisodeNavigatorBar(
+                        val tv = com.nuvio.app.LocalShieldNavigation.current
+                        var showTools by rememberSaveable(meta.id, seasonForContent) { mutableStateOf(false) }
+                        if (tv) {
+                            Text(if (showTools) "Hide episode controls" else "Search  •  Go to  •  Sort",
+                                modifier = Modifier.tvRing().clickable { showTools = !showTools }.padding(horizontal = 12.dp, vertical = 7.dp),
+                                color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge)
+                        }
+                        if (!tv || showTools) EpisodeNavigatorBar(
                             state = navigator,
                             shownCount = shownEpisodes.size,
                             totalCount = seasonEpisodes.size,
@@ -701,7 +709,7 @@ private fun SeasonTextChipScrollRow(
                             Modifier.background(Color.Transparent)
                         },
                     )
-                    .tvControl().combinedClickable(
+                    .tvRing().combinedClickable(
                         onClick = { onSelect(season) },
                         onLongClick = onLongPress?.let { handler -> { handler(season) } },
                     )
@@ -803,7 +811,7 @@ private fun SeasonPosterButton(
     Column(
         modifier = Modifier
             .width(sizing.seasonPosterWidth)
-            .tvControl().combinedClickable(
+            .tvRing().combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick,
             ),
@@ -893,7 +901,15 @@ private fun EpisodeHorizontalRow(
     onEpisodeClick: ((MetaVideo) -> Unit)?,
     onEpisodeLongPress: ((MetaVideo) -> Unit)?,
 ) {
-    val rowMetrics = rememberEpisodeHorizontalCardMetrics(maxWidthDp)
+    val defaults = rememberEpisodeHorizontalCardMetrics(maxWidthDp)
+    val tv = com.nuvio.app.LocalShieldNavigation.current
+    val rowMetrics = remember(defaults, maxWidthDp, tv) {
+        if (!tv) defaults else {
+            val width = ((maxWidthDp - 48f) / 4f).coerceIn(192f, 380f).dp
+            defaults.copy(cardWidth = width, cardHeight = width * .62f, itemSpacing = 12.dp,
+                titleTextSize = 15.sp, titleLineHeight = 18.sp, contentPadding = 10.dp)
+        }
+    }
     var positionedFor by remember { mutableStateOf<Int?>(null) }
     var hasPositioned by remember { mutableStateOf(false) }
 
@@ -1011,6 +1027,7 @@ private fun EpisodeHorizontalCard(
         modifier = Modifier
             .width(metrics.cardWidth)
             .height(metrics.cardHeight)
+            .tvRing()
             .clip(cardShape)
             .ambientLiquidGlass(
                 shape = cardShape,
@@ -1121,7 +1138,7 @@ private fun EpisodeHorizontalCard(
                 overflow = TextOverflow.Ellipsis,
             )
 
-            if (!video.overview.isNullOrBlank()) {
+            if (!com.nuvio.app.LocalShieldNavigation.current && !video.overview.isNullOrBlank()) {
                 Text(
                     text = video.overview,
                     style = MaterialTheme.typography.bodySmall.copy(
@@ -1591,7 +1608,7 @@ private fun EpisodeListCard(
                 color = Color.White.copy(alpha = 0.1f),
                 shape = cardShape,
             )
-            .tvControl().combinedClickable(
+            .tvRing().combinedClickable(
                 enabled = onClick != null || onLongPress != null,
                 onClick = { onClick?.invoke() },
                 onLongClick = onLongPress,

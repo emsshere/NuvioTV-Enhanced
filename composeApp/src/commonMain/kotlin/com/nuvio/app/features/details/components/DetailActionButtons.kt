@@ -1,6 +1,7 @@
 package com.nuvio.app.features.details.components
 
 import com.nuvio.app.tvDetailButton
+import com.nuvio.app.shieldPress
 import com.nuvio.app.tvScrollContainer
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -515,7 +516,18 @@ fun TabletDetailHeroActions(
     val playShape = RoundedCornerShape(40.dp)
     val resolvedPlayLabel = if (playEnabled) playLabel else stringResource(Res.string.playback_unavailable)
 
-    if (landscape && !com.nuvio.app.LocalShieldNavigation.current) {
+    if (com.nuvio.app.LocalShieldNavigation.current) {
+        Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            PlayButton(resolvedPlayLabel, playEnabled, playPainter, RoundedCornerShape(14.dp),
+                52.dp, true, onPlayClick, onPlayLongClick, Modifier.width(224.dp))
+            DetailIconActionRow(actions = actionSet.icons, preferredSize = 48.dp, preferredSpacing = 12.dp,
+                modifier = Modifier.weight(1f), horizontalAlignment = Alignment.Start)
+            if (onRateClick != null) UserRatingStars(rating = userRating, onClick = onRateClick, starSize = TabletRatingStarSize)
+        }
+        Text(com.nuvio.app.LocalShieldDetails.current?.caption.orEmpty(), color = Color.White,
+            style = MaterialTheme.typography.labelLarge, maxLines = 1, modifier = Modifier.height(20.dp))
+    } else if (landscape) {
         Row(
             modifier = modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(TabletHeroActionGap),
@@ -645,6 +657,7 @@ internal fun DetailIconAction(
     size: Dp,
     onLongClick: (() -> Unit)? = null,
 ) {
+    val tv = com.nuvio.app.LocalShieldNavigation.current
     val glassActive = !action.isActive && isAmbientLiquidGlassActive()
     Surface(
         modifier = modifier
@@ -665,7 +678,9 @@ internal fun DetailIconAction(
                 },
             ),
         shape = CircleShape,
-        color = if (action.isActive) {
+        color = if (tv && !action.isActive) {
+            Color(0xB4383842)
+        } else if (action.isActive) {
             MaterialTheme.colorScheme.onBackground
         } else if (glassActive) {
             Color.Transparent
@@ -682,7 +697,8 @@ internal fun DetailIconAction(
         Box(
             modifier = Modifier
                 .size(size)
-                .tvDetailButton(play = false, activate = if (onLongClick == null) onClick else null)
+                .shieldPress(if (tv) onClick else null, if (tv) onLongClick else null)
+                .tvDetailButton(play = false, activate = if (onLongClick == null) onClick else null, label = action.label)
                 .combinedClickable(
                     onClick = onClick,
                     onLongClick = onLongClick,
@@ -735,6 +751,7 @@ private fun PlayButton(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .shieldPress(onPlayClick, onPlayLongClick.takeIf { playEnabled })
                     .tvDetailButton(play = true, enabled = playEnabled)
                     .combinedClickable(
                         enabled = playEnabled,

@@ -2,7 +2,8 @@ package com.nuvio.app.features.streams
 
 import com.nuvio.app.tvPassive
 
-import com.nuvio.app.tvControl
+import com.nuvio.app.tvRing
+import com.nuvio.app.tvInitialSource
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -117,9 +118,13 @@ internal fun ProviderFilterRow(
         if (onRefresh != null) {
             refreshChip(isRefreshing, onRefresh)
         }
-        chip(null, selectedFilter == null) { onFilterSelected(null) }
+        if (com.nuvio.app.LocalSourceToolbar.current) {
+            Box(Modifier.tvInitialSource()) { chip(null, selectedFilter == null) { onFilterSelected(null) } }
+        } else chip(null, selectedFilter == null) { onFilterSelected(null) }
         addonGroups.forEach { group ->
-            chip(group, selectedFilter == group.addonId) { onFilterSelected(group.addonId) }
+            androidx.compose.runtime.key(group.addonId) {
+                chip(group, selectedFilter == group.addonId) { onFilterSelected(group.addonId) }
+            }
         }
     }
 
@@ -296,7 +301,7 @@ private fun FilterChip(
                 refractionHeight = 8.dp,
                 staticFromBackdrop = true,
             )
-            .tvControl().combinedClickable(
+            .tvRing(16).combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick,

@@ -67,6 +67,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.tvPlainText
+import com.nuvio.app.tvRing
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -315,7 +317,8 @@ fun StreamsScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        val isTabletLayout = maxWidth >= 768.dp
+        val shield = com.nuvio.app.LocalShieldNavigation.current
+        val isTabletLayout = !shield && maxWidth >= 768.dp
 
         if (isTabletLayout) {
             TabletStreamsLayout(
@@ -350,7 +353,7 @@ fun StreamsScreen(
                 backgroundMode = streamDisplaySettings.backgroundMode,
                 title = title,
                 logo = logo,
-                heroArtwork = heroArtwork,
+                heroArtwork = if (shield) background ?: poster ?: heroArtwork.takeUnless { blurEpisodeThumbnail } else heroArtwork,
                 seasonNumber = seasonNumber,
                 episodeNumber = episodeNumber,
                 episodeTitle = episodeTitle,
@@ -462,10 +465,16 @@ private fun MobileStreamsLayout(
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val cinematic = backgroundMode == StreamBackgroundMode.Cinematic && heroArtwork != null
+    val tv = com.nuvio.app.LocalShieldNavigation.current
+    val cinematic = !tv && backgroundMode == StreamBackgroundMode.Cinematic && heroArtwork != null
     val streamsGlassBackdrop = rememberNuvioBackdrop()
     Box(modifier = modifier.fillMaxSize()) {
-        if (cinematic) {
+        if (tv) {
+            com.nuvio.app.ShieldBackdrop(heroArtwork)
+            Box(Modifier.fillMaxSize()
+                .background(Brush.horizontalGradient(0f to Color(0xF306060A), 1f to Color(0x5606060A)))
+                .background(Brush.verticalGradient(0f to Color.Transparent, .42f to Color(0xDF08080D), 1f to Color(0xFF08080D))))
+        } else if (cinematic) {
             ArtworkBackdrop(
                 image = rememberArtworkBackdrop(heroArtwork),
                 modifier = Modifier.nuvioBackdropSource(streamsGlassBackdrop),
@@ -474,10 +483,25 @@ private fun MobileStreamsLayout(
         }
 
         CompositionLocalProvider(
+            com.nuvio.app.LocalSourceToolbar provides tv,
             LocalLiquidGlassBackdrop provides if (cinematic) streamsGlassBackdrop else null,
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                if (isEpisode && seasonNumber != null && episodeNumber != null) {
+            Column(modifier = Modifier.fillMaxSize().padding(horizontal = if (tv) 20.dp else 0.dp)) {
+                if (tv) {
+                    Row(Modifier.fillMaxWidth().padding(start = 48.dp, top = 14.dp, end = 12.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text(title.tvPlainText(), color = Color.White, fontWeight = FontWeight.Bold,
+                                fontSize = 27.sp, lineHeight = 32.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (isEpisode) Text(listOfNotNull(
+                                if (seasonNumber != null && episodeNumber != null) "S$seasonNumber E$episodeNumber" else null,
+                                episodeTitle?.takeUnless { it == title }?.tvPlainText()
+                            ).joinToString("  •  "), color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (showSearchField) StreamSearchField(query = searchQuery, onQueryChange = onSearchQueryChange,
+                            modifier = Modifier.fillMaxWidth(.33f).tvRing())
+                    }
+                } else if (isEpisode && seasonNumber != null && episodeNumber != null) {
                     Box(modifier = Modifier.fillMaxWidth()) {
                         EpisodeHeaderArtwork(
                             imageUrl = heroArtwork,
@@ -516,10 +540,17 @@ private fun MobileStreamsLayout(
                         onFilterSelected = { addonId -> StreamsRepository.selectFilter(addonId) },
                         onRefresh = onRefresh,
                     )
+                    if (tv && uiState.isAnyLoading) {
+                        val active = remember(uiState.groups) { uiState.groups.filter { it.isLoading }.map { it.addonName }.distinct() }
+                        if (active.isNotEmpty()) Text(stringResource(Res.string.streams_active_scrapers) + "   " + active.joinToString("   •   "),
+                            color = Color.White.copy(alpha = .8f), fontSize = 13.sp, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp))
+                    }
+                    val listUiState = rememberStreamSearchResult(uiState, searchQuery, showSearchField)
                     val smartSettings by SmartStreamSettingsRepository.state.collectAsStateWithLifecycle()
                     val smartStreams = if (smartSettings.smartSorting) {
                         rememberSmartStreams(
-                            listState = rememberStreamSearchResult(uiState, searchQuery, showSearchField).uiState,
+                            listState = listUiState.uiState,
                             allState = uiState,
                             debridEnabled = debridEnabled,
                             isEpisode = isEpisode,
@@ -534,7 +565,7 @@ private fun MobileStreamsLayout(
                         null
                     }
 
-                    if (showSearchField) {
+                    if (!tv && showSearchField) {
                         StreamSearchField(
                             query = searchQuery,
                             onQueryChange = onSearchQueryChange,
@@ -542,7 +573,6 @@ private fun MobileStreamsLayout(
                         )
                     }
 
-                    val listUiState = rememberStreamSearchResult(uiState, searchQuery, showSearchField)
                     if (listUiState.isEmptyBecauseOfSearch) {
                         StreamSearchEmptyBlock(modifier = Modifier.weight(1f))
                         return@Column
@@ -801,7 +831,6 @@ internal fun StreamList(
     header: (@Composable () -> Unit)? = null,
 ) {
     val filteredGroups = uiState.filteredGroups
-    val hasGroups = filteredGroups.isNotEmpty()
     val hasAnyStreams = filteredGroups.any { it.streams.isNotEmpty() }
     val anyLoading = filteredGroups.any { it.isLoading }
     val torrentNotSupportedText = stringResource(Res.string.streams_torrent_not_supported)
@@ -834,8 +863,10 @@ internal fun StreamList(
     }
 
     val tvEntry = remember(listState) { com.nuvio.app.ShieldEntry() }
+    // A provider or sort button may already have focus as results arrive.
+    val hasToolbar = com.nuvio.app.LocalSourceToolbar.current
     CompositionLocalProvider(LocalStreamSizeLabelFormat provides formatStreamSize,
-        com.nuvio.app.LocalShieldEntry provides tvEntry) {
+        com.nuvio.app.LocalShieldEntry provides if (hasToolbar) null else tvEntry) {
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxWidth(),
@@ -874,7 +905,7 @@ internal fun StreamList(
             }
         }
         when {
-            hasGroups && anyLoading && !hasAnyStreams -> {
+            (anyLoading || uiState.isAnyLoading) && !hasAnyStreams -> {
                 item {
                     LoadingStateBlock(findingStreamsText = findingStreamsText)
                 }
@@ -1009,16 +1040,10 @@ private fun LazyListScope.streamSection(
             }
         }
 
+        val streamKeys = sourceStreams.stableStreamKeys("$sectionKey:$sourceName")
         itemsIndexed(
             items = sourceStreams,
-            key = { index, stream ->
-                streamCardRenderKey(
-                    sectionKey = sectionKey,
-                    sourceIndex = sourceIndex,
-                    itemIndex = index,
-                    stream = stream,
-                )
-            },
+            key = { index, _ -> streamKeys[index] },
         ) { _, stream ->
             val isDownloaded = stream.isLocalDownload
             val isSelectable = stream.isSelectableForPlayback(debridEnabled)
@@ -1418,7 +1443,7 @@ private fun LoadingStateBlock(
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
             color = MaterialTheme.colorScheme.primary,
         )
-        repeat(4) {
+        repeat(if (com.nuvio.app.LocalSourceToolbar.current) 2 else 4) {
             StreamCardSkeleton()
         }
     }
@@ -1453,7 +1478,7 @@ private fun EmptyStateBlock(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(32.dp),
+            .padding(if (com.nuvio.app.LocalSourceToolbar.current) 12.dp else 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -1637,3 +1662,14 @@ internal fun StreamItem.displayAddonName(): String =
 @Composable
 internal fun displayAddonName(addonId: String, addonName: String): String =
     if (addonId == DOWNLOADED_ADDON_ID) stringResource(Res.string.provider_downloaded) else addonName
+
+// Source indexes move as addons finish. Count duplicates per identity instead.
+internal fun List<StreamItem>.stableStreamKeys(section: String): List<String> {
+    val counts = mutableMapOf<String, Int>()
+    return map { stream ->
+        val id = streamCardRenderKey("$section:${stream.addonId}:${stream.fileIdx}", 0, 0, stream)
+        val count = counts[id] ?: 0
+        counts[id] = count + 1
+        "$id:$count"
+    }
+}

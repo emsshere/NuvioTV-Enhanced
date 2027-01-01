@@ -3,6 +3,7 @@ package com.nuvio.app.core.ui
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
+import com.nuvio.app.shieldPress
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.RememberObserver
 import androidx.compose.runtime.getValue
@@ -74,7 +75,7 @@ internal fun Modifier.posterCardClickable(
 ): Modifier {
     if (com.nuvio.app.LocalShieldNavigation.current) {
         if (onClick == null && onLongClick == null) return this
-        return this.combinedClickable(onClick = { onClick?.invoke() }, onLongClick = onLongClick)
+        return this.shieldPress(onClick, onLongClick).combinedClickable(onClick = { onClick?.invoke() }, onLongClick = onLongClick)
     }
     val graphicsContext = LocalGraphicsContext.current
     val source = remember(graphicsContext, zoomImageUrl) { PosterLiftSource(graphicsContext) }

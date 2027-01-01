@@ -1,6 +1,11 @@
 package com.nuvio.app.features.streams
 
 import com.nuvio.app.tvEntry
+import com.nuvio.app.tvPlainText
+import com.nuvio.app.tvPassive
+import com.nuvio.app.shieldPress
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
@@ -83,6 +88,7 @@ internal fun StreamCard(
 ) {
     val partyLabel = if (isCurrent) null else LocalStreamHighlight.current(stream)
     val lastUsed = (!isCurrent || showLastUsedWhenCurrent) && LocalLastUsedStream.current(stream)
+    val tv = com.nuvio.app.LocalSourceToolbar.current
     val cardShape = RoundedCornerShape(12.dp)
     val badgeImages = stream.badges.filter { it.imageURL.isNotBlank() }
     val labelBadges = stream.badges.filter { it.isLabelBadge() }
@@ -127,6 +133,7 @@ internal fun StreamCard(
                 },
             )
             .tvEntry(enabled, com.nuvio.app.LocalShieldEntry.current)
+            .shieldPress(if (tv && enabled) onClick else null, if (tv && enabled) onLongClick else null)
             .combinedClickable(
                 enabled = enabled,
                 onClick = onClick,
@@ -171,11 +178,28 @@ internal fun StreamCard(
                 }
             }
 
+            if (tv) {
+                val facts = remember(stream) {
+                    val info = SmartStreamQuality.cached(stream)
+                    (info.summary("Instant").split(" · ") + info.audio.map { it.label })
+                        .filter { it.isNotBlank() }.distinct()
+                }
+                if (facts.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    facts.take(8).forEach { fact ->
+                        Text(fact, maxLines = 1, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                            color = Color.White, modifier = Modifier.background(Color.White.copy(alpha = .12f),
+                                RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
+                    }
+                }
+            }
             val subtitle = stream.streamSubtitle
             if (!subtitle.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = subtitle,
+                    text = subtitle.tvPlainText(),
+                    maxLines = if (tv) 2 else Int.MAX_VALUE,
+                    overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontSize = 12.sp,
                         lineHeight = 18.sp,
@@ -196,7 +220,11 @@ internal fun StreamCard(
             }
         }
 
-        if (showAddonLogo) {
+        if (tv && enabled) {
+            Spacer(Modifier.width(10.dp))
+            androidx.compose.material3.Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White)
+        }
+        if (showAddonLogo || tv) {
             Spacer(modifier = Modifier.width(12.dp))
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -249,7 +277,7 @@ private fun StreamCardBadgeRow(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier.horizontalScroll(rememberScrollState()),
+        modifier = modifier.tvPassive().horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -272,7 +300,7 @@ private fun StreamNameWithInstantService(
     trailingContent: @Composable RowScope.() -> Unit = {},
 ) {
     val nameStyle = MaterialTheme.typography.bodyMedium.copy(
-        fontSize = 14.sp,
+        fontSize = if (com.nuvio.app.LocalSourceToolbar.current) 17.sp else 14.sp,
         fontWeight = FontWeight.Bold,
         lineHeight = 20.sp,
         letterSpacing = 0.sp,
@@ -294,7 +322,9 @@ private fun StreamNameWithInstantService(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = stream.streamLabel,
+            text = stream.streamLabel.tvPlainText(),
+            maxLines = if (com.nuvio.app.LocalSourceToolbar.current) 1 else Int.MAX_VALUE,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
             style = nameStyle,
             color = Color.White,

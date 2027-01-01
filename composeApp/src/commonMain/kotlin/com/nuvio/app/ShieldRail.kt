@@ -254,6 +254,7 @@ internal fun ShieldTile(
                     nav?.focus(nav.rail[nav.currentTab]) == true
             }
             .then(if (focused && !poster) Modifier.border(4.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(14.dp)) else Modifier)
+            .shieldPress(click, hold)
             .combinedClickable(enabled = click != null, onClick = { click?.invoke() }, onLongClick = hold)
             .padding(4.dp),
     ) { CompositionLocalProvider(LocalShieldCoverFocus provides (poster && focused)) { content() } }
@@ -275,11 +276,17 @@ internal fun ShieldBanner(displayed: ShieldPreview, height: androidx.compose.ui.
         val line = listOfNotNull(
             if (row?.seasonNumber != null && row.episodeNumber != null) "S${row.seasonNumber} E${row.episodeNumber}" else null,
             row?.episodeTitle ?: episode?.title,
-            meta?.genres?.firstOrNull(), meta?.releaseInfo, displayed.subtitle,
+            meta?.genres?.firstOrNull(),
+            meta?.releaseInfo?.trim()?.trimEnd('–','-', '—')?.takeIf { it.isNotBlank() }
+                ?: displayed.catalog?.releaseInfo,
+            displayed.subtitle?.takeIf { row != null || displayed.catalog?.releaseInfo.isNullOrBlank() },
         ).filter { it.isNotBlank() }.distinct().joinToString("  ·  ")
         displayed.copy(art = row?.background ?: meta?.background ?: displayed.art,
             logo = displayed.logo ?: meta?.logo, subtitle = line,
-            description = episode?.overview?.takeIf { it.isNotBlank() } ?: displayed.description?.takeIf { it.isNotBlank() } ?: meta?.description)
+            description = listOfNotNull(episode?.overview, displayed.description, meta?.description)
+                .firstNotNullOfOrNull { raw ->
+                    raw.tvPlainText().replaceFirst(leadingRating, "").trim().takeIf { it.isNotEmpty() }
+                })
     }
     val canvas = MaterialTheme.colorScheme.background
     val shade = if (canvas.alpha == 0f) Color(0xFF090A12) else canvas
@@ -303,7 +310,7 @@ internal fun ShieldBanner(displayed: ShieldPreview, height: androidx.compose.ui.
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun shieldPosterAction(click: (() -> Unit)?, hold: (() -> Unit)?): Modifier =
-    Modifier.combinedClickable(onClick = { click?.invoke() }, onLongClick = hold)
+    Modifier.shieldPress(click, hold).combinedClickable(onClick = { click?.invoke() }, onLongClick = hold)
 
 internal class ShieldSettingsTargets {
     val pane = FocusRequester()
@@ -450,10 +457,13 @@ internal fun Modifier.tvSort(): Modifier {
     }.tvHighlight()
 }
 
-internal class ShieldDetails(val revealPlay: () -> Unit) {
+internal class ShieldDetails(val savedAction: MutableState<String>, val revealPlay: () -> Unit) {
     val play = FocusRequester()
     val back = FocusRequester()
-    val entry = ShieldEntry()
+    var lastAction by savedAction
+    var caption by mutableStateOf("")
+    val names = mutableMapOf<FocusRequester, String>()
+    var allowBack by mutableStateOf(false)
     val actions = linkedSetOf<FocusRequester>()
     fun focus(target: FocusRequester?) = target != null && runCatching { target.requestFocus() }.getOrDefault(false)
 }
@@ -464,7 +474,7 @@ internal val LocalShieldDetails = staticCompositionLocalOf<ShieldDetails?> { nul
 internal fun Modifier.tvDetailBack(targets: ShieldDetails?): Modifier {
     if (targets == null) return this
     val scope = rememberCoroutineScope()
-    return focusRequester(targets.back).onPreviewKeyEvent {
+    return focusProperties { canFocus = targets.allowBack }.focusRequester(targets.back).onPreviewKeyEvent {
         if (it.type != KeyEventType.KeyDown || it.key != Key.DirectionDown) false
         else {
             if (targets.focus(targets.play)) true
@@ -484,16 +494,43 @@ internal fun Modifier.tvDetailBack(targets: ShieldDetails?): Modifier {
 }
 
 @Composable
-internal fun Modifier.tvDetailButton(play: Boolean, enabled: Boolean = true, activate: (() -> Unit)? = null): Modifier {
+internal fun Modifier.tvDetailButton(play: Boolean, enabled: Boolean = true, activate: (() -> Unit)? = null, label: String = ""): Modifier {
     if (!LocalShieldNavigation.current || !enabled) return this
     val targets = LocalShieldDetails.current ?: return this.tvHighlight()
     val target = remember(targets, play) { if (play) targets.play else FocusRequester() }
-    DisposableEffect(target) {
+    val name = if (play) "primary" else label
+    DisposableEffect(target, name) {
         if (!play) targets.actions.add(target)
-        onDispose { targets.actions.remove(target) }
+        targets.names[target] = name
+        onDispose {
+            targets.actions.remove(target)
+            targets.names.remove(target)
+        }
+    }
+    val active = com.nuvio.app.core.ui.LocalScreenActive.current
+    LaunchedEffect(target, active) {
+        if (!active || !play) return@LaunchedEffect
+        val preferred = targets.lastAction
+        repeat(30) {
+            withFrameNanos { }
+            val saved = targets.actions.firstOrNull { targets.names[it] == preferred }
+            if (targets.focus(saved) || targets.focus(target)) {
+                targets.allowBack = true
+                return@LaunchedEffect
+            }
+        }
     }
     var pressed by remember(target) { mutableStateOf(false) }
-    return focusRequester(target).onFocusChanged { if (!it.isFocused) pressed = false }.onPreviewKeyEvent {
+    return focusRequester(target).onFocusChanged {
+        if (!it.isFocused) {
+            pressed = false
+            if (targets.caption == label) targets.caption = ""
+        } else {
+            targets.caption = label
+            targets.lastAction = name
+            targets.allowBack = true
+        }
+    }.onPreviewKeyEvent {
         if (activate != null && (it.key == Key.DirectionCenter || it.key == Key.Enter || it.key == Key.NumPadEnter)) {
             if (it.type == KeyEventType.KeyDown) pressed = true
             else if (it.type == KeyEventType.KeyUp && pressed) {
@@ -502,16 +539,22 @@ internal fun Modifier.tvDetailButton(play: Boolean, enabled: Boolean = true, act
             }
             true
         } else if (it.type != KeyEventType.KeyDown) false else when (it.key) {
-            Key.DirectionUp -> if (play) targets.focus(targets.back) else targets.focus(targets.play)
-            Key.DirectionDown -> play && targets.actions.toList().any { targets.focus(it) }
+            Key.DirectionUp -> targets.focus(targets.back) || run {
+                targets.revealPlay()
+                false
+            }
             Key.DirectionLeft, Key.DirectionRight -> {
                 val actions = targets.actions.toList()
                 val index = actions.indexOf(target)
-                !play && index >= 0 && targets.focus(actions.getOrNull(index + if (it.key == Key.DirectionLeft) -1 else 1))
+                when {
+                    play -> it.key == Key.DirectionRight && targets.focus(actions.firstOrNull())
+                    index == 0 && it.key == Key.DirectionLeft -> targets.focus(targets.play)
+                    else -> index >= 0 && targets.focus(actions.getOrNull(index + if (it.key == Key.DirectionLeft) -1 else 1))
+                }
             }
             else -> false
         }
-    }.tvEntry(enabled, if (play) targets.entry else null)
+    }.tvRing(if (play) 14 else 100)
 }
 
 internal class ShieldEntry {
@@ -529,10 +572,7 @@ internal fun Modifier.tvEntry(enabled: Boolean, entry: ShieldEntry?): Modifier {
         withFrameNanos { }
         if (!entry.claimed && runCatching { target.requestFocus() }.getOrDefault(false)) entry.claimed = true
     }
-    var focused by remember { mutableStateOf(false) }
-    return focusRequester(target).onFocusChanged { focused = it.isFocused }
-        .then(if (focused) Modifier.background(Color.Black.copy(alpha = .38f), RoundedCornerShape(14.dp))
-            .border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(14.dp)) else Modifier)
+    return focusRequester(target).tvRing(12)
 }
 
 @Composable

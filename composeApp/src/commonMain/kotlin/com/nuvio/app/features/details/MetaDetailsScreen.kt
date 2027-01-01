@@ -1145,10 +1145,11 @@ fun MetaDetailsScreen(
 
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     val colorScheme = MaterialTheme.colorScheme
-                    val useTabletLayout = minOf(maxWidth, maxHeight) >= 600.dp
+                    val shieldLayout = com.nuvio.app.LocalShieldNavigation.current
+                    val useTabletLayout = shieldLayout || minOf(maxWidth, maxHeight) >= 600.dp
                     val screenHeight = maxHeight
                     val isTablet = useTabletLayout || maxWidth >= 720.dp
-                    val tabletViewportHeight = maxHeight
+                    val tabletViewportHeight = if (shieldLayout) maxHeight * .63f else maxHeight
                     val isTabletLandscape = maxWidth > maxHeight
                     val contentHorizontalPadding = if (isTablet) 32.dp else 18.dp
                     val contentMaxWidth = detailTabletContentMaxWidth(maxWidth, isTablet)
@@ -1203,11 +1204,15 @@ fun MetaDetailsScreen(
                         metaScreenSettingsUiState.items.any { it.key == key && it.enabled }
                     }
 
-                    val tvDetails = if (com.nuvio.app.LocalShieldNavigation.current) remember(meta.id, listState) {
-                        com.nuvio.app.ShieldDetails {
+                    val savedAction = androidx.compose.runtime.saveable.rememberSaveable(meta.id) { mutableStateOf("") }
+                    val tvDetails = if (shieldLayout) remember(meta.id, listState) {
+                        com.nuvio.app.ShieldDetails(savedAction) {
                             detailsScope.launch { listState.scrollToItem(0) }
                         }
                     } else null
+                    if (tvDetails != null && (!isPrimaryPlayEnabled || !isSectionEnabled(MetaScreenSectionKey.ACTIONS))) {
+                        androidx.compose.runtime.SideEffect { tvDetails.allowBack = true }
+                    }
                     val cinematicGlassEnabled = tvDetails == null && backgroundMode == MetaScreenBackgroundMode.Cinematic
                     Box(modifier = Modifier.fillMaxSize()) {
                         Box(
@@ -1335,7 +1340,11 @@ fun MetaDetailsScreen(
                                     configuredMetaSectionItems(
                                         settings = if (useTabletLayout) {
                                             metaScreenSettingsUiState.copy(
-                                                items = metaScreenSettingsUiState.items.filterNot { it.key in tabletHeroSectionKeys },
+                                                items = metaScreenSettingsUiState.items.filterNot { it.key in tabletHeroSectionKeys }.let { sections ->
+                                                    if (!shieldLayout) sections else sections.sortedBy {
+                                                        if (it.key == MetaScreenSectionKey.EPISODES) 0 else 1
+                                                    }
+                                                },
                                             )
                                         } else {
                                             metaScreenSettingsUiState
@@ -1508,7 +1517,10 @@ fun MetaDetailsScreen(
                             }
                         }
 
-                        DetailHeaderOverlay(
+                        val showTvBack by remember(listState) {
+                            derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 32 }
+                        }
+                        if (!shieldLayout || showTvBack) DetailHeaderOverlay(
                             tvDetails = tvDetails,
                             meta = meta,
                             isSaved = isSaved,
@@ -2702,7 +2714,7 @@ private fun ConfiguredMetaSections(
                         sourceLabel = sourceLabel,
                         onViewAllClick = onOpenMoreLikeThis
                             ?.takeIf { meta.moreLikeThisHasMore && meta.moreLikeThisSource != null }
-                            ?.let { open -> { open(meta) } },
+                            ?.let { openTitle -> { openTitle(meta) } },
                         onPosterClick = onOpenMeta,
                     )
                 }

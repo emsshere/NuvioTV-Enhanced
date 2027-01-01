@@ -1,6 +1,8 @@
 package com.nuvio.app.features.details.components
 
 import com.nuvio.app.tvControl
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.border
 
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -140,10 +142,11 @@ private fun CastItem(
         Modifier
     }
 
+    val ring = remember { androidx.compose.runtime.mutableStateOf(false) }
     Column(
         modifier = modifier
             .width(sizing.itemWidth)
-            .then(if (onClick != null) Modifier.tvControl().clickable(onClick = onClick) else Modifier),
+            .then(if (onClick != null) Modifier.onFocusChanged { ring.value = it.isFocused }.clickable(onClick = onClick) else Modifier),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -151,6 +154,7 @@ private fun CastItem(
             modifier = Modifier
                 .then(avatarSharedElementModifier)
                 .size(sizing.avatarSize)
+                .then(if (ring.value) Modifier.border(4.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier)
                 .clip(CircleShape)
                 .background(
                     color = MaterialTheme.colorScheme.surfaceVariant,

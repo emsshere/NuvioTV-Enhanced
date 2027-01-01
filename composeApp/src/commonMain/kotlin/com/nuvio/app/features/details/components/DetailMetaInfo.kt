@@ -441,7 +441,13 @@ internal fun ShieldRatings(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
 ) {
-    val imdb = meta?.imdbRating?.takeIf { it.isNotBlank() } ?: item?.imdbRating?.takeIf { it.isNotBlank() }
+    // Resolve IMDb once for both the compact poster and the full hero.
+    val imdb = remember(meta, item) {
+        val rating = meta?.imdbRating?.trim()?.toDoubleOrNull()?.takeIf { it > 0 && it <= 10 }
+            ?: meta?.externalRatings?.firstOrNull { it.source.equals(PROVIDER_IMDB, true) }?.value
+            ?: item?.imdbRating?.trim()?.toDoubleOrNull()?.takeIf { it > 0 && it <= 10 }
+        rating?.let(::formatOneDecimal)
+    }
     val scores = remember(item?.externalRatings, meta?.externalRatings, imdb, compact) {
         (meta?.externalRatings.orEmpty() + item?.externalRatings.orEmpty())
             .distinctBy { it.source.lowercase() }
