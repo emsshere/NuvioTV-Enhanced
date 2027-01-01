@@ -19,6 +19,7 @@ import com.nuvio.app.core.ui.PlatformBackHandler
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.auth.isAnonymous
@@ -26,6 +27,8 @@ import com.nuvio.app.features.profiles.ProfileRepository
 import kotlinx.coroutines.delay
 
 interface DiscordDriver {
+    fun readCards(profileKey:String):String
+    fun saveCards(profileKey:String,raw:String):Boolean
     fun profile(key: String)
     fun command(action: String)
     fun visible(shown: Boolean)
@@ -57,6 +60,29 @@ object DiscordTv {
         return "${auth.userId}:${p.id}:${p.profileIndex}"
     }
 
+    internal val designKey get()=gate
+    internal fun cardNotice(slot:Int):String=when{
+        !valid(gate) || driver==null -> "Preview only  ·  Choose a synced profile to save"
+        !linked -> "Offline preview  ·  Link Discord under Services"
+        !sharing -> "Sharing off  ·  Enable under Services → Discord"
+        slot==0 && !browsing -> "Browsing is off under Services → Discord"
+        slot>=3 && !paused -> "Paused playback is off under Services → Discord"
+        else -> "Sample activity  ·  Only saved changes go live"
+    }
+    @Composable
+    internal fun StudioPrivacy() {
+        val scopeKey=gate
+        if(!linked || !valid(scopeKey) || driver==null) return
+        fun toggle(action:String){
+            if(!busy && valid(scopeKey) && linked) driver?.command(action)
+        }
+        Text(if(busy) "Discord is connecting…" else "Sharing switches take effect immediately for this profile.",fontSize=14.sp,color=Color.LightGray)
+        if(!busy) {
+            Line("Share on Discord",if(sharing) "On" else "Off",modifier=Modifier.fillMaxWidth()){toggle("share")}
+            Line("Show browsing",if(browsing) "On" else "Off",modifier=Modifier.fillMaxWidth()){toggle("browse")}
+            Line("Show paused playback",if(paused) "On" else "Off",modifier=Modifier.fillMaxWidth()){toggle("pause")}
+        }
+    }
     fun valid(key: String) = key.isNotEmpty() && key == gate && key == current()
     fun select(ready: Boolean) {
         val next = if (ready) current() else ""
@@ -238,6 +264,11 @@ object DiscordTv {
                             SettingsClickableRow("Use Discord on this TV", isTablet = true) { act("login") }
                         }
                     }
+                }
+                val studio=LocalStudio.current
+                SettingsGroup(true) {
+                    SettingsNavigationRow("Design Discord cards","Preview browsing, movies, series and paused activity in Design Studio.",
+                        isTablet=true) { studio(41) }
                 }
                 if (linked) {
                     SettingsSection("Activity sharing", true) {

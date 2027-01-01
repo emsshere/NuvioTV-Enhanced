@@ -74,8 +74,8 @@ android {
         applicationId = "com.emsshere.nuvio.tv.rpc"
         minSdk = 28
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = releaseAppVersionCode + 15
-        versionName = releaseAppVersionName + "-rpc.16"
+        versionCode = releaseAppVersionCode + 16
+        versionName = releaseAppVersionName + "-rpc.17"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

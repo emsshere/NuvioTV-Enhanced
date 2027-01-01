@@ -9,6 +9,10 @@ import com.discord.socialsdk.DiscordSocialSdkInit;
 import com.nuvio.app.DiscordDriver;
 import com.nuvio.app.DiscordTv;
 import com.nuvio.app.TvVideo;
+import com.nuvio.app.RpcDesign;
+import com.nuvio.app.RpcCards;
+import com.nuvio.app.RpcSpec;
+import com.nuvio.app.RpcView;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Arrays;
@@ -26,7 +30,7 @@ public final class Bridge implements DiscordDriver {
     private static native void device(long app);
     private static native void logout();
     private static native String identity();
-    private static native void publish(byte[] title,byte[] subtitle,byte[] image,byte[] link,long start,long end);
+    private static native void publish(byte[][] fields,long start,long end);
     private static native int pump();
     private static native void remove();
 
@@ -34,6 +38,22 @@ public final class Bridge implements DiscordDriver {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final DiscordTv ui = DiscordTv.INSTANCE;
     private SessionStore store;
+    private static final RpcCards cards=RpcCards.INSTANCE;
+    private RpcDesign design=cards.decode("");
+    private long browseStart=0;
+    @Override public String readCards(String profileKey){
+        if(!key.equals(profileKey) || !valid() || prefs==null) return "";
+        return cards.encode(design);
+    }
+    @Override public boolean saveCards(String profileKey,String raw){
+        if(!key.equals(profileKey) || !valid() || prefs==null) return false;
+        RpcDesign next=cards.decode(raw);
+        if(!cards.encode(next).equals(raw)) return false;
+        prefs.edit().putString("cardsV1",raw).apply();
+        design=next;
+        if(online) { clear(); nextSend=0; }
+        return true;
+    }
     private SharedPreferences prefs;
     private String key="", account="", last="";
     private boolean loaded, visible, saved, enabled, browse, pause, connecting, online;
@@ -55,7 +75,7 @@ public final class Bridge implements DiscordDriver {
     private void note(String text){ ui.status(text,saved,enabled,browse,pause,connecting); }
     private void clear(){
         if (!last.isEmpty()) remove();
-        previous=null; last=""; anchor=0;
+        previous=null; last=""; anchor=0; browseStart=0;
     }
     private void stop(){
         if(phone!=null){ phone.cancelLink(); phone=null; }
@@ -75,6 +95,7 @@ public final class Bridge implements DiscordDriver {
             String id=hash(key);
             prefs=activity.getSharedPreferences("rpc-"+id,0);
             store=new SessionStore(activity,id);
+            design=cards.decode(prefs.getString("cardsV1",""));
             saved=prefs.getBoolean("linked",false);
             enabled=saved && prefs.getBoolean("share",false);
             browse=prefs.getBoolean("browse",false);
@@ -96,7 +117,7 @@ public final class Bridge implements DiscordDriver {
         switch(action){
             case "forget":
                 stop(); saved=enabled=browse=false; pause=true;
-                prefs.edit().clear().apply();
+                prefs.edit().clear().putString("cardsV1",cards.encode(design)).apply();
                 note(store.forget()?"Off":"Could not delete the saved link"); return;
             case "cancel":
                 stop(); enabled=false; prefs.edit().putBoolean("share",false).apply();
@@ -216,21 +237,10 @@ public final class Bridge implements DiscordDriver {
         }
         return out.toString().trim();
     }
-    private static final String PROJECT = "https://github.com/emsshere/NuvioTV-Enhanced";
-    private static final String ICON = "https://raw.githubusercontent.com/emsshere/NuvioTV-Enhanced/ff7de83652ca38c69971384ee6f371f9672e5d08/iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/app-icon-1024.png";
-
     private static String text(String raw){
         if(raw==null || raw.contains("://") || raw.toLowerCase(Locale.ROOT).contains("magnet:")) return "";
         return clean(raw.replace("&amp;","&").replace("&apos;","'").replace("&#39;","'")
             .replace("&quot;","\"").replace('\n',' ').replace('\r',' '));
-    }
-    private static String time(long millis){
-        long seconds=Math.max(0L,millis)/1000L;
-        return seconds<3600L ? String.format(Locale.ROOT,"%02d:%02d",seconds/60,seconds%60)
-            : String.format(Locale.ROOT,"%d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60);
-    }
-    private static String join(String left,String right){
-        return left.isEmpty()?right:right.isEmpty()?left:left+" · "+right;
     }
     private static String genres(TvVideo video){
         java.util.List<String> values=new java.util.ArrayList<>();
@@ -262,52 +272,41 @@ public final class Bridge implements DiscordDriver {
     private void send(long now){
         if(!allowed()){ clear(); return; }
         TvVideo video=ui.snapshot(key);
-        if(now<nextSend){
-            if((video==null && !browse) || (video!=null && (video.getName().isEmpty() || (video.getPaused() && !pause)))) clear();
-            return;
-        }
-        if(video==previous && !last.isEmpty()) return;
-        String title="Browsing Nuvio TV Enhanced", state="Powered by MireuRPC", image=ICON, link=PROJECT;
-        long start=0,end=0;
-        if(video==null){
-            if(!browse){clear(); return;}
-        }else{
-            String name=text(video.getName());
-            boolean paused=video.getPaused();
-            if(name.isEmpty() || (paused && !pause)){clear(); return;}
-            String episode=text(video.getState()), tags=genres(video);
-            boolean movie="movie".equals(video.getKind());
-            String year=video.getYear();
-            title=name;
-            if(movie && year.matches("[12][0-9]{3}") && !name.contains(year)) title+=" ("+year+")";
-            if(episode.isEmpty() && !movie && "series".equals(video.getKind())) episode="Series";
-            state=join(episode,tags);
-            if(state.isEmpty()) state=movie?"Movie":"Powered by MireuRPC";
-            link=findIt(video,name);
-            if(video.getPoster().matches("https://image[.]tmdb[.]org/t/p/[a-zA-Z0-9_-]+/[a-zA-Z0-9_.-]+"))
-                image=video.getPoster();
-            long duration=video.getDuration(), pos=video.getPosition();
-            if(paused){
-                String frozen=time(pos);
-                if(duration>0 && duration<=604800000L) frozen+=" / "+time(duration);
-                title=join("⏸ Paused · "+title,frozen);
-            }else{
-                if(!episode.isEmpty() && !tags.isEmpty()){
-                    title=join(title,tags);
-                    state=episode;
-                }
-                if(pos>=0 && pos<duration && duration<=604800000L){
-                    start=System.currentTimeMillis()/1000-pos/1000;
-                    end=start+duration/1000;
-                }
+        boolean paused=video!=null && video.getPaused();
+        boolean movie=video!=null && "movie".equals(video.getKind());
+        int slot=video==null ? 0 : (movie?1:2)+(paused?2:0);
+        RpcSpec spec=design.getCards().get(slot);
+        if(!spec.getEnabled() || (video==null && !browse) || (paused && !pause) ||
+                (video!=null && video.getName().isEmpty())) { clear(); return; }
+        if(video!=null) browseStart=0;
+        if(now<nextSend || (video==previous && !last.isEmpty())) return;
+        String name=video==null?"":text(video.getName());
+        if(video!=null && name.isEmpty()){clear();return;}
+        long pos=video==null?0:video.getPosition(),duration=video==null?0:video.getDuration();
+        RpcView card=cards.render(spec,slot,name,video==null?"":text(video.getState()),
+            video==null?"":video.getYear(),video==null?"":genres(video),video==null?"":video.getPoster(),
+            video==null?"":findIt(video,name),pos,duration);
+        long start=0,end=0,seconds=System.currentTimeMillis()/1000;
+        if(video==null && "Elapsed".equals(card.getTimer())){
+            if(browseStart==0) browseStart=seconds;
+            start=browseStart;
+        }else if(video!=null && !paused && pos>=0 && pos<=604800000L){
+            if("Elapsed".equals(card.getTimer())) start=seconds-pos/1000;
+            if("Progress".equals(card.getTimer()) && duration>pos && duration<=604800000L){
+                start=seconds-pos/1000;
+                end=start+duration/1000;
             }
         }
-        title=clean(title); state=clean(state);
-        String id=title+"\n"+state+"\n"+image+"\n"+link+"\n"+(end-start);
+        String[] parts={card.getKind(),card.getName(),card.getDetails(),card.getState(),card.getArt(),
+            card.getArtText(),card.getBadge(),card.getBadgeText(),card.getLabel(),card.getUrl(),
+            card.getLabel2(),card.getUrl2()};
+        String id=String.join("\n",parts)+"\n"+(end==0?0:end-start);
         previous=video;
         if(id.equals(last) && Math.abs(start-anchor)<5) return;
         if(!allowed()) return;
-        publish(utf(title),utf(state),utf(image),utf(link),start,end);
+        byte[][] payload=new byte[parts.length][];
+        for(int i=0;i<parts.length;i++) payload[i]=utf(parts[i]);
+        publish(payload,start,end);
         last=id; anchor=start; nextSend=now+5000;
     }
 }

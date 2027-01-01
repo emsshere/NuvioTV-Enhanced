@@ -148,37 +148,41 @@ extern "C" JNIEXPORT jstring JNICALL Java_app_presence_Bridge_identity(JNIEnv* e
     return failed?nullptr:env->NewStringUTF("");
 }
 extern "C" JNIEXPORT void JNICALL Java_app_presence_Bridge_publish(
-    JNIEnv* env,jclass,jbyteArray name,jbyteArray subtitle,jbyteArray image,jbyteArray link,jlong start,jlong end){
+    JNIEnv* env,jclass,jobjectArray fields,jlong start,jlong end){
     auto seq=++generation;
-    if(!verified()){result=-1;return;}
+    if(!verified() || !fields || env->GetArrayLength(fields)!=12){result=-1;return;}
+    std::string values[12];
+    for(jsize i=0;i<12;++i){
+        auto raw=static_cast<jbyteArray>(env->GetObjectArrayElement(fields,i));
+        if(!raw){result=-1;return;}
+        values[i]=bytes(env,raw);
+        env->DeleteLocalRef(raw);
+        if(env->ExceptionCheck()) {result=-1;return;}
+    }
     result=0;
     discordpp::Activity activity;
-    activity.SetType(discordpp::ActivityTypes::Watching);
-    auto title=bytes(env,name),state=bytes(env,subtitle),url=bytes(env,image);
-    activity.SetName("Nuvio TV Enhanced");
-    if(title.size()<2) title="Watching "+title;
-    activity.SetDetails(title);
-    auto destination=bytes(env,link);
-    const bool project=destination=="https://github.com/emsshere/NuvioTV-Enhanced";
-    if(project || destination.rfind("https://www.imdb.com/",0)==0 ||
-        destination.rfind("https://www.themoviedb.org/",0)==0 ||
-        destination.rfind("https://myanimelist.net/anime/",0)==0 ||
-        destination.rfind("https://kitsu.app/anime/",0)==0){
-        discordpp::ActivityButton button;
-        button.SetLabel(project ? "NuvioTV on GitHub" : "👀FindIt");
-        button.SetUrl(destination);
-        activity.AddButton(button);
-    }
-    if(state.size()>=2 && state!=title) activity.SetState(state);
-    if(!url.empty()){
+    using Type=discordpp::ActivityTypes;
+    activity.SetType(values[0]=="Playing" ? Type::Playing :
+        values[0]=="Listening" ? Type::Listening : Type::Watching);
+    activity.SetName(values[1]);
+    activity.SetDetails(values[2]);
+    if(!values[3].empty()) activity.SetState(values[3]);
+    if(!values[4].empty()){
         discordpp::ActivityAssets assets;
-        assets.SetLargeImage(url);
-        assets.SetLargeText(project ? std::string("Nuvio TV Enhanced") : title);
-        if(url.rfind("https://image.tmdb.org/",0)==0){
-            assets.SetSmallImage("https://raw.githubusercontent.com/emsshere/NuvioTV-Enhanced/ff7de83652ca38c69971384ee6f371f9672e5d08/iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/app-icon-1024.png");
-            assets.SetSmallText("Nuvio TV Enhanced");
+        assets.SetLargeImage(values[4]);
+        if(!values[5].empty()) assets.SetLargeText(values[5]);
+        if(!values[6].empty()){
+            assets.SetSmallImage(values[6]);
+            if(!values[7].empty()) assets.SetSmallText(values[7]);
         }
         activity.SetAssets(assets);
+    }
+    for(int i: {8,10}){
+        if(values[i].empty() || values[i+1].rfind("https://",0)!=0) continue;
+        discordpp::ActivityButton button;
+        button.SetLabel(values[i]);
+        button.SetUrl(values[i+1]);
+        activity.AddButton(button);
     }
     if(start>0){
         discordpp::ActivityTimestamps times;

@@ -776,7 +776,7 @@ private fun ShieldSettingsScreen(
                                     description="Customize your nuvio Your way and love it.",
                                     isTablet=true,onClick={ launchDesigner(12) })
                             }
-                            listOf("Colors" to 32,"Home & layout" to 2,"Cards" to 13,"Continue Watching" to 14,"Details" to 17,"Navigation" to 0,"Player" to 4,"Sources" to 29,"My designs" to 21).forEach { (name,panel) ->
+                            listOf("Colors" to 32,"Home & layout" to 2,"Cards" to 13,"Continue Watching" to 14,"Details" to 17,"Navigation" to 0,"Player" to 4,"Sources" to 29,"Discord RPC" to 41,"My designs" to 21).forEach { (name,panel) ->
                                 item(key="studio$panel") {
                                     SettingsNavigationRow(title=name,description="Edit in Design Studio",isTablet=true,onClick={launchDesigner(panel)})
                                 }

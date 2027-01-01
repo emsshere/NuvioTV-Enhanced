@@ -214,6 +214,7 @@ fun AuthScreen(
     var showOfficialServerDialog by rememberSaveable { mutableStateOf(false) }
 
     val tvMode = com.nuvio.app.LocalShieldNavigation.current
+    var registrationSent by remember { mutableStateOf(false) }
     fun submitAuth() {
         val address = email.trim { it.isWhitespace() || it == '\u200B' || it == '\uFEFF' }
         val secret = password
@@ -224,7 +225,14 @@ fun AuthScreen(
         if (!tvMode) focusManager.clearFocus(force = true)
         scope.launch {
             try {
-                if (registering) AuthRepository.signUpWithEmail(address, secret)
+                if (registering) {
+                    val result=AuthRepository.signUpWithEmail(address, secret)
+                    if(tvMode && result.isSuccess){
+                        password=""
+                        isSignUp=false
+                        registrationSent=true
+                    }
+                }
                 else AuthRepository.signInWithEmail(address, secret)
             } finally {
                 isLoading = false
@@ -234,6 +242,7 @@ fun AuthScreen(
 
     fun toggleAuthMode() {
         DeviceLinkAuthRepository.cancel()
+        if(tvMode){ password=""; registrationSent=false }
         isSignUp = !isSignUp
         AuthRepository.clearError()
     }
@@ -249,6 +258,7 @@ fun AuthScreen(
 
     LaunchedEffect(serverConnectionState.activeServer.backendUrl) {
         DeviceLinkAuthRepository.cancel()
+        if(tvMode){ registrationSent=false; password="" }
         if (!serverConnectionState.activeServer.isCustom) {
             showOfficialServerDialog = false
         }
@@ -286,14 +296,15 @@ fun AuthScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .authGradientBackground(largeScreen = largeScreen),
+                    .then(if (tvMode) Modifier else Modifier.authGradientBackground(largeScreen = largeScreen)),
             ) {
-                if (com.nuvio.app.LocalShieldNavigation.current && !isSignUp) {
+                if (tvMode) {
                     com.nuvio.app.ShieldLogin(
+                        registering=isSignUp, registrationSent=registrationSent,
                         server = serverConnectionState.activeServer,
                         link = deviceLinkAuthState,
                         email = email, password = password,
-                        setEmail = { email = it; AuthRepository.clearError() },
+                        setEmail = { email = it; registrationSent=false; AuthRepository.clearError() },
                         setPassword = { password = it; AuthRepository.clearError() },
                         busy = isLoading, error = authError,
                         submit = ::submitAuth, register = ::toggleAuthMode,

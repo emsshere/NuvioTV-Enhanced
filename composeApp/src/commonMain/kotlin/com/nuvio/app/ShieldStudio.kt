@@ -52,12 +52,12 @@ import com.nuvio.app.features.profiles.ProfileRepository
 import org.jetbrains.compose.resources.stringResource
 
 internal val LocalStudio = staticCompositionLocalOf<(Int) -> Unit> { {} }
-private val panels=listOf("Navigation","Items & order","Home & layout","Dialogs & popups","Player","Timeline","Skip & Next Up","Favorites","Backup & restore","Player buttons","Subtitles","Recent changes","Appearance","Cards & posters","Continue Watching","Search","Library","Details","Sources","Pause screen","Animations","My designs","Button styles","Quick menus","Episodes","Settings window","Who’s watching","Avatars","Finding sources","Layout","Play Best","Motion","Surfaces","Text & focus","Borders & overlays","Status & player","Extra actions","Hero sources","Manage rows","Row style","Trailers")
-private val studioGroups=listOf("Appearance","Colors","Profiles","Navigation","Home","Cards","Continue watching","Browsing","Details","Sources","Player","Overlays","Menus","Settings","Animations","My designs")
+private val panels=listOf("Navigation","Items & order","Home & layout","Dialogs & popups","Player","Timeline","Skip & Next Up","Favorites","Backup & restore","Player buttons","Subtitles","Recent changes","Appearance","Cards & posters","Continue Watching","Search","Library","Details","Sources","Pause screen","Animations","My designs","Button styles","Quick menus","Episodes","Settings window","Who’s watching","Avatars","Finding sources","Layout","Play Best","Motion","Surfaces","Text & focus","Borders & overlays","Status & player","Extra actions","Hero sources","Manage rows","Row style","Trailers","Preview","Browsing","Movie","Series","Paused movie","Paused series")
+private val studioGroups=listOf("Appearance","Colors","Profiles","Navigation","Home","Cards","Continue watching","Browsing","Details","Sources","Player","Overlays","Menus","Settings","Animations","Discord RPC","My designs")
 private val studioSections=listOf(
     listOf(12),listOf(32,33,34,35),listOf(26,27),listOf(0,1),listOf(2,37,40,38,39),listOf(13),listOf(14),
     listOf(15,16),listOf(17,24),listOf(29,28,18,30),listOf(4,9,36,22,5,10),listOf(19,6),
-    listOf(23,3),listOf(25),listOf(31,20),listOf(21,7,11,8)
+    listOf(23,3),listOf(25),listOf(31,20),listOf(41,42,43,44,45,46),listOf(21,7,11,8)
 )
 private fun tabName(index:Int)=when(index) {
     18->"Stream cards"
@@ -558,6 +558,10 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
     val update=LocalUpdateShieldStyle.current
     val files=LocalStudioFiles.current
     val id=profile.activeProfile?.profileIndex ?: 1
+    val ownerKey=DiscordTv.designKey
+    val discordDriver=DiscordTv.driver
+    val rpc=remember(ownerKey,discordDriver){ RpcDesk(ownerKey,discordDriver) }
+    var leaveRpc by remember(rpc) {mutableStateOf(false)}
     var section by remember { mutableStateOf(initial.takeIf { it in panels.indices } ?: 12) }
     var mode by remember { mutableStateOf(initial.initialMode()) }
     var sample by remember { mutableStateOf(0) }
@@ -599,6 +603,7 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
         if(section==index) return
         last[groupIndex]=section
         section=index
+        if(index in 42..46) rpc.sample=index-42
         last[studioSections.indexOfFirst { index in it }]=index
         selected=null
         expanded=null
@@ -639,14 +644,16 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
             full -> { full=false; restorePreview=true }
             confirm -> confirm=false
             expanded!=null -> leaveChoice()
+            leaveRpc -> leaveRpc=false
+            rpc.dirty -> leaveRpc=true
             dirty -> confirm=true
             else -> close()
         }
     }
-    LaunchedEffect(expanded,full,confirm,picker) {
+    LaunchedEffect(expanded,full,confirm,picker,leaveRpc) {
         if(picker!=null) return@LaunchedEffect
         val target=when {
-            full || confirm -> modalTarget
+            full || confirm || leaveRpc -> modalTarget
             restorePreview -> previewActions
             restoreOption -> selected?.let { optionTargets[it] } ?: body
             expanded!=null -> body
@@ -686,6 +693,15 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
                     else -> false
                 }
             }.clickable { back() },contentAlignment=Alignment.Center) { Scene(displayed,visible,mode,sample,selected) }
+        } else if(leaveRpc) {
+            Column(Modifier.width(380.dp).background(surface,RoundedCornerShape(20.dp)).padding(18.dp).tvPanel(),
+                verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Text("Unsaved Discord cards",color=Color.White,fontSize=20.sp)
+                Line("Keep editing",modifier=Modifier.focusRequester(modalTarget)){leaveRpc=false}
+                Line("Save cards and continue"){if(rpc.save()){leaveRpc=false;back()}}
+                Line("Discard card edits"){rpc.revert();leaveRpc=false;back()}
+                if(rpc.message.isNotBlank()) Text(rpc.message,color=quiet,fontSize=14.sp)
+            }
         } else if(confirm) {
             Column(Modifier.width(360.dp).background(surface,RoundedCornerShape(20.dp)).padding(18.dp).tvPanel(),
                 verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -701,7 +717,7 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
                         Text("Design Studio",fontSize=27.sp,lineHeight=29.sp,fontWeight=FontWeight.Bold,color=Color.White)
                         Text("Customize your nuvio Your way and love it.",fontSize=14.sp,lineHeight=18.sp,color=quiet)
                     }
-                    Line("Reset colors") { edit(draft.copy(colors=emptyMap())) }
+                    if(section !in 41..46) Line("Reset colors") { edit(draft.copy(colors=emptyMap())) }
                     Line("Close") { back() }
                 }
                 ShieldTabs(studioGroups,groupIndex,anchor=activeTab,
@@ -710,7 +726,14 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
                 key(groupIndex) { ShieldTabs(children.map { tabName(it) },children.indexOf(section),small=true,anchor=childTab,
                     enter={ runCatching { body.requestFocus() } },up={runCatching{activeTab.requestFocus()} }) { switchPanel(children[it]) } }
                 Spacer(Modifier.height(8.dp))
-                Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(17.dp)) {
+                if(section in 41..46) {
+                    Box(Modifier.weight(1f).fillMaxWidth()){
+                        RpcWorkspace(section,rpc,body,list){next->
+                            switchPanel(next)
+                            restoreOption=false
+                        }
+                    }
+                } else Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(17.dp)) {
                 Box(Modifier.weight(if(section==8 || section==21) 1f else .47f).fillMaxHeight().focusRequester(body).focusGroup()) {
                 val optionChoice=expanded
                 if(section==8 || section==21) {
