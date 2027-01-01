@@ -1,29 +1,37 @@
 # Nuvio TV Enhanced
 
-Browse with the D-pad, pick a source, and resume where you left off. This unofficial Android TV port of [Nuvio Mobile Enhanced](https://github.com/luqmanfadlli/NuvioMobile-Enhanced) by **luqmanfadlli** is designed around the NVIDIA Shield TV Pro (2019). Bring your own sources.
+An unofficial Android TV port of [Nuvio Mobile Enhanced](https://github.com/luqmanfadlli/NuvioMobile-Enhanced) with remote controls, quick profile selection and optional Discord Rich Presence. Tested on NVIDIA Shield TV Pro (2019).
 
-[Download a TV build](https://github.com/emsshere/NuvioTV-Enhanced/releases) · [What's new](./showcase/TV-Preview-2.md) · [Report an issue](https://github.com/emsshere/NuvioTV-Enhanced/issues)
+[Releases](https://github.com/emsshere/NuvioTV-Enhanced/releases) · [What's new in RPC 8](./showcase/RPC-8.md) · [RPC source](https://github.com/emsshere/NuvioTV-Enhanced/tree/rpc/cinema-8) · [Report a bug](https://github.com/emsshere/NuvioTV-Enhanced/issues)
 
-## On the TV
+![Nuvio TV home screen with the current episode, ratings and Continue Watching](./showcase/home.jpg)
 
-![Nuvio TV home screen with episode information, ratings, and a focused Continue Watching card](./showcase/home.jpg)
+## Discord Rich Presence
+
+Share what you're watching on the profile you choose. Friends can see the cover, playback progress, genres and episode title when available. **👀FindIt** opens the movie or series listing.
+
+<img src="./showcase/discord.jpg" width="640" alt="Discord shows the episode name, genres, artwork, elapsed time and FindIt button">
+
+1. In the **RPC edition**, open **Settings → Services → Integrations → Activity sharing → Discord Rich Presence**.
+2. Select **Link with your phone** and approve the one-time code on Discord.
+3. Turn on **Share on Discord** for this profile. Choose whether to show browsing and paused playback separately.
+
+Other profiles have their own settings. A profile with sharing disabled doesn't publish activity. If you also use MireuTV, switch off its Nuvio sharing to avoid duplicate updates.
+
+## Using the remote
 
 | On your remote | What happens |
 | --- | --- |
-| Hold OK on a Continue Watching card for about a second | The actions menu opens while you hold. Release to keep it open. |
-| Left or Right in the sources list | Switch providers. The highlighted tab shows which provider you're browsing. |
-| Up or Down in the sources list | Move between streams. The white focus ring marks the current control. |
+| Hold OK on Continue Watching for about a second | Open the actions menu while holding. Release without selecting the first item. |
+| Left or Right from a stream | Switch between provider tabs. |
+| Up or Down in the stream list | Move between sources. The white outline marks the focused control. |
 
 ## Install
 
-Choose the **arm64-v8a.apk** file under **Assets** on the [Releases page](https://github.com/emsshere/NuvioTV-Enhanced/releases) and sideload it on a TV running 64-bit ARM Android. The public package is `com.emsshere.nuvio.tv`. It installs separately from the RPC test app. Performance varies with the device, network and artwork cache.
+Look for **RPC 8** under [Releases](https://github.com/emsshere/NuvioTV-Enhanced/releases). Choose the **arm64-v8a.apk** asset for Android TV 9 or newer with a 64-bit ARM operating system. Sideload it and open **Nuvio TV Enhanced RPC**. Bring your own sources.
 
-## Discord Rich Presence preview
-
-The optional [integration source](./integrations/discord/) shows how the active profile controls sharing. The **public APK does not include Discord sharing**. This capture is from the separate integration test.
-
-<img src="./showcase/discord.jpg" alt="Discord preview with episode title, poster, playback progress and FindIt button" width="600">
+RPC 8 uses `com.emsshere.nuvio.tv.rpc` and installs alongside the standard TV edition. The standard APK and default source build omit Discord's runtime. Use the [RPC source branch](https://github.com/emsshere/NuvioTV-Enhanced/tree/rpc/cinema-8) for the integration. RPC updates are manual. An older message in this build still refers to a private preview.
 
 ## Credits
 
-Based on [Nuvio Mobile](https://github.com/NuvioMedia/NuvioMobile) by NuvioMedia. This project is independent of [official Nuvio TV](https://github.com/NuvioMedia/NuvioTV). [GPL-3.0](./LICENSE)
+Thanks to **luqmanfadlli** for [Nuvio Mobile Enhanced](https://github.com/luqmanfadlli/NuvioMobile-Enhanced) and NuvioMedia for [Nuvio Mobile](https://github.com/NuvioMedia/NuvioMobile). This project is independent of [official Nuvio TV](https://github.com/NuvioMedia/NuvioTV). [GPL-3.0](./LICENSE)
