@@ -28,6 +28,6 @@ Open **Settings → Services → Integrations → Activity sharing → Discord R
 
 ### Installation notes
 
-This is a preview. The package is `com.emsshere.nuvio.tv.rpc`. Existing Cinema 8 Fix users already have this build. Install future RPC updates manually from Releases. Performance varies by device and network. The optional Shield optimization used during testing runs on the individual device.
+RPC 8 uses the package `com.emsshere.nuvio.tv.rpc`. Existing Cinema 8 Fix users already have this build. Install future RPC updates manually from Releases. Performance varies by device and network. The optional Shield optimization used during testing runs on the individual device.
 
 [Report an issue](https://github.com/emsshere/NuvioTV-Enhanced/issues) with your TV model, Android version and steps to reproduce it. Keep account codes and playback URLs private.

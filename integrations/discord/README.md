@@ -2,7 +2,7 @@
 
 For the complete RPC edition, see [RPC 8 source and setup](https://github.com/emsshere/NuvioTV-Enhanced/blob/rpc/cinema-8/RPC-SOURCE.md).
 
-This directory contains the project's own Android adapter source for the separate integration preview. It is outside the public Android source sets. The standard TV APK has no Discord SDK, no account-linking screen and no activity publisher.
+This directory contains the project's own Android adapter source for the separate RPC edition. It is outside the public Android source sets. The standard TV APK has no Discord SDK, no account-linking screen and no activity publisher.
 
 The TV UI exposes a `DiscordDriver` interface in [DiscordTv.kt](../../composeApp/src/commonMain/kotlin/com/nuvio/app/DiscordTv.kt). The Android activity looks for a driver at runtime. Without one, the TV skips activity sampling and hides the integration entry.
 

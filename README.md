@@ -30,7 +30,7 @@ Other profiles have their own settings. A profile with sharing disabled doesn't 
 
 Look for **RPC 8** under [Releases](https://github.com/emsshere/NuvioTV-Enhanced/releases). Choose the **arm64-v8a.apk** asset for Android TV 9 or newer with a 64-bit ARM operating system. Sideload it and open **Nuvio TV Enhanced RPC**. Bring your own sources.
 
-RPC 8 uses `com.emsshere.nuvio.tv.rpc` and installs alongside the standard TV edition. The standard APK and default source build omit Discord's runtime. Use the [RPC source branch](https://github.com/emsshere/NuvioTV-Enhanced/tree/rpc/cinema-8) for the integration. RPC updates are manual. An older message in this build still refers to a private preview.
+RPC 8 uses `com.emsshere.nuvio.tv.rpc` and installs alongside the standard TV edition. The standard APK and default source build omit Discord's runtime. Use the [RPC source branch](https://github.com/emsshere/NuvioTV-Enhanced/tree/rpc/cinema-8) for the integration. The in-app updater still shows an older testing message. Use GitHub Releases for updates.
 
 ## Credits
 
