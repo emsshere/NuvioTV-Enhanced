@@ -78,7 +78,11 @@ fun DialogSurface(
                 shape = tokens.shapes.dialog,
                 color = tokens.colors.surfaceDialog,
                 contentColor = tokens.colors.textPrimary,
-                border = BorderStroke(tokens.borders.thin, if (settings) tokens.colors.accent.copy(alpha = 0.52f) else SurfaceEdge),
+                border = if (settings) {
+                    BorderStroke(tokens.borders.thin, tokens.colors.accent.copy(alpha = 0.52f))
+                } else {
+                    BorderStroke(tokens.borders.thin, SurfaceEdge)
+                },
             ) {
                 Column(
                     modifier = Modifier
