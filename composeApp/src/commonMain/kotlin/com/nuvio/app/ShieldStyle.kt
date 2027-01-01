@@ -403,6 +403,13 @@ internal data class ShieldStyle(
     }
     fun next(option: RailOption) = set(option, this[option] + 1)
     fun reset(option: RailOption) = copy(colors=colors-option.ordinal,names=names-option.ordinal,indices = indices - (option.ordinal + if (option.player) lane * 1000 else 0))
+    // Only the profile chooser is shared across profiles on this TV.
+    fun withDevice(device: ShieldStyle): ShieldStyle {
+        val shared=(RailOption.ProfileTone.ordinal..RailOption.FaceZoom.ordinal).toSet()+RailOption.ProfileInk.ordinal
+        return copy(indices=indices.filterKeys{it !in shared}+device.indices.filterKeys{it in shared},
+            colors=colors.filterKeys{it !in shared}+device.colors.filterKeys{it in shared},
+            names=names.filterKeys{it !in shared}+device.names.filterKeys{it in shared})
+    }
     fun withLabel(field:RailOption,label:String):ShieldStyle {
         val safe=label.filter { it!='|' && it!=',' && !it.isISOControl() }.take(18)
         return copy(names=if(safe.isBlank()) names-field.ordinal else names+(field.ordinal to safe))
@@ -515,12 +522,6 @@ internal fun ShieldStyle.buttonVariant(action:String):Int {
 
 internal val RailOption.editableLabel get() = ordinal in RailOption.HomeName.ordinal..RailOption.SettingsName.ordinal ||
     this==RailOption.PauseHeadingText || this==RailOption.ProfileHeading || this==RailOption.LoadLabel || this==RailOption.BestName
-internal fun ShieldStyle.withDevice(device:ShieldStyle):ShieldStyle {
-    val shared=(RailOption.ProfileTone.ordinal..RailOption.FaceZoom.ordinal).toSet()+RailOption.ProfileInk.ordinal
-    return copy(indices=indices.filterKeys{it !in shared}+device.indices.filterKeys{it in shared},
-        colors=colors.filterKeys{it !in shared}+device.colors.filterKeys{it in shared},
-        names=names.filterKeys{it !in shared}+device.names.filterKeys{it in shared})
-}
 internal fun ShieldStyle.caption(o:RailOption)=names[o.ordinal] ?: o.values[this[o]]
 internal fun ShieldStyle.tone(o:RailOption,fallback:Color=Color.Black)=colors[o.ordinal]?.let{Color(it)} ?: when(this[o]){
     0->Color.Black

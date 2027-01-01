@@ -62,6 +62,29 @@ class ShieldQuickMenuTest {
     }
 
     @Test
+    fun deviceMergeOnlyReplacesChooserSettings() {
+        val profile = ShieldStyle()
+            .set(RailOption.Edge, 3)
+            .set(RailOption.ProfileTone, 1)
+            .set(RailOption.FaceZoom, 2)
+            .withLabel(RailOption.HomeName, "Discover")
+            .copy(colors = mapOf(RailOption.CardFocus.ordinal to 101, RailOption.ProfileInk.ordinal to 102))
+        val device = ShieldStyle()
+            .set(RailOption.Edge, 1)
+            .set(RailOption.ProfileTone, 3)
+            .withLabel(RailOption.ProfileHeading, "Welcome")
+            .copy(colors = mapOf(RailOption.CardFocus.ordinal to 201, RailOption.ProfileInk.ordinal to 202))
+        val merged = profile.withDevice(device)
+        assertEquals(3, merged[RailOption.ProfileTone])
+        assertEquals(0, merged[RailOption.FaceZoom])
+        assertEquals(3, merged[RailOption.Edge])
+        assertEquals("Welcome", merged.caption(RailOption.ProfileHeading))
+        assertEquals("Discover", merged.caption(RailOption.HomeName))
+        assertEquals(mapOf(RailOption.CardFocus.ordinal to 101, RailOption.ProfileInk.ordinal to 202), merged.colors)
+        assertEquals(merged, ShieldStyle.parse(merged.encode()))
+    }
+
+    @Test
     fun customPaintSurvivesOlderDesignMigrationAndReset() {
         val old=ShieldStyle.parse("v2|10:3,166:1|10|")
         val color=0x80123456.toInt()
