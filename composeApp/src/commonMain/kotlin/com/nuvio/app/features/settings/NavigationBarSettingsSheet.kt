@@ -216,7 +216,7 @@ internal fun NavigationBarSettingsSheet(
                     visible = selectedStyle != NavBarStyle.CLASSIC && defaultIconColorEnabled,
                 ) {
                     Column {
-                        Row(
+                        if(!com.nuvio.app.LocalShieldNavigation.current) Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .tvControl().clickable(role = Role.Button) {
@@ -248,7 +248,7 @@ internal fun NavigationBarSettingsSheet(
                                 )
                             }
                         }
-                        AnimatedVisibility(visible = defaultIconColorExpanded) {
+                        AnimatedVisibility(visible = com.nuvio.app.LocalShieldNavigation.current || defaultIconColorExpanded) {
                             NavigationBarIconColorEditor(
                                 color = defaultIconColor,
                                 isTablet = isTablet,

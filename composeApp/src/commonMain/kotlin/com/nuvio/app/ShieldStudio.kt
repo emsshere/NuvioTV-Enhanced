@@ -4,7 +4,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -13,6 +12,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
@@ -45,13 +47,25 @@ import org.jetbrains.compose.resources.stringResource
 
 internal val LocalStudio = staticCompositionLocalOf<(Int) -> Unit> { {} }
 private val panels=listOf("Navigation","Items & order","Home & layout","Dialogs & popups","Player","Timeline","Skip & Next Up","Favorites","Backup & restore","Player buttons","Subtitles","Recent changes","Appearance","Cards & posters","Continue Watching","Search","Library","Details","Sources","Pause screen","Animations","My designs","Button styles")
-private val panelOrder=listOf(12,0,1,2,13,14,15,16,17,18,4,9,22,19,5,6,10,3,20,7,11,21,8)
+private val studioGroups=listOf("Appearance","Navigation","Home","Browsing","Player","Overlays","My designs")
+private val studioSections=listOf(
+    listOf(12,3,20), listOf(0,1), listOf(2,13,14), listOf(15,16,17,18),
+    listOf(4,9,22,5,10), listOf(19,6), listOf(21,7,11,8)
+)
+private fun tabName(index:Int)=when(index) {
+    12->"Theme & color"
+    0->"Bar style"
+    4->"Controls"
+    2->"Layout"
+    21->"Saved designs"
+    else->panels[index]
+}
 private fun Int.playerPanel()=this in 4..6 || this==19 || this==22
 private fun Int.initialMode()=when(this){19->1;5->2;6->4;else->0}
 private val media = listOf("All","Movies","Series","Live TV")
 private val states = listOf("Playing","Paused","Seeking","Buffering","Next episode","Skip intro","Skip recap","Skip outro","Skip credits")
 private val quiet = Color(0xFFB4B8C6)
-private val surface = Color(0xFF12141C)
+private val surface = Color(0xFF101017)
 private fun RailOption.panel() = when {
     ordinal>=RailOption.Action0.ordinal -> 22
     this==RailOption.Fade -> 20
@@ -78,12 +92,17 @@ private fun RailOption.panel() = when {
 @Composable
 internal fun StudioWindow(content: @Composable () -> Unit) {
     val nav = LocalShieldTargets.current
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(20.dp)
+    val oled by Theme.amoledEnabled.collectAsState()
+    val base=if(oled) Color.Black else MaterialTheme.colorScheme.surface
+    val accent=MaterialTheme.colorScheme.primary
     Box(Modifier.fillMaxSize().background(Color(0xFF06070C))) {
         ShieldBackdrop(nav?.preview?.art)
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.68f)))
+        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(
+            accent.copy(alpha=.18f),Color.Black.copy(alpha=.8f),accent.copy(alpha=.14f)))))
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.48f)))
         Box(Modifier.fillMaxSize().padding(horizontal=22.dp,vertical=16.dp).clip(shape)
-            .background(MaterialTheme.colorScheme.surface).border(1.dp,quiet.copy(alpha=.44f),shape)) { content() }
+            .background(base).background(if(oled) Color.Transparent else Color(0xC7090911)).border(1.dp,quiet.copy(alpha=.44f),shape)) { content() }
     }
 }
 
@@ -91,11 +110,12 @@ internal fun StudioWindow(content: @Composable () -> Unit) {
 private fun Line(label:String,value:String="",active:Boolean=false,modifier:Modifier=Modifier,
     onFocus:(() -> Unit)?=null, change:((Int)->Unit)?=null, run:()->Unit) {
     var focused by remember { mutableStateOf(false) }
-    val shape=RoundedCornerShape(12.dp)
+    val shape=RoundedCornerShape(10.dp)
     val color=MaterialTheme.colorScheme.primary
-    Row(modifier.heightIn(min=41.dp).clip(shape)
-        .background(if(active || focused) color.copy(alpha=if(focused) .22f else .12f) else Color.White.copy(alpha=.042f))
-        .then(if(focused) Modifier.border(2.dp,color,shape) else Modifier)
+    val applyAction=label=="Apply"
+    Row(modifier.heightIn(min=if(value.isEmpty()) 36.dp else 46.dp).clip(shape)
+        .background(if(applyAction) color else if(active || focused) color.copy(alpha=if(focused) .22f else .12f) else Color.White.copy(alpha=.042f))
+        .border(if(focused) 2.dp else 1.dp,if(focused && applyAction) Color.White else if(focused) color else Color.White.copy(alpha=.12f),shape)
         .onFocusChanged { focused=it.isFocused; if(it.isFocused) onFocus?.invoke() }
         .onPreviewKeyEvent {
             if(change==null || it.type!=KeyEventType.KeyDown) false
@@ -106,9 +126,20 @@ private fun Line(label:String,value:String="",active:Boolean=false,modifier:Modi
             }
         }.clickable(onClick=run).padding(horizontal=11.dp,vertical=8.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-        Text(label,Modifier.weight(1f,fill=value.isNotEmpty()),color=Color.White,fontSize=14.sp,
+        Text(label,Modifier.weight(1f,fill=value.isNotEmpty()),color=if(applyAction) MaterialTheme.colorScheme.onPrimary else Color.White,fontSize=15.sp,lineHeight=18.sp,
             fontWeight=FontWeight.Medium,maxLines=2,overflow=TextOverflow.Ellipsis)
-        if(value.isNotEmpty()) Text(value,color=color,fontSize=13.sp,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.widthIn(max=120.dp))
+        if(value=="On" || value=="Off") {
+            val on=value=="On"
+            Box(Modifier.size(42.dp,24.dp).background(if(on) color else Color(0xFF585866),RoundedCornerShape(50)).padding(3.dp),
+                contentAlignment=if(on) Alignment.CenterEnd else Alignment.CenterStart) {
+                Box(Modifier.size(18.dp).background(Color.White,RoundedCornerShape(50)))
+            }
+        } else if(value.isNotEmpty()) {
+            if(change!=null) Text("‹",color=quiet,fontSize=21.sp)
+            Text(value,color=if(focused || active) Color.White else quiet,fontSize=14.sp,maxLines=2,
+                lineHeight=17.sp,overflow=TextOverflow.Ellipsis,modifier=Modifier.widthIn(max=155.dp))
+            if(change!=null) Text("›",color=quiet,fontSize=21.sp)
+        }
     }
 }
 
@@ -117,7 +148,7 @@ internal fun StudioInspector(group:ShieldSettingsTargets,page:SettingsPage,categ
     val heading=stringResource(if(page==SettingsPage.Root) category.labelRes else page.titleRes)
     val title=group.inspected.ifBlank { heading }
     val player=page.name.startsWith("Playback") || title.contains("player",true)
-    val service=title.contains("Discord",true) || page in listOf(SettingsPage.Integrations,SettingsPage.TraktAuthentication,SettingsPage.Debrid,SettingsPage.WebDav)
+    val service=category==SettingsCategory.Services || title.contains("Discord",true)
     val panel=when {
         page==SettingsPage.PlaybackSubtitles -> 10
         page==SettingsPage.PlaybackInterface -> 9
@@ -164,12 +195,10 @@ internal fun StudioInspector(group:ShieldSettingsTargets,page:SettingsPage,categ
         }
         group.toggle?.let { checked ->
             Text(if(checked) "On  →  Off" else "Off  →  On",color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)
-            Text("OK changes this setting",color=quiet,fontSize=13.sp)
+            Text("Close the preview to change this setting.",color=quiet,fontSize=13.sp)
         }
         Text(group.info.ifBlank { "Use ↑ ↓ to browse, OK to open and Back to return." },color=quiet,fontSize=14.sp,maxLines=6,overflow=TextOverflow.Ellipsis)
-        val launchPanel =LocalStudio.current
-        if(page!=SettingsPage.Root) Line("Design Studio",modifier=Modifier.fillMaxWidth()) { launchPanel(panel) }
-        Line("Backup & restore",modifier=Modifier.fillMaxWidth()) { launchPanel(8) }
+
     }
 }
 
@@ -182,7 +211,7 @@ private fun Scene(style:ShieldStyle,panel:Int,state:Int,sample:Int) {
     val player by PlayerSettingsRepository.uiState.collectAsState()
     val poster by PosterCardStyleRepository.uiState.collectAsState()
     val demo=remember { ShieldTargets() }
-    BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(16f/9).clip(RoundedCornerShape(12.dp))
+    BoxWithConstraints(Modifier.aspectRatio(16f/9).clip(RoundedCornerShape(12.dp))
         .background(Brush.linearGradient(listOf(Color(0xFF263B59),Color(0xFF8F5666),Color(0xFF10101D))))) {
         val scale=constraints.maxWidth.coerceAtLeast(1)/960f
         CompositionLocalProvider(LocalDensity provides Density(scale,1f),LocalShieldStyle provides style) {
@@ -289,7 +318,7 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
     val update=LocalUpdateShieldStyle.current
     val files=LocalStudioFiles.current
     val id=profile.activeProfile?.profileIndex ?: 1
-    var section by remember { mutableStateOf(initial) }
+    var section by remember { mutableStateOf(initial.takeIf { it in panels.indices } ?: 12) }
     var mode by remember { mutableStateOf(initial.initialMode()) }
     var sample by remember { mutableStateOf(0) }
     var full by remember { mutableStateOf(false) }
@@ -303,8 +332,38 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
     val undo=remember(id) { mutableStateListOf<ShieldStyle>() }
     val redo=remember(id) { mutableStateListOf<ShieldStyle>() }
     var message by remember { mutableStateOf("") }
-    val dirty=draft.encode()!=saved.encode()
-    val list=rememberLazyListState()
+    val dirty=remember(draft,saved) { draft.encode()!=saved.encode() }
+    val lists=remember(id) { mutableMapOf<Int, LazyListState>() }
+    val list=lists.getOrPut(section) { LazyListState() }
+    val groupIndex=studioSections.indexOfFirst { section in it }.coerceAtLeast(0)
+    val children=studioSections[groupIndex]
+    val last=remember(id) { studioSections.map { it.first() }.toMutableList() }
+    val body=remember { FocusRequester() }
+    val modalTarget=remember { FocusRequester() }
+    val optionTargets=remember(id) { mutableMapOf<RailOption,FocusRequester>() }
+    val previewActions=remember { FocusRequester() }
+    val activeTab=remember { FocusRequester() }
+    val childTab=remember { FocusRequester() }
+    var restoreOption by remember { mutableStateOf(false) }
+    var restorePreview by remember { mutableStateOf(false) }
+    fun switchPanel(index:Int) {
+        if(section==index) return
+        last[groupIndex]=section
+        section=index
+        selected=null
+        expanded=null
+        hover=null
+        sample=0
+        compare=false
+        message=""
+        mode=index.initialMode()
+        if(index==6) draft=draft.copy(lane=2)
+    }
+    fun leaveChoice() {
+        expanded=null
+        hover=null
+        restoreOption=true
+    }
     var recent by remember(id) { mutableStateOf(files?.read("changes$id").orEmpty().split(",").mapNotNull { it.toIntOrNull() }) }
     val visible=if(section==7 || section==11) selected?.panel() ?: 0 else section
     val hovered=hover?.takeIf { it.first==expanded }
@@ -327,17 +386,32 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
     }
     fun back() {
         when {
-            full -> full=false
+            full -> { full=false; restorePreview=true }
             confirm -> confirm=false
-            expanded!=null -> expanded=null
+            expanded!=null -> leaveChoice()
             dirty -> confirm=true
             else -> close()
         }
     }
-    LaunchedEffect(section) { list.scrollToItem(0) }
+    LaunchedEffect(expanded,full,confirm) {
+        val target=when {
+            full || confirm -> modalTarget
+            restorePreview -> previewActions
+            restoreOption -> selected?.let { optionTargets[it] } ?: body
+            expanded!=null -> body
+            else -> activeTab
+        }
+        restorePreview=false
+        restoreOption=false
+        repeat(5) {
+            withFrameNanos { }
+            if(runCatching { target.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+        }
+        runCatching { body.requestFocus() }
+    }
     Dialog(onDismissRequest={ back() },properties=DialogProperties(usePlatformDefaultWidth=false,dismissOnClickOutside=false)) {
         if(full) {
-            Box(Modifier.fillMaxSize().background(Color.Black).tvPanel().onPreviewKeyEvent {
+            Box(Modifier.fillMaxSize().background(Color.Black).focusRequester(modalTarget).tvPanel().onPreviewKeyEvent {
                 if(it.type!=KeyEventType.KeyDown) false
                 else when(it.key) {
                     Key.DirectionRight,Key.DirectionLeft -> {
@@ -347,31 +421,35 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
                     }
                     else -> false
                 }
-            }.clickable { full=false },contentAlignment=Alignment.Center) { Scene(displayed,visible,mode,sample) }
+            }.clickable { back() },contentAlignment=Alignment.Center) { Scene(displayed,visible,mode,sample) }
         } else if(confirm) {
             Column(Modifier.width(360.dp).background(surface,RoundedCornerShape(20.dp)).padding(18.dp).tvPanel(),
                 verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text("Unsaved design",color=Color.White,fontSize=20.sp)
-                Line("Keep editing") { confirm=false }
+                Line("Keep editing",modifier=Modifier.focusRequester(modalTarget)) { confirm=false }
                 Line("Apply and close") { applyDraft(); close() }
                 Line("Discard changes") { close() }
             }
         } else StudioWindow {
-            Row(Modifier.fillMaxSize().tvPanel().background(surface).padding(14.dp),horizontalArrangement=Arrangement.spacedBy(14.dp)) {
-                Column(Modifier.width(152.dp).fillMaxHeight().tvScrollContainer().verticalScroll(rememberScrollState()),
-                    verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                    Text("Design Studio",fontSize=19.sp,fontWeight=FontWeight.Bold,color=Color.White)
-                    panelOrder.forEach { index ->
-                        val name=panels[index]
-                        Line(name,active=index==section,modifier=Modifier.fillMaxWidth()) {
-                            section=index; selected=null; expanded=null; hover=null; if(index==6) draft=draft.copy(lane=2); sample=0; compare=false; message=""
-                            mode=index.initialMode()
-                        }
+            Column(Modifier.fillMaxSize().padding(horizontal=22.dp,vertical=12.dp)) {
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Design Studio",fontSize=27.sp,lineHeight=29.sp,fontWeight=FontWeight.Bold,color=Color.White)
+                        Text("Customize your nuvio Your way and love it.",fontSize=14.sp,lineHeight=18.sp,color=quiet)
                     }
-                    Line("Close",modifier=Modifier.fillMaxWidth()) { back() }
+                    Line("Close") { back() }
                 }
+                ShieldTabs(studioGroups,groupIndex,anchor=activeTab,
+                    enter={ runCatching { childTab.requestFocus() } }) { switchPanel(last[it]) }
+                Spacer(Modifier.height(4.dp))
+                ShieldTabs(children.map { tabName(it) },children.indexOf(section),small=true,anchor=childTab,
+                    enter={ runCatching { body.requestFocus() } }) { switchPanel(children[it]) }
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(17.dp)) {
+                Box(Modifier.weight(if(section==8 || section==21) 1f else .47f).fillMaxHeight().focusRequester(body).focusGroup()) {
+                val optionChoice=expanded
                 if(section==8 || section==21) {
-                    if(dirty) Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    if(dirty) Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         Text("Save or discard this design before restoring.",color=Color.White)
                         Line("Apply") { applyDraft() }
                         Line("Discard") { draft=saved; undo.clear(); redo.clear() }
@@ -379,17 +457,48 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
                         draft=restored; update(restored); undo.clear(); redo.clear()
                     }
                 } else {
-                    val options=RailOption.entries.filter { option ->
+                    val options=remember(section,simple,recent,draft.stars) { RailOption.entries.filter { option ->
                         if(section==11) option.ordinal in recent else if(section==7) option.ordinal in draft.stars else option.panel()==section &&
                             (!simple || section>=12 || option in listOf(RailOption.Edge,RailOption.Labels,RailOption.Dock,RailOption.Tint,
                                 RailOption.Icons,RailOption.Avatar,RailOption.HeroText,RailOption.PosterText,RailOption.Popup,
                                 RailOption.Player,RailOption.PlayerTint,RailOption.Title,RailOption.Ink,RailOption.Bar,
                                 RailOption.Pause,RailOption.NextSize))
-                    }.sortedBy { if(it==RailOption.Edge) -1 else it.ordinal }
+                    }.sortedBy { when(it) {
+                        RailOption.Edge, RailOption.Player -> -4
+                        RailOption.LabelsMode -> -3
+                        RailOption.Surface -> -2
+                        RailOption.GlassTint -> -1
+                        else -> it.ordinal
+                    } } }
+                    if(optionChoice!=null) {
+                        val option=optionChoice
+                        Column(Modifier.fillMaxSize().tvScrollContainer().verticalScroll(rememberScrollState()),
+                            verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                            Line("‹  "+option.title,modifier=Modifier.fillMaxWidth()) { leaveChoice() }
+                            if(option.ordinal in RailOption.HomeName.ordinal..RailOption.SettingsName.ordinal) {
+                                androidx.compose.material3.OutlinedTextField(
+                                    value=draft.names[option.ordinal].orEmpty(),
+                                    onValueChange={ edit(draft.withLabel(option,it)) },
+                                    label={ Text("Custom label") },singleLine=true,
+                                    modifier=Modifier.fillMaxWidth().tvControl())
+                            }
+                            option.values.forEachIndexed { index,name ->
+                                Line(name,if(draft[option]==index) "✓" else "",draft[option]==index,
+                                    Modifier.fillMaxWidth().onFocusChanged { focus ->
+                                        if(focus.isFocused) hover=option to index
+                                        else if(hover==(option to index)) hover=null
+                                    }) { edit(draft.withLabel(option,"").set(option,index)); leaveChoice() }
+                            }
+                            Line("Reset option",modifier=Modifier.fillMaxWidth()) { edit(draft.reset(option)); leaveChoice() }
+                            Line(if(option.ordinal in draft.stars) "Remove favorite" else "Add favorite",modifier=Modifier.fillMaxWidth()) {
+                                edit(draft.copy(stars=if(option.ordinal in draft.stars) draft.stars-option.ordinal else draft.stars+option.ordinal))
+                                leaveChoice()
+                            }
+                        }
+                    } else
                     if(section==9 || section==10) {
                         val p by PlayerSettingsRepository.uiState.collectAsState()
-                        Column(Modifier.weight(.43f).fillMaxHeight()) {
-                            Text(panels[section],color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold)
+                        Column(Modifier.fillMaxSize()) {
                             Text("Changes save immediately",color=quiet,fontSize=13.sp)
                             if(section==9) PlayerToolbarEditorContent(p.toolbarLayout,PlayerSettingsRepository::setToolbarLayout,
                                 modifier=Modifier.fillMaxSize(),scrollHeaderWithList=true)
@@ -397,9 +506,9 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
                                 SubtitleAppearanceControls(style=p.subtitleStyle,spacing=8.dp,onStyleChanged=PlayerSettingsRepository::setSubtitleStyle)
                             }
                         }
-                    } else LazyColumn(Modifier.weight(.43f).fillMaxHeight().tvScrollContainer(),state=list,verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                        item { Text(panels[section],fontSize=20.sp,color=Color.White,fontWeight=FontWeight.Bold) }
-                        if(section in listOf(2,4,5,6,12,13,14,16,17,18)) item {
+                    } else LazyColumn(Modifier.fillMaxSize().tvScrollContainer(),state=list,verticalArrangement=Arrangement.spacedBy(6.dp)) {
+
+                        if(section in listOf(2,5,6,12,13,14,16,17,18)) item {
                             Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
                                 StudioLinks(section,dirty,openPage)
                             }
@@ -413,8 +522,19 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
                         if(options.isEmpty() && (section==7 || section==11)) item { Text(if(section==11) "Apply a design to see changes." else "Star any control to find it here.",color=quiet) }
                         items(options,key={ it.name }) { option ->
                             Column(verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                                Line((if(option.ordinal in draft.stars) "★ " else "")+option.title,
-                                    draft.names[option.ordinal] ?: option.values[draft[option]],expanded==option,Modifier.fillMaxWidth(),onFocus={
+                                val title=when(option) {
+                                    RailOption.Player -> "Preset"
+                                    RailOption.LabelsMode -> "Buttons"
+                                    RailOption.Surface -> "Control background"
+                                    else -> option.title
+                                }
+                                Line((if(option.ordinal in draft.stars) "★ " else "")+title,
+                                    draft.names[option.ordinal] ?: option.values[draft[option]],false,
+                                    Modifier.fillMaxWidth().focusRequester(optionTargets.getOrPut(option) { FocusRequester() }),
+                                    change={ delta ->
+                                        if(delta>0 && draft[option]==option.values.lastIndex) runCatching { previewActions.requestFocus() }
+                                        else edit(draft.withLabel(option,"").set(option,draft[option]+delta))
+                                    },onFocus={
                                         selected=option
                                         if(option.panel()==22) sample=option.ordinal-RailOption.Action0.ordinal
                                         if(option.panel().playerPanel()) mode=when(option) {
@@ -427,52 +547,40 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
                                             RailOption.SkipShape -> 5
                                             else -> option.panel().initialMode()
                                         }
-                                    }) { expanded=if(expanded==option) null else option }
-                                if(expanded==option) {
-                                    if(option.ordinal in RailOption.HomeName.ordinal..RailOption.SettingsName.ordinal) {
-                                        androidx.compose.material3.OutlinedTextField(
-                                            value=draft.names[option.ordinal].orEmpty(),
-                                            onValueChange={ edit(draft.withLabel(option,it)) },
-                                            label={ Text("Custom label") },singleLine=true,
-                                            modifier=Modifier.fillMaxWidth().tvControl())
-                                    }
-                                    option.values.forEachIndexed { index,name ->
-                                        Line(name,if(draft[option]==index) "✓" else "",draft[option]==index,
-                                            Modifier.fillMaxWidth().padding(start=14.dp).onFocusChanged { focus ->
-                                                if(focus.isFocused) hover=option to index
-                                                else if(hover==(option to index)) hover=null
-                                            }) { edit(draft.withLabel(option,"").set(option,index)); expanded=null }
-                                    }
-                                    Line("Reset option",modifier=Modifier.fillMaxWidth()) { edit(draft.reset(option)) }
-                                    Line(if(option.ordinal in draft.stars) "Remove favorite" else "Add favorite",modifier=Modifier.fillMaxWidth()) {
-                                        edit(draft.copy(stars=if(option.ordinal in draft.stars) draft.stars-option.ordinal else draft.stars+option.ordinal))
-                                    }
-                                }
+                                    }) { selected=option; expanded=option }
                             }
+                        }
+                        if(section==4) item {
+                            Column(verticalArrangement=Arrangement.spacedBy(6.dp)) { StudioLinks(section,dirty,openPage) }
                         }
                         if(options.isNotEmpty() || simple) item { Line(if(simple) "Advanced controls" else "Simple controls") { simple=!simple; expanded=null } }
                         if(options.isNotEmpty()) item { Line("Reset visible controls") { edit(options.fold(draft) { d,o -> d.reset(o) }) } }
                     }
-                    Column(Modifier.weight(.57f).fillMaxHeight().tvScrollContainer().verticalScroll(rememberScrollState()),
-                        verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                        Text(if(compare) "Saved design" else if(hovered!=null) "Preview   •   OK to choose" else "Live preview"+if(dirty) "   •   Unsaved" else "",
-                            color=MaterialTheme.colorScheme.primary,fontSize=18.sp,fontWeight=FontWeight.Bold)
-                        Scene(displayed,visible,mode,sample)
-                        Text(selected?.let { it.title+"   /   "+it.values[displayed[it]] } ?: "OK expands an option. Back closes it.",color=quiet,fontSize=14.sp)
-                        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                            Line(if(visible.playerPanel()) states[mode] else if(sample<0) "Collapsed" else "Cycle focus",modifier=Modifier.weight(1f)) {
+                }
+                }
+                if(section!=8 && section!=21) {
+                    Spacer(Modifier.fillMaxHeight().width(1.dp).background(Color.White.copy(alpha=.12f)))
+                    Column(Modifier.weight(.53f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                        Text(if(compare) "Saved design" else if(hovered!=null) "Live preview  ·  OK to choose" else "Live preview"+if(dirty) "   •   Unsaved" else "",
+                            color=Color.White,fontSize=17.sp,lineHeight=20.sp,fontWeight=FontWeight.Bold)
+                        Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
+                            Scene(displayed,visible,mode,sample)
+                        }
+                        Row(Modifier.fillMaxWidth().focusRequester(previewActions).focusGroup(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                            Line("Full screen",modifier=Modifier.weight(1.16f)) { full=true }
+                            Line(if(compare) "Draft" else "Compare",modifier=Modifier.weight(1f)) { compare=!compare }
+                            Line("Apply",active=true,modifier=Modifier.weight(.86f)) { applyDraft() }
+                        }
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                            Line(if(visible.playerPanel()) states[mode] else if(sample<0) "Collapsed" else "Cycle focus",modifier=Modifier.weight(1.55f)) {
                                 if(visible.playerPanel()) mode=(mode+1)%states.size else if(visible==9) sample++ else sample=if(sample>=4) -1 else sample+1
                             }
-                            Line("Full screen",modifier=Modifier.weight(1f)) { full=true }
-                            Line("Apply",active=dirty,modifier=Modifier.weight(1f)) { applyDraft() }
-                        }
-                        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                             Line("Undo",modifier=Modifier.weight(1f)) { if(undo.isNotEmpty()) { redo.add(draft); draft=undo.removeAt(undo.lastIndex); compare=false } }
                             Line("Redo",modifier=Modifier.weight(1f)) { if(redo.isNotEmpty()) { undo.add(draft); draft=redo.removeAt(redo.lastIndex); compare=false } }
-                            Line(if(compare) "Draft" else "Compare",modifier=Modifier.weight(1f)) { compare=!compare }
                         }
-                        if(message.isNotEmpty()) Text(message,color=quiet)
+                        if(message.isNotEmpty()) Text(message,color=quiet,fontSize=13.sp)
                     }
+                }
                 }
             }
         }

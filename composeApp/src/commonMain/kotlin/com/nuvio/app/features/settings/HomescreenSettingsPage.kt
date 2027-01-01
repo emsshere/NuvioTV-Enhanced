@@ -462,7 +462,7 @@ private fun HeroSourcesDropdown(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 14.dp)
-                .tvControl().clickable { onExpandedChange(!expanded) },
+                .then(if(com.nuvio.app.LocalShieldNavigation.current) Modifier else Modifier.tvControl().clickable { onExpandedChange(!expanded) }),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(
@@ -492,14 +492,14 @@ private fun HeroSourcesDropdown(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Icon(
+            if(!com.nuvio.app.LocalShieldNavigation.current) Icon(
                 imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
-        AnimatedVisibility(visible = expanded) {
+        AnimatedVisibility(visible = com.nuvio.app.LocalShieldNavigation.current || expanded) {
             Column {
                 SettingsGroupDivider(isTablet = isTablet)
                 items.forEachIndexed { index, item ->

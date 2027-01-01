@@ -1,6 +1,14 @@
 package com.nuvio.app.features.settings
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.runtime.*
+import androidx.compose.material3.*
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.features.cloud.WebDavRepository
 import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.FolderShared
 import androidx.compose.material.icons.rounded.LiveTv
@@ -35,7 +43,44 @@ internal fun LazyListScope.integrationsContent(
     onLiveTvClick: () -> Unit,
     onUsenetClick: () -> Unit,
     onWebDavClick: () -> Unit,
+    accountCount:Int=0,
+    onTrackingClick:(()->Unit)?=null,
 ) {
+    if(onTrackingClick!=null) {
+        item(key="accounts") {
+            SettingsNavigationRow(title="Connected services",description=null,icon=Icons.Rounded.CloudQueue,
+                isTablet=true,trailingContent={ ServiceState(if(accountCount>0) "$accountCount configured" else "Set up") },onClick=onDebridClick)
+        }
+        if(UsenetRepository.isSupported) item(key="usenet") {
+            val state by remember { UsenetRepository.ensureLoaded(); UsenetRepository.uiState }.collectAsStateWithLifecycle()
+            SettingsNavigationRow(title="Usenet",description=null,icon=Icons.Rounded.Newspaper,isTablet=true,
+                trailingContent={ ServiceState(when {
+                    state.error -> "Check setup"
+                    !state.loaded -> "Loading…"
+                    state.sources.ready -> "Enabled"
+                    !state.sources.enabled && state.sources.providers.isNotEmpty() -> "Off"
+                    else -> "Set up"
+                }) },onClick=onUsenetClick)
+        }
+        item(key="webdav") {
+            val connections by WebDavRepository.connections.collectAsStateWithLifecycle()
+            SettingsNavigationRow(title="WebDAV",description=null,icon=Icons.Rounded.FolderShared,isTablet=true,
+                trailingContent={ ServiceState(if(connections.isEmpty()) "Set up" else connections.size.toString()+" saved") },onClick=onWebDavClick)
+        }
+        item(key="metadata") {
+            SettingsNavigationRow(title="Metadata",description=null,iconPainter=integrationLogoPainter(IntegrationLogo.Tmdb),
+                isTablet=true,trailingContent={ ServiceState("TMDB, MDBList, OMDb") },onClick=onTmdbClick)
+        }
+        item(key="tracking") {
+            SettingsNavigationRow(title=stringResource(SettingsPage.TraktAuthentication.titleRes),description=null,
+                icon=SettingsPage.TraktAuthentication.icon,isTablet=true,onClick=onTrackingClick)
+        }
+        item(key="livetv") {
+            SettingsNavigationRow(title=stringResource(Res.string.compose_settings_page_live_tv),description=null,
+                icon=Icons.Rounded.LiveTv,isTablet=true,onClick=onLiveTvClick)
+        }
+        return
+    }
     item {
         SettingsSection(
             title = stringResource(Res.string.settings_integrations_section_title),
@@ -102,4 +147,10 @@ internal fun LazyListScope.integrationsContent(
             }
         }
     }
+}
+
+@Composable
+private fun ServiceState(status:String) {
+    Text(status,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    Icon(Icons.Default.ChevronRight,null,Modifier.padding(start=10.dp))
 }

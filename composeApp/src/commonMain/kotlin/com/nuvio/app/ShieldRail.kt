@@ -396,6 +396,10 @@ internal fun shieldPosterAction(click: (() -> Unit)?, hold: (() -> Unit)?): Modi
     Modifier.shieldPress(click, hold).combinedClickable(onClick = { click?.invoke() }, onLongClick = hold)
 
 internal class ShieldSettingsTargets {
+    val tab = FocusRequester()
+    val subTab = FocusRequester()
+    var switchingTab=false
+    var switchingSubTab=false
     val pane = FocusRequester()
     val rows = linkedSetOf<FocusRequester>()
     val labels = mutableMapOf<FocusRequester, String>()
@@ -427,19 +431,21 @@ internal fun Modifier.tvHighlight(): Modifier {
     if (!LocalShieldNavigation.current) return this
     var active by remember { mutableStateOf(false) }
     val color = MaterialTheme.colorScheme.primary
+    val settings=LocalShieldSettings.current!=null
+    val corner=if(settings) 11.dp else 15.dp
     // Read focus in the draw phase. Moving the D-pad only invalidates the two rings.
     return this.onFocusChanged { active = it.isFocused }.drawWithContent {
-        val radius = CornerRadius(15.dp.toPx())
+        val radius = CornerRadius(corner.toPx())
         if (active) drawRoundRect(color.copy(alpha = .22f), cornerRadius = radius)
         drawContent()
         if (active) {
-            val stroke = 3.dp.toPx()
+            val stroke = (if(settings) 2.dp else 3.dp).toPx()
             val inset = stroke / 2f + 1f
             drawRoundRect(
                 color = color,
                 topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
                 size = androidx.compose.ui.geometry.Size((size.width - 2*inset).coerceAtLeast(0f), (size.height - 2*inset).coerceAtLeast(0f)),
-                cornerRadius = CornerRadius(15.dp.toPx() - inset),
+                cornerRadius = CornerRadius(corner.toPx() - inset),
                 style = Stroke(stroke),
             )
         }
@@ -467,9 +473,10 @@ internal fun Modifier.tvSettingsRow(enabled: Boolean, label: String = "", summar
             group?.labels?.remove(target)
         }
     }
-    return this.padding(horizontal = 6.dp, vertical = 3.dp)
-        .heightIn(min = 48.dp)
-        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f), RoundedCornerShape(15.dp))
+    return this.padding(vertical = 4.dp)
+        .heightIn(min = 55.dp)
+        .background(MaterialTheme.colorScheme.onSurface.copy(alpha=.046f),RoundedCornerShape(11.dp))
+        .border(1.dp,MaterialTheme.colorScheme.onSurface.copy(alpha=.105f),RoundedCornerShape(11.dp))
         .focusRequester(target).onFocusChanged {
         owns = it.isFocused
         if (it.isFocused && group != null) group.history[group.pageKey] = label
@@ -514,7 +521,7 @@ internal fun Modifier.tvCategory(
     }
     fun enterRows() {
         if (!selected) choose()
-        if (selected && group.enter()) return
+        if (selected && (group.enter() || nav.focus(group.tab))) return
         scope.launch {
             repeat(12) {
                 withFrameNanos { }
@@ -531,7 +538,7 @@ internal fun Modifier.tvCategory(
         .onPreviewKeyEvent {
             if (it.type != KeyEventType.KeyDown) false else when (it.key) {
                 Key.DirectionLeft -> true
-                Key.DirectionRight -> { enterRows(); true }
+                Key.DirectionRight -> { if (!selected || !nav.focus(group.tab)) enterRows(); true }
                 Key.DirectionDown -> { moveTo(next); true }
                 Key.DirectionUp -> { moveTo(previous); true }
                 else -> false

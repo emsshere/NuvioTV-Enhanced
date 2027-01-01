@@ -3,11 +3,21 @@ package com.nuvio.app.features.settings
 import com.nuvio.app.tvScrollContainer
 import com.nuvio.app.LocalStudio
 import com.nuvio.app.StudioWindow
+import com.nuvio.app.ShieldTabs
+import com.nuvio.app.settingsTabs
+import com.nuvio.app.LocalSectionName
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import com.nuvio.app.StudioInspector
 import com.nuvio.app.StudioEditor
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 
+import com.nuvio.app.tvControl
 import com.nuvio.app.tvCategory
 import androidx.compose.ui.focus.focusRequester
 
@@ -53,7 +63,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -303,7 +312,7 @@ fun SettingsScreen(
                 .takeIf { it.isEnabledByPolicy() }
                 ?: SettingsPage.Root
         }
-        val previousPage = page.previousPage()
+        val previousPage = page.previousPage()?.let { if(shieldSettings && it==SettingsPage.Integrations) SettingsPage.Root else it }
 
         fun openPage(targetPage: SettingsPage) {
             if (!targetPage.isEnabledByPolicy()) return
@@ -555,7 +564,7 @@ private fun ShieldSettingsScreen(
     var discordPane by remember(page) { mutableStateOf(false) }
     val buttons = remember { SettingsCategory.entries.map { androidx.compose.ui.focus.FocusRequester() } }
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val topOffset = if (tv) 16.dp else max(statusBarPadding + 24.dp, 48.dp) + 64.dp
+    val topOffset = if (tv) 8.dp else max(statusBarPadding + 24.dp, 48.dp) + 64.dp
     val isCompactHeight = with(LocalDensity.current) {
         LocalWindowInfo.current.containerSize.height.toDp()
     } < 500.dp
@@ -575,6 +584,15 @@ private fun ShieldSettingsScreen(
         group.inspected = ""
         group.toggle = null
         group.info = ""
+        if(group.switchingTab) {
+            group.switchingTab=false
+            val target=if(group.switchingSubTab) group.subTab else group.tab
+            group.switchingSubTab=false
+            repeat(6) {
+                androidx.compose.runtime.withFrameNanos { }
+                if(runCatching { target.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+            }
+        }
         if (page == SettingsPage.Root && !wasNested) {
             if (group.sidebarFocused == null) {
                 repeat(8) {
@@ -593,7 +611,7 @@ private fun ShieldSettingsScreen(
 
     fun openInlinePage(page: SettingsPage) {
         group.categoryChanged = false
-        selectedCategory = page.category.name
+        if(page!=SettingsPage.Root) selectedCategory = page.category.name
         onPageChange(page)
     }
 
@@ -603,16 +621,44 @@ private fun ShieldSettingsScreen(
     }) { studio=null }
 
     val saveableStateHolder = rememberSaveableStateHolder()
-
-    androidx.compose.runtime.CompositionLocalProvider(com.nuvio.app.LocalShieldSettings provides if (tv) group else null, LocalStudio provides launchDesigner) {
+    // Load once per overview visit, independent of lazy row recycling.
+    if(paneActive && activeCategory==SettingsCategory.Services && (page==SettingsPage.Root || page==SettingsPage.Integrations)) {
+        LaunchedEffect(Unit) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                com.nuvio.app.features.cloud.WebDavRepository.reload()
+            }
+        }
+    }
+    val pages=remember(activeCategory,onSwitchProfile!=null) {
+        settingsTabs(activeCategory,SettingsPage.Root,onSwitchProfile!=null).filter { it.second.isEnabledByPolicy() }
+    }
+    val subPages=remember(pages,page) {
+        settingsTabs(activeCategory,page,onSwitchProfile!=null).filter { it.second.isEnabledByPolicy() }
+            .takeUnless { it==pages }.orEmpty()
+    }
+    val activeTabPage=subPages.firstOrNull()?.second ?: page
+    val chosen=pages.indexOfFirst { it.second==activeTabPage }.let { index ->
+        if(index>=0) index else pages.indexOfFirst { it.second==activeTabPage.parentPage }.coerceAtLeast(0)
+    }
+    fun selectTab(target:SettingsPage,secondary:Boolean) {
+        if(target==page) return
+        group.switchingSubTab=secondary
+        group.switchingTab=true
+        openInlinePage(target)
+    }
+    fun enterContent() {
+        if(!group.enter()) runCatching { group.pane.requestFocus() }
+    }
+    val sectionName=stringResource(if(page==SettingsPage.Root) activeCategory.labelRes else page.titleRes)
+    var help by remember(page,activeCategory) { mutableStateOf(false) }
+    androidx.compose.runtime.CompositionLocalProvider(LocalSectionName provides sectionName,com.nuvio.app.LocalShieldSettings provides if (tv) group else null, LocalStudio provides launchDesigner) {
     StudioWindow {
     Row(modifier = Modifier.fillMaxSize()) {
         Surface(
             modifier = Modifier
-                .width(if (tv) 162.dp else 280.dp)
-                .fillMaxSize()
-                .appGlassBackdrop(RectangleShape),
-            color = MaterialTheme.colorScheme.surface,
+                .width(if (tv) 188.dp else 280.dp)
+                .fillMaxHeight(),
+            color = Color.Transparent,
         ) {
             Column(
                 modifier = Modifier
@@ -632,7 +678,7 @@ private fun ShieldSettingsScreen(
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Bold,
                 )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                HorizontalDivider(color = Color.Transparent,thickness=1.dp)
 
                 Spacer(modifier = Modifier.height(10.dp))
                 SettingsCategory.entries.forEachIndexed { index, category ->
@@ -660,7 +706,27 @@ private fun ShieldSettingsScreen(
             }
         }
 
-        Box(Modifier.weight(1f).fillMaxHeight()) {
+        Spacer(Modifier.fillMaxHeight().width(1.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha=.14f)))
+        Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal=20.dp)) {
+            if(!discordPane && page!=SettingsPage.WhatsNew) {
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { ShieldSettingsHeader(activeCategory,page) }
+                    Text("Preview",Modifier.tvControl().clickable { help=true }.padding(10.dp),
+                        color=MaterialTheme.colorScheme.primary,fontSize=14.sp)
+                }
+                ShieldTabs(pages.map { it.first },chosen,anchor=group.tab,
+                    firstLeft={ runCatching { group.category?.requestFocus() } },
+                    enter={
+                        if(subPages.isEmpty() || !runCatching { group.subTab.requestFocus() }.getOrDefault(false)) enterContent()
+                    }) { index -> selectTab(pages[index].second,false) }
+                if(subPages.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    val subIndex=subPages.indexOfFirst { it.second==page || (page==SettingsPage.MediaServer && it.second==page.parentPage) }
+                    ShieldTabs(subPages.map { it.first },subIndex.coerceAtLeast(0),small=true,anchor=group.subTab,
+                        firstLeft={ runCatching { group.category?.requestFocus() } },
+                        enter={ enterContent() }) { index -> selectTab(subPages[index].second,true) }
+                }
+            }
         // Preserve the scroll anchor for each TV category as well as each nested page.
         val paneKey = if (tv) activeCategory.name + "/" + page.name else page.name
         saveableStateHolder.SaveableStateProvider(paneKey + (if (discordPane) "/Discord" else "")) {
@@ -682,28 +748,26 @@ private fun ShieldSettingsScreen(
             }
             val watchPartyRowClick = watchPartyRow(onWatchPartyClick)
             Column(Modifier.fillMaxSize()) {
-                if (tv || showInternalHeader) {
-                    ShieldSettingsHeader(activeCategory, page)
-                }
+
             NuvioReorderableLazyColumn(
                 state = listState,
                 onReorder = if (!tv || page == SettingsPage.Addons || page == SettingsPage.Catalogs ||
                     page == SettingsPage.Homescreen || page == SettingsPage.MdbListRatings
                 ) ::moveSettingsListRow else null,
-                itemSpacing = 12.dp,
+                itemSpacing = 4.dp,
                 modifier = Modifier
                     .fillMaxSize()
                     .then(if (tv) Modifier.focusRequester(group.pane) else Modifier)
                     .tvScrollContainer(),
                 contentPadding = PaddingValues(
-                    start = 10.dp,
+                    start = 0.dp,
                     top = topOffset,
-                    end = 10.dp,
+                    end = 0.dp,
                     bottom = 24.dp + bottomOverlayPadding,
                 ),
                 scrollThresholdPadding = PaddingValues(top = topOffset, bottom = bottomOverlayPadding),
             ) {
-                when (page) {
+                when (if(page==SettingsPage.Root && activeCategory==SettingsCategory.Services) SettingsPage.Integrations else page) {
                     SettingsPage.Root -> {
                         if(activeCategory==SettingsCategory.Look) {
                             item(key="studio") {
@@ -888,6 +952,8 @@ private fun ShieldSettingsScreen(
                         }
                         integrationsContent(
                             isTablet = true,
+                            accountCount=com.nuvio.app.features.debrid.DebridProviders.visible().count { debridSettings.apiKeyFor(it.id).isNotBlank() },
+                            onTrackingClick={ openInlinePage(SettingsPage.TraktAuthentication) },
                             onDebridClick = { onPageChange(SettingsPage.Debrid) },
                             onTmdbClick = { onPageChange(SettingsPage.TmdbEnrichment) },
                             onMdbListClick = { onPageChange(SettingsPage.MdbListRatings) },
@@ -933,9 +999,12 @@ private fun ShieldSettingsScreen(
         }
         }
         }
-        if (paneActive && !discordPane && page != SettingsPage.WhatsNew) {
-            val inspectorSize=Modifier.fillMaxHeight().fillMaxWidth(if(page==SettingsPage.Root) .39f else .30f)
-            StudioInspector(group,page,activeCategory,inspectorSize,stage!=null)
+        if(help && paneActive) androidx.compose.ui.window.Dialog(onDismissRequest={ help=false }) {
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface,
+                androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).padding(12.dp)) {
+                Text("Close",Modifier.tvControl().clickable { help=false }.padding(10.dp),color=MaterialTheme.colorScheme.primary)
+                StudioInspector(group,page,activeCategory,Modifier.fillMaxWidth().weight(1f),false)
+            }
         }
     }
     }

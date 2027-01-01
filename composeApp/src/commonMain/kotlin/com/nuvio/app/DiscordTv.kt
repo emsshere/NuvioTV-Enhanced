@@ -10,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.foundation.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.font.FontWeight
@@ -98,21 +99,43 @@ object DiscordTv {
         }
     }
 
+    private object ActivityIcon : androidx.compose.ui.graphics.painter.Painter() {
+        override val intrinsicSize = Size(32f,32f)
+        private val controller=androidx.compose.ui.graphics.Path().apply {
+            moveTo(4f,22f)
+            cubicTo(4f,17f,5f,12f,8f,9f)
+            lineTo(12f,7.5f)
+            lineTo(13f,9f)
+            cubicTo(15f,8.3f,17f,8.3f,19f,9f)
+            lineTo(20f,7.5f)
+            lineTo(24f,9f)
+            cubicTo(27f,12f,28f,17f,28f,22f)
+            lineTo(22f,25f)
+            lineTo(20f,22f)
+            cubicTo(18f,23f,14f,23f,12f,22f)
+            lineTo(10f,25f)
+            close()
+        }
+        override fun androidx.compose.ui.graphics.drawscope.DrawScope.onDraw() {
+            val blue=Color(0xFF5865F2)
+            val u=size.width/32f
+            drawRoundRect(blue,cornerRadius=androidx.compose.ui.geometry.CornerRadius(8f*u))
+            scale(u,u,pivot=Offset.Zero) { drawPath(controller,Color.White) }
+            drawCircle(blue,2f*u,Offset(12f*u,16.5f*u))
+            drawCircle(blue,2f*u,Offset(20f*u,16.5f*u))
+        }
+    }
+
     @Composable
     internal fun entry(open: () -> Unit) {
-        SettingsSection(title = "Activity sharing", isTablet = true) {
-            SettingsGroup(isTablet = true) {
-                SettingsNavigationRow(
-                    title = "Discord Rich Presence",
-                    description = when {
-                        sharing -> "Sharing on this profile"
-                        linked -> "Connected · Sharing off"
-                        else -> "Link Discord and choose what friends see"
-                    },
-                    icon = Icons.Filled.Forum, isTablet = true, onClick = open
-                )
-            }
-        }
+        SettingsNavigationRow(
+            title="Discord Rich Presence",description=null,iconPainter=ActivityIcon,isTablet=true,
+            trailingContent={
+                Text(when { sharing -> "Sharing"; linked -> "Connected"; else -> "Set up" },
+                    color=MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Default.ChevronRight,null,Modifier.padding(start=10.dp))
+            },onClick=open)
+
     }
 
     private var code by mutableStateOf("")

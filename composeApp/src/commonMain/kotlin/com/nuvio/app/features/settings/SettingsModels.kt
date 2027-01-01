@@ -1,6 +1,10 @@
 package com.nuvio.app.features.settings
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Tv
+import androidx.compose.material.icons.outlined.SmartDisplay
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
@@ -47,11 +51,11 @@ internal enum class SettingsCategory(
     val labelRes: StringResource,
     val icon: ImageVector,
 ) {
-    You(Res.string.settings_group_you, Icons.Default.Person),
-    Look(Res.string.settings_group_look, Icons.Default.Palette),
-    Watch(Res.string.settings_group_watch, Icons.Rounded.PlayArrow),
+    You(Res.string.settings_group_you, Icons.Outlined.Person),
+    Look(Res.string.settings_group_look, Icons.Outlined.Tv),
+    Watch(Res.string.settings_group_watch, Icons.Outlined.SmartDisplay),
     Services(Res.string.settings_group_services, Icons.Default.Link),
-    System(Res.string.settings_group_system, Icons.Rounded.Settings),
+    System(Res.string.settings_group_system, Icons.Outlined.Settings),
 }
 
 internal enum class SettingsPage(
@@ -276,27 +280,27 @@ internal enum class SettingsPage(
     ),
     UsenetSorting(
         titleRes = Res.string.compose_settings_page_usenet_sorting,
-        category = SettingsCategory.Watch,
+        category = SettingsCategory.Services,
         parentPage = Usenet,
     ),
     UsenetFilters(
         titleRes = Res.string.usenet_filters,
-        category = SettingsCategory.Watch,
+        category = SettingsCategory.Services,
         parentPage = Usenet,
     ),
     UsenetSortPriority(
         titleRes = Res.string.usenet_sort_priority,
-        category = SettingsCategory.Watch,
+        category = SettingsCategory.Services,
         parentPage = Usenet,
     ),
     UsenetDiagnostics(
         titleRes = Res.string.compose_settings_page_usenet_diagnostics,
-        category = SettingsCategory.Watch,
+        category = SettingsCategory.Services,
         parentPage = Usenet,
     ),
     UsenetStats(
         titleRes = Res.string.compose_settings_page_usenet_stats,
-        category = SettingsCategory.Watch,
+        category = SettingsCategory.Services,
         parentPage = Usenet,
     ),
     TraktAuthentication(

@@ -100,18 +100,11 @@ import sh.calvin.reorderable.ReorderableCollectionItemScope
 @Composable
 internal fun ShieldSettingsHeader(category: SettingsCategory, page: SettingsPage) {
     val tokens = MaterialTheme.nuvio
-    val root = page == SettingsPage.Root
-    val parent = page.parentPage
-    val path = if (root) stringResource(Res.string.compose_settings_page_root) else
-        stringResource(category.labelRes) + if (parent == null || parent == SettingsPage.Root) "" else "  /  " + stringResource(parent.titleRes)
-    Column(Modifier.fillMaxWidth().padding(start = 26.dp, end = 22.dp, top = 14.dp)) {
-        Text(path, style = MaterialTheme.typography.labelMedium, color = tokens.colors.accent,
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(stringResource(if (root) category.labelRes else page.titleRes),
-            style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold,
-            color = tokens.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Spacer(Modifier.height(8.dp))
-        HorizontalDivider(color = tokens.colors.borderSubtle)
+    val root=page==SettingsPage.Root || page==SettingsPage.Integrations
+    val label=stringResource(if(root) category.labelRes else page.titleRes)
+    Column(Modifier.fillMaxWidth().padding(top=13.dp,bottom=3.dp)) {
+        Text(label,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,
+            color=tokens.colors.textPrimary,maxLines=1,overflow=TextOverflow.Ellipsis)
     }
 }
 
@@ -141,6 +134,10 @@ internal fun SettingsGroup(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if(com.nuvio.app.LocalShieldSettings.current!=null) {
+        Column(modifier.fillMaxWidth(),content=content)
+        return
+    }
     SettingsCard(
         isTablet = isTablet,
         modifier = modifier,
@@ -272,15 +269,15 @@ internal fun SettingsSidebarItem(
     val tokens = MaterialTheme.nuvio
     val primary = tokens.colors.accent
     val background = if (selected) primary.copy(alpha = 0.21f) else Color.Transparent
-    val iconChip = if (selected) primary.copy(alpha = tokens.opacity.selected) else Color.Transparent
-    val contentColor = if (selected) tokens.colors.textPrimary else tokens.colors.textMuted
+    val iconChip = Color.Transparent
+    val contentColor = tokens.colors.textPrimary
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 10.dp, vertical = 4.dp)
-            .heightIn(min = 50.dp)
-            .background(background, RoundedCornerShape(15.dp))
+            .heightIn(min = 52.dp)
+            .background(background, RoundedCornerShape(11.dp))
             .then(tvControl ?: Modifier.clickable(onClick = onClick))
             .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -325,34 +322,21 @@ internal fun SettingsSection(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    val interactive = com.nuvio.app.LocalShieldSettings.current != null && title.isNotBlank()
-    val expanded = androidx.compose.runtime.saveable.rememberSaveable(title) { androidx.compose.runtime.mutableStateOf(true) }
+    val shield=com.nuvio.app.LocalShieldSettings.current!=null
+    val current=com.nuvio.app.LocalSectionName.current
+    val show=title.isNotBlank() && (!shield || !title.trim().equals(current.trim(),ignoreCase=true))
     Column {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = NuvioTokens.Radius.card),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (interactive) {
-                val summary = if(expanded.value) "OK to collapse this section" else "OK to expand this section"
-                Row(Modifier.weight(1f).tvSettingsRow(true,title,summary)
-                    .clickable { expanded.value = !expanded.value }.padding(horizontal=10.dp,vertical=6.dp),
-                    horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-                    Text(title,Modifier.weight(1f),color=tokens.colors.textPrimary,fontWeight=FontWeight.SemiBold,
-                        maxLines=2,overflow=TextOverflow.Ellipsis)
-                    Text(if(expanded.value) "⌄" else "›",color=tokens.colors.accent,style=MaterialTheme.typography.titleLarge)
-                }
-            } else NuvioSectionLabel(text = title)
-            Row(
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-                content = actions,
-            )
+        Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),
+            horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+            if(show) {
+                if(shield) Text(title,Modifier.weight(1f).padding(top=5.dp,bottom=7.dp),
+                    color=tokens.colors.textMuted,style=MaterialTheme.typography.labelLarge,fontWeight=FontWeight.SemiBold)
+                else NuvioSectionLabel(text=title)
+            }
+            Row(horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically,content=actions)
         }
-        Spacer(modifier = Modifier.height(if (isTablet) tokens.spacing.listGap else NuvioTokens.Space.s10))
-        if (!interactive || expanded.value) content()
+        if(!shield) Spacer(Modifier.height(if(isTablet) tokens.spacing.listGap else NuvioTokens.Space.s10))
+        content()
     }
 }
 
@@ -364,7 +348,7 @@ internal fun SettingsClickableRow(
     onClick: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    val verticalPadding = if (isTablet) 11.dp else 14.dp
+    val verticalPadding = if (isTablet) 9.dp else 14.dp
     val horizontalPadding = if (isTablet) 20.dp else 16.dp
 
     Row(
@@ -399,7 +383,7 @@ internal fun SettingsNavigationRow(
 ) {
     val tokens = MaterialTheme.nuvio
     val iconSize = if (isTablet) 38.dp else 36.dp
-    val verticalPadding = if (isTablet) 11.dp else 14.dp
+    val verticalPadding = if (isTablet) 9.dp else 14.dp
     val horizontalPadding = if (isTablet) 20.dp else 16.dp
 
     Row(
@@ -422,7 +406,7 @@ internal fun SettingsNavigationRow(
             if (icon != null || iconPainter != null) {
                 Surface(
                     modifier = Modifier.size(iconSize),
-                    color = tokens.colors.accent.copy(alpha = tokens.opacity.pressed),
+                    color = if(isTablet) tokens.colors.textPrimary.copy(alpha=.085f) else tokens.colors.accent.copy(alpha = tokens.opacity.pressed),
                     shape = tokens.shapes.compactCard,
                 ) {
                     Row(
@@ -441,8 +425,8 @@ internal fun SettingsNavigationRow(
                             Icon(
                                 imageVector = icon,
                                 contentDescription = null,
-                                modifier = Modifier.gradientMask(MaterialTheme.themePalette.accentBrush()),
-                                tint = tokens.colors.accent,
+                                modifier = if(isTablet) Modifier else Modifier.gradientMask(MaterialTheme.themePalette.accentBrush()),
+                                tint = if(isTablet) tokens.colors.textPrimary else tokens.colors.accent,
                             )
                         }
                     }
@@ -486,7 +470,7 @@ internal fun SettingsSwitchRow(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    val verticalPadding = if (isTablet) 11.dp else 14.dp
+    val verticalPadding = if (isTablet) 9.dp else 14.dp
 
     Row(
         modifier = Modifier
@@ -607,7 +591,7 @@ internal fun HomescreenCatalogRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .tvControl().clickable { onExpandedChange(!expanded) }
+            .then(if(com.nuvio.app.LocalShieldNavigation.current) Modifier else Modifier.tvControl().clickable { onExpandedChange(!expanded) })
             .padding(horizontal = horizontalPadding, vertical = verticalPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -709,7 +693,7 @@ internal fun HomescreenCatalogRow(
             }
         }
 
-        AnimatedVisibility(visible = expanded) {
+        AnimatedVisibility(visible = com.nuvio.app.LocalShieldNavigation.current || expanded) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!item.isCollection) {
                     OutlinedTextField(
