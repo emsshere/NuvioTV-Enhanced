@@ -6,6 +6,7 @@ import com.nuvio.app.StudioWindow
 import com.nuvio.app.ShieldTabs
 import com.nuvio.app.settingsTabs
 import com.nuvio.app.LocalSectionName
+import com.nuvio.app.sidebar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.Color
@@ -658,7 +659,7 @@ private fun ShieldSettingsScreen(
             modifier = Modifier
                 .width(if (tv) 188.dp else 280.dp)
                 .fillMaxHeight(),
-            color = Color.Transparent,
+            color = com.nuvio.app.LocalShieldStyle.current.sidebar(MaterialTheme.colorScheme.primary),
         ) {
             Column(
                 modifier = Modifier

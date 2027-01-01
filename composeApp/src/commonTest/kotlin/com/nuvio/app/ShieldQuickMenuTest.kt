@@ -45,4 +45,18 @@ class ShieldQuickMenuTest {
         assertEquals(3,restored[RailOption.Action22])
         assertEquals(setOf(139),restored.stars)
     }
+
+    @Test
+    fun studioRoundTripPreservesExistingIdsAndLabels() {
+        assertEquals(139,RailOption.Action22.ordinal)
+        assertEquals(166,RailOption.EpisodeCount.ordinal)
+        val old=ShieldStyle.parse("v2|10:3,166:1|10|")
+        val edited=old.set(RailOption.SourceAlpha,2).withLabel(RailOption.ProfileHeading,"Welcome")
+        val restored=ShieldStyle.parse(edited.encode())
+        assertEquals(edited,restored)
+        assertEquals(3,restored[RailOption.Edge])
+        assertEquals(1,restored[RailOption.EpisodeCount])
+        assertEquals("Welcome",ShieldStyle().withDevice(restored).caption(RailOption.ProfileHeading))
+        assertEquals(0,ShieldStyle().withDevice(restored)[RailOption.SourceAlpha])
+    }
 }

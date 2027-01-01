@@ -1,5 +1,6 @@
 package com.nuvio.app.core.ui
 
+import com.nuvio.app.dialogSurface
 import com.nuvio.app.RailOption
 import com.nuvio.app.LocalShieldStyle
 
@@ -84,7 +85,7 @@ fun DialogSurface(
                         else Modifier.fillMaxWidth().widthIn(max = tokens.components.dialogMaxWidth))
                     .appGlassBackdrop(popupShape),
                 shape = popupShape,
-                color = tokens.colors.surfaceDialog,
+                color = if(styled) design.dialogSurface(tokens.colors.surfaceDialog) else tokens.colors.surfaceDialog,
                 contentColor = tokens.colors.textPrimary,
                 border = if (styled) {
                     when(design[RailOption.PopupBorder]) {

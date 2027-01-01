@@ -1,6 +1,14 @@
 package com.nuvio.app
 
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.player.OpeningOverlay
 import com.nuvio.app.features.player.subtitleLoadingStatusMessage
@@ -44,6 +52,23 @@ internal fun StreamLoadingScreen(
         }
         state.autoPlayStream != null -> stringResource(Res.string.player_loading_preparing)
         else -> stringResource(Res.string.streams_finding_source)
+    }
+    if(LocalShieldNavigation.current) {
+        val style=LocalShieldStyle.current
+        com.nuvio.app.core.ui.PlatformBackHandler(enabled=true) { onBack() }
+        Box(Modifier.fillMaxSize().background(Color.Black).then(ShieldEntrance(style)),contentAlignment=Alignment.Center) {
+            ShieldBackdrop(launch.background ?: launch.poster)
+            Box(Modifier.fillMaxSize().background(style.loadingFill))
+            Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.fillMaxWidth(.8f)) {
+                if(!launch.logo.isNullOrBlank()) Box(Modifier.width(310.dp).height(110.dp)) {
+                    coil3.compose.AsyncImage(model=launch.logo,contentDescription=launch.title,modifier=Modifier.fillMaxSize(),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
+                } else Text(launch.title.orEmpty(),color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Bold,maxLines=2)
+                if(message!=null) SourceStatus(style,
+                    if(message==stringResource(Res.string.streams_finding_source)) style.caption(RailOption.LoadLabel) else message,
+                    state.groups.count{!it.isLoading},state.groups.size,state.groups.sumOf{it.streams.size})
+            }
+        }
+        return
     }
     OpeningOverlay(
         artwork = launch.background ?: launch.poster,

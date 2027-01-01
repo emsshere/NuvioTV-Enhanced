@@ -49,6 +49,7 @@ internal class ShieldTargets {
     val library = linkedMapOf<String, FocusRequester>()
     val positions = mutableMapOf<Pair<Int, Int>, FocusRequester>()
     var libraryLast: String? = null
+    var edge=0
     fun focusLibrary() = focus(libraryLast?.let { library[it] }) || focus(library.values.firstOrNull())
     val cards = linkedMapOf<String, FocusRequester>()
     var last: String? = null
@@ -118,7 +119,7 @@ internal fun BoxScope.ShieldRail(
         val ranked = arranged.filter { rank(it) > 0 }.sortedBy { rank(it) }
         arranged.removeAll(ranked.toSet())
         ranked.forEach { arranged.add((rank(it)-1).coerceAtMost(arranged.size),it) }
-        arranged.toList()
+        arranged.ifEmpty { listOf(AppScreenTab.Settings) }.toList()
     }
     val profileState by ProfileRepository.state.collectAsState()
     val avatars by AvatarRepository.avatars.collectAsState()
@@ -126,6 +127,7 @@ internal fun BoxScope.ShieldRail(
     val accent = style.accent(MaterialTheme.colorScheme.primary)
     val horizontal = style.horizontal
     val edge = style[RailOption.Edge]
+    if(!demo) SideEffect { nav.edge=edge }
     if (!demo) SideEffect { nav.currentTab = selected }
     val showText = style.pinned || (style[RailOption.Labels] == 0 && (horizontal || nav.expanded || (demo && sample >= 0)))
     val width = if (showText) style.wideWidth else style.compactWidth
@@ -178,10 +180,16 @@ internal fun BoxScope.ShieldRail(
     val dock = style[RailOption.Dock]
     val frame = RoundedCornerShape(if (dock == 0) 0.dp else 22.dp)
     val color = background.copy(alpha = opacity * if (dock == 3) .72f else 1f)
-    val align = listOf(Alignment.CenterStart,Alignment.TopCenter,Alignment.CenterEnd,Alignment.BottomCenter)[edge]
+    val anchor=style[RailOption.RailAlignment]
+    val align = when(edge) {
+        1 -> listOf(Alignment.TopCenter,Alignment.TopStart,Alignment.TopEnd)[anchor]
+        3 -> listOf(Alignment.BottomCenter,Alignment.BottomStart,Alignment.BottomEnd)[anchor]
+        2 -> Alignment.CenterEnd
+        else -> Alignment.CenterStart
+    }
     val showAvatar = style[RailOption.Avatar] == 0
     val count = tabs.size + if (showAvatar) 1 else 0
-    val frameMod = Modifier.align(align).zIndex(5f).padding(style.margin)
+    val frameMod = Modifier.align(align).zIndex(5f).graphicsLayer { alpha=if(style[RailOption.RailHide]==1 && (if(demo) sample<0 else !nav.expanded)) 0f else 1f }.padding(style.margin)
         .then(if (horizontal) Modifier.height(style.depth).then(if (dock == 0) Modifier.fillMaxWidth() else Modifier.width((count * 120 + 20).dp))
             else Modifier.width(width).then(if (dock == 0) Modifier.fillMaxHeight() else Modifier.wrapContentHeight()))
         .clip(frame).background(color)
@@ -195,7 +203,7 @@ internal fun BoxScope.ShieldRail(
             key(tab) {
                 val requester = if(tab == null) avatar else nav.rail.getValue(tab)
                 var actual by remember { mutableStateOf(false) }
-                val focused = if(demo) sample >= 0 && index == sample % tabs.size else actual
+                val focused = if(demo) sample >= 0 && index == sample % tabs.size.coerceAtLeast(1) else actual
                 val label = when(tab) {
                     null -> active?.name ?: "Profiles"
                     else -> when(tab) {
@@ -213,7 +221,7 @@ internal fun BoxScope.ShieldRail(
                     else -> MaterialTheme.colorScheme.onBackground
                 }
                 val focusColor = if (focused && !outline) accent else if (tab == selected) accent.copy(alpha=.17f) else Color.Transparent
-                val fill = if(style[RailOption.Motion]==0) focusColor else androidx.compose.animation.animateColorAsState(
+                val fill = if(style[RailOption.Motion]==0 || style[RailOption.ReduceMotion]==1) focusColor else androidx.compose.animation.animateColorAsState(
                     focusColor, animationSpec=androidx.compose.animation.core.tween(style[RailOption.Motion]*90)).value
                 val click = if(demo) Modifier else Modifier.focusRequester(requester).onFocusChanged { actual=it.isFocused }
                     .onPreviewKeyEvent { e ->
@@ -221,8 +229,16 @@ internal fun BoxScope.ShieldRail(
                         else if(e.key == listOf(Key.DirectionRight,Key.DirectionDown,Key.DirectionLeft,Key.DirectionUp)[edge]) {
                             if(!nav.enter(selected)) nav.focus(nav.content)
                             true
-                        } else if(horizontal) e.key==Key.DirectionUp || e.key==Key.DirectionDown
-                        else e.key==Key.DirectionLeft || e.key==Key.DirectionRight
+                        } else if(e.key==Key.DirectionLeft || e.key==Key.DirectionRight || e.key==Key.DirectionUp || e.key==Key.DirectionDown) {
+                            val forward=if(horizontal) Key.DirectionRight else Key.DirectionDown
+                            val backward=if(horizontal) Key.DirectionLeft else Key.DirectionUp
+                            if(e.key==forward || e.key==backward) {
+                                val next=index+if(e.key==forward) 1 else -1
+                                if(next==-1 && showAvatar) nav.focus(avatar)
+                                else tabs.getOrNull(next)?.let { nav.focus(nav.rail[it]) }
+                            }
+                            true
+                        } else false
                     }.clickable { if(tab==null) profiles() else open(tab) }
                 Box(cell.clip(shape).then(if(focused && outline) Modifier.border(listOf(2,1,3)[style[RailOption.Ring]].dp,accent,shape) else Modifier)
                     .background(fill).then(click),contentAlignment=Alignment.Center) {
@@ -281,7 +297,7 @@ internal fun BoxScope.ShieldRail(
 }
 
 internal fun ShieldStyle.contentInset(): PaddingValues {
-    val size = if(this[RailOption.Push]==1) 0.dp else depth + margin + margin
+    val size = if(this[RailOption.Push]==1 || this[RailOption.RailHide]==1) 0.dp else depth + margin + margin
     return when(this[RailOption.Edge]) {
         1 -> PaddingValues(top=size)
         2 -> PaddingValues(end=size)
@@ -324,7 +340,7 @@ internal fun ShieldTile(
                 }
             }
             .onPreviewKeyEvent {
-                first && it.type == KeyEventType.KeyDown && it.key == Key.DirectionLeft &&
+                first && nav?.edge==0 && it.type == KeyEventType.KeyDown && it.key == Key.DirectionLeft &&
                     nav?.focus(nav.rail[nav.currentTab]) == true
             }
             .then(if (focused && !poster) Modifier.border(4.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(14.dp)) else Modifier)
@@ -558,7 +574,7 @@ internal fun Modifier.tvSort(): Modifier {
         if (it.type != KeyEventType.KeyDown) false else when (it.key) {
             Key.DirectionUp -> nav.focus(nav.source)
             Key.DirectionDown -> nav.focusLibrary()
-            Key.DirectionLeft -> nav.focus(nav.rail[AppScreenTab.Library])
+            Key.DirectionLeft -> nav.edge==0 && nav.focus(nav.rail[AppScreenTab.Library])
             else -> false
         }
     }.tvHighlight()
@@ -679,7 +695,7 @@ internal fun Modifier.tvEntry(enabled: Boolean, entry: ShieldEntry?): Modifier {
         withFrameNanos { }
         if (!entry.claimed && runCatching { target.requestFocus() }.getOrDefault(false)) entry.claimed = true
     }
-    return focusRequester(target).tvRing(12)
+    return focusRequester(target).tvHighlight()
 }
 
 @Composable
@@ -692,7 +708,7 @@ internal fun Modifier.tvSource(first: Boolean): Modifier {
     }
     return this.focusRequester(target).onPreviewKeyEvent {
         if (it.type != KeyEventType.KeyDown) false else when (it.key) {
-            Key.DirectionLeft -> first && nav.focus(nav.rail[AppScreenTab.Library])
+            Key.DirectionLeft -> first && nav.edge==0 && nav.focus(nav.rail[AppScreenTab.Library])
             Key.DirectionDown -> nav.focus(nav.sort) || nav.focusLibrary()
             else -> false
         }
@@ -720,7 +736,7 @@ internal fun Modifier.tvLibraryPoster(id: String, column: Int, row: Int): Modifi
         if (it.isFocused) nav.libraryLast = id
     }.onPreviewKeyEvent {
         if (it.type != KeyEventType.KeyDown) false else when (it.key) {
-            Key.DirectionLeft -> if (column == 0) nav.focus(nav.rail[AppScreenTab.Library]) else nav.focus(nav.positions[row to (column - 1)])
+            Key.DirectionLeft -> if (column == 0) nav.edge==0 && nav.focus(nav.rail[AppScreenTab.Library]) else nav.focus(nav.positions[row to (column - 1)])
             Key.DirectionRight -> nav.focus(nav.positions[row to (column + 1)])
             Key.DirectionUp -> if (row > 0) vertical(row - 1) else nav.focus(nav.sort) || nav.focus(nav.source)
             Key.DirectionDown -> vertical(row + 1)
@@ -830,3 +846,18 @@ internal fun Modifier.shieldAdjust(
         }
     }
 }
+
+internal fun Modifier.shieldBoundary(nav:ShieldTargets,edge:Int,tab:AppScreenTab):Modifier =
+    focusProperties {
+        onExit = {
+            val toward=when(edge){
+                1->FocusDirection.Up
+                2->FocusDirection.Right
+                3->FocusDirection.Down
+                else->FocusDirection.Left
+            }
+            if(requestedFocusDirection==toward) { nav.focus(nav.rail[tab]) }
+            else if(requestedFocusDirection==FocusDirection.Up || requestedFocusDirection==FocusDirection.Down ||
+                requestedFocusDirection==FocusDirection.Left || requestedFocusDirection==FocusDirection.Right) cancelFocusChange()
+        }
+    }

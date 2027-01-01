@@ -22,7 +22,7 @@ internal val LocalSectionName=compositionLocalOf { "" }
 @Composable
 internal fun ShieldTabs(labels:List<String>,selected:Int,small:Boolean=false,
     anchor:FocusRequester?=null,firstLeft:(()->Unit)?=null,enter:(()->Unit)?=null,choose:(Int)->Unit) {
-    val accent=MaterialTheme.colorScheme.primary
+    val accent=LocalShieldStyle.current.tint(RailOption.WindowTabs,MaterialTheme.colorScheme.primary)
     val targets=remember(labels) { labels.map { FocusRequester() } }
     val scroll=rememberScrollState()
     Column(Modifier.fillMaxWidth()) {

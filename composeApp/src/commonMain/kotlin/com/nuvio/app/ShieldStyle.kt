@@ -172,6 +172,65 @@ internal enum class RailOption(val title: String, vararg val values: String) {
     EpisodeTools("Search position","Right","Left"),
     EpisodeToolLabels("Go to and sort","Icons","Text"),
     EpisodeCount("Episode count","Show","Hide"),
+    WindowTone("Window", "OLED black", "Graphite", "Midnight", "Plum", "Theme"),
+    WindowAlpha("Opacity", "100%", "90%", "75%", "60%"),
+    WindowSize("Window size", "Standard", "Wide", "Inset"),
+    WindowCorner("Corners", "Soft", "Square", "Round"),
+    WindowEdge("Outline", "Subtle", "Accent", "None"),
+    WindowAccent("Highlight", "Theme", "Sky", "Mint", "Violet", "Gold", "Coral", "White"),
+    WindowType("Text scale", "Normal", "Compact", "Large"),
+    WindowShade("Backdrop", "Dim", "Black", "Light"),
+    WindowPanel("Sidebar", "Blend", "Black", "Tint"),
+    WindowFX("Transition", "Fade", "Slide", "Instant"),
+    ProfileTone("Background", "OLED black", "Graphite", "Midnight", "Plum", "Artwork"),
+    ProfileShade("Artwork shade", "80%", "100%", "50%", "20%"),
+    ProfileHeading("Heading", "Who's watching?", "Choose a profile", "Welcome back", "Hidden"),
+    ProfileText("Name size", "Normal", "Small", "Large"),
+    ProfileManage("Manage button", "Outline", "Glass", "Solid"),
+    ProfileLock("Lock badge", "Round", "Soft", "Square"),
+    FaceSize("Avatar size", "Normal", "Small", "Large"),
+    FaceShape("Shape", "Circle", "Soft", "Square"),
+    FaceGap("Spacing", "Normal", "Close", "Wide"),
+    FaceAccent("Focus", "Theme", "Sky", "Mint", "Violet", "Gold", "Coral", "White"),
+    FaceMotion("Selection", "Zoom", "Fade", "Slide", "Instant"),
+    FaceZoom("Focus scale", "108%", "100%", "114%"),
+    LoadLabel("Loading message", "Finding sources\u2026", "Checking providers\u2026", "Looking for streams\u2026"),
+    LoadIcon("Indicator", "Spinner", "Line", "None"),
+    LoadProgress("Providers", "Show", "Hide"),
+    LoadCount("Stream count", "Show", "Hide"),
+    LoadTime("Elapsed time", "Show", "Hide"),
+    LoadShade("Artwork shade", "75%", "100%", "50%", "25%"),
+    LoadTone("Background", "OLED black", "Graphite", "Midnight", "Plum"),
+    LoadAccent("Indicator color", "Theme", "Sky", "Mint", "Violet", "Gold", "Coral", "White"),
+    LoadEmpty("Empty state", "Panel", "Minimal"),
+    SourceTone("Panel color", "OLED black", "Graphite", "Midnight", "Plum"),
+    SourceAlpha("Panel opacity", "85%", "100%", "65%", "40%"),
+    SourceWidth("Panel width", "58%", "64%", "54%"),
+    SourceShade("Artwork shade", "30%", "60%", "0%", "100%"),
+    SourceLogo("Title", "Logo", "Text", "Hidden"),
+    SourceEpisode("Episode info", "Show", "Hide"),
+    SourceFocus("Accent", "Theme", "Sky", "Mint", "Violet", "Gold", "Coral", "White"),
+    SourceActive("Active providers", "Hide", "Show"),
+    SourceRadius("Panel corners", "Soft", "Square", "Round"),
+    BestMode("Play Best", "Outlined", "Solid", "Subtle", "Hidden"),
+    BestName("Button title", "Play Best", "Best for this device", "Recommended"),
+    BestSummary("Quality summary", "Show", "Hide"),
+    BestAccent("Play Best accent", "Theme", "Sky", "Mint", "Violet", "Gold", "Coral", "White"),
+    BestTools("Sort and filter", "Icons", "Labels"),
+    SourceFile("File name", "Show", "Hide"),
+    SourceProvider("Provider badge", "Show", "Hide"),
+    SourcePlay("Play icon", "Hide", "Show"),
+    SourceQuality("Quality details", "Show", "Hide"),
+    SourceCard("Card fill", "Black", "Glass", "Tint"),
+    ReduceMotion("Motion", "Normal", "Reduced"),
+    SceneSpeed("Transition speed", "Normal", "Fast", "Slow"),
+    RailHide("Auto-hide", "Off", "On"),
+    RailAlignment("Horizontal alignment", "Center", "Start", "End"),
+    WindowRows("Row fill","Subtle","Black","Tinted","Glass"),
+    WindowTabs("Tab color","Theme","Sky","Mint","Violet","Gold","Coral","White"),
+    WindowSwitch("Switch color","Theme","Sky","Mint","Violet","Gold","Coral","White"),
+    DialogTone("Dialog surface","OLED black","Graphite","Midnight","Plum","Theme"),
+    DialogAlpha("Dialog opacity","100%","90%","75%"),
     ;
     val player get() = (ordinal in Player.ordinal..PauseBar.ordinal && this!=SkipShape) || ordinal in Action0.ordinal..Action22.ordinal
 }
@@ -239,7 +298,7 @@ internal data class ShieldStyle(
             }.toSet(),names=parts.getOrNull(3).orEmpty().split(',').filter { it.isNotBlank() }.associate {
                 val k=it.substringBefore(':').toInt()
                 val label=it.substringAfter(':')
-                require(k in RailOption.HomeName.ordinal..RailOption.SettingsName.ordinal &&
+                require(RailOption.entries[k].editableLabel &&
                     label.length in 1..18 && label.none { ch -> ch.isISOControl() })
                 k to label
             })
@@ -261,13 +320,13 @@ internal val LocalUpdateShieldStyle = compositionLocalOf<(ShieldStyle) -> Unit> 
 internal fun ShieldStyleHost(read: (Int) -> String?, write: (Int,String) -> Unit, content: @Composable () -> Unit) {
     val profile by com.nuvio.app.features.profiles.ProfileRepository.state.collectAsState()
     val id = profile.activeProfile?.profileIndex ?: 1
-    var style by remember(id) { mutableStateOf(ShieldStyle.decode(read(id))) }
-    val update: (ShieldStyle) -> Unit = remember(id) { { next -> style = next.copy(lane=0); write(id,next.encode()) } }
+    var style by remember(id) { mutableStateOf(ShieldStyle.decode(read(id)).withDevice(ShieldStyle.decode(read(-14)))) }
+    val update: (ShieldStyle) -> Unit = remember(id) { { next -> style = next.copy(lane=0); write(id,next.encode()); write(-14,ShieldStyle().withDevice(next).encode()) } }
     CompositionLocalProvider(LocalShieldStyle provides style, LocalUpdateShieldStyle provides update, content = content)
 }
 
 internal val LocalCinemaClock=staticCompositionLocalOf<(Long)->String> { { "" } }
-internal fun ShieldStyle.fadeMs()=listOf(160,0,320)[this[RailOption.Fade]]
+internal fun ShieldStyle.fadeMs()=duration(listOf(160,0,320)[this[RailOption.Fade]])
 internal fun ShieldStyle.nextSeconds()=listOf(10,5,15,30)[this[RailOption.NextTimer]]
 internal fun ShieldStyle.skipOption(type:String) = when(com.nuvio.app.features.player.skip.AutoSkipSegmentType.fromSkipIntervalType(type)) {
     com.nuvio.app.features.player.skip.AutoSkipSegmentType.INTRO -> RailOption.IntroMode
@@ -287,4 +346,25 @@ internal fun ShieldStyle.buttonVariant(action:String):Int {
     }
     val option=actionOptions[name] ?: return 0
     return this[option]
+}
+
+internal val RailOption.editableLabel get() = ordinal in RailOption.HomeName.ordinal..RailOption.SettingsName.ordinal ||
+    this==RailOption.ProfileHeading || this==RailOption.LoadLabel || this==RailOption.BestName
+internal fun ShieldStyle.withDevice(device:ShieldStyle):ShieldStyle {
+    val shared=RailOption.ProfileTone.ordinal..RailOption.FaceZoom.ordinal
+    return copy(indices=indices.filterKeys{it !in shared}+device.indices.filterKeys{it in shared},
+        names=names.filterKeys{it !in shared}+device.names.filterKeys{it in shared})
+}
+internal fun ShieldStyle.caption(o:RailOption)=names[o.ordinal] ?: o.values[this[o]]
+internal fun ShieldStyle.tone(o:RailOption,fallback:Color=Color.Black)=when(this[o]){
+    0->Color.Black
+    1->Color(0xFF17171A)
+    2->Color(0xFF081428)
+    3->Color(0xFF200F23)
+    else->fallback
+}
+internal fun ShieldStyle.duration(ms:Int)=if(this[RailOption.ReduceMotion]==1) 0 else when(this[RailOption.SceneSpeed]){
+    1->ms/2
+    2->ms*3/2
+    else->ms
 }

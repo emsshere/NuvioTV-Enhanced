@@ -1,5 +1,9 @@
 package com.nuvio.app.features.streams
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import com.nuvio.app.*
+import com.nuvio.app.RailOption as R14
 import com.nuvio.app.tvRing
 import com.nuvio.app.shieldPress
 
@@ -59,6 +63,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -141,19 +146,22 @@ internal fun SmartStreamControls(
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val tv = com.nuvio.app.LocalSourceToolbar.current
+        val design=LocalShieldStyle.current
+        val highlight=design.tint(R14.BestAccent,MaterialTheme.colorScheme.primary)
+        val ink=if(!tv) colors.onAccent else if(design[R14.BestMode]==1 && highlight.luminance()>.36f) Color.Black else Color.White
         val bestButton: @Composable (Modifier) -> Unit = { buttonModifier ->
             if (best != null) Row(
                 modifier = buttonModifier
                     .heightIn(min = if (tv) 54.dp else 60.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .ambientLiquidGlass(
+                    .then(if(tv) design.bestFrame(highlight) else Modifier.ambientLiquidGlass(
                         shape = RoundedCornerShape(16.dp),
                         tint = colors.accent,
                         fallback = colors.accent,
                         blurRadius = 14.dp,
                         refractionHeight = 8.dp,
                         staticFromBackdrop = true,
-                    )
+                    ))
                     .tvRing(16).shieldPress({ onPlay(best.stream) }, { showBest = true }).combinedClickable(
                         onClick = { onPlay(best.stream) },
                         onLongClick = { showBest = true },
@@ -166,25 +174,25 @@ internal fun SmartStreamControls(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(CircleShape)
-                        .background(colors.onAccent.copy(alpha = 0.14f)),
+                        .background(ink.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = colors.onAccent)
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = ink)
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = stringResource(Res.string.smart_streams_play_best),
+                        text = if(tv) design.caption(R14.BestName) else stringResource(Res.string.smart_streams_play_best),
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = colors.onAccent,
+                        color = ink,
                         maxLines = 1,
                     )
                     val instant = stringResource(Res.string.smart_streams_instant)
                     val summary = (if (tv) best.info.tvSourceSummary(instant) else best.info.summary(instant))
                         .ifBlank { best.stream.addonName }
-                    Text(
+                    if(!tv || design[R14.BestSummary]==0) Text(
                         text = summary,
                         style = MaterialTheme.typography.labelMedium,
-                        color = colors.onAccent.copy(alpha = 0.75f),
+                        color = ink.copy(alpha = 0.75f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -194,7 +202,7 @@ internal fun SmartStreamControls(
 
         if (!tv) bestButton(Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (tv && best != null) bestButton(Modifier.weight(2.2f))
+            if (tv && best != null && design[R14.BestMode]!=3) bestButton(Modifier.weight(if(design[R14.BestTools]==0) 4.8f else 2f))
             SmartBarButton(
                 icon = { Icon(Icons.Rounded.SwapVert, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 label = smartSortTitle(state.settings.sortMode),
@@ -350,25 +358,25 @@ private fun SmartBarButton(
                 staticFromBackdrop = true,
             )
             .then(if (highlighted) Modifier.border(1.dp, colors.accent.copy(alpha = 0.55f), shape) else Modifier)
-            .then(if (com.nuvio.app.LocalSourceToolbar.current) Modifier.background(Color(0xFF242531)) else Modifier)
+            .then(if (com.nuvio.app.LocalSourceToolbar.current) Modifier.background(Color(0xFF131316)) else Modifier)
             .tvRing(16).clickable(onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     ) {
-        Box(contentAlignment = Alignment.Center) {
+        Box(Modifier.semantics { contentDescription=label },contentAlignment = Alignment.Center) {
             androidx.compose.runtime.CompositionLocalProvider(
                 androidx.compose.material3.LocalContentColor provides colors.textPrimary,
             ) { icon() }
         }
-        Text(
+        if (!LocalSourceToolbar.current || LocalShieldStyle.current[R14.BestTools]==1) Text(
             text = label,
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
             color = colors.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        trailing?.invoke()
+        if(!LocalSourceToolbar.current || LocalShieldStyle.current[R14.BestTools]==1) trailing?.invoke()
     }
 }
 

@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import com.nuvio.app.rowFill
 import androidx.compose.foundation.shape.RoundedCornerShape
 
 import androidx.compose.material.icons.rounded.Lock
@@ -155,7 +156,7 @@ internal fun Modifier.settingsCardSegment(
     val tokens = MaterialTheme.nuvio
     val gap = LocalNuvioListItemSpacing.current ?: tokens.spacing.listGap
     val radius = NuvioTokens.Radius.card
-    val surfaceColor = tokens.colors.surface
+    val surfaceColor = if(com.nuvio.app.LocalShieldSettings.current!=null) com.nuvio.app.LocalShieldStyle.current.rowFill(MaterialTheme.colorScheme.primary) else tokens.colors.surface
     val borderColor = tokens.colors.borderSubtle
     val borderWidth = tokens.borders.hairline
     val roundTop = isFirst || isLifted
@@ -267,7 +268,7 @@ internal fun SettingsSidebarItem(
     onClick: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    val primary = tokens.colors.accent
+    val primary = MaterialTheme.colorScheme.primary
     val background = if (selected) primary.copy(alpha = 0.21f) else Color.Transparent
     val iconChip = Color.Transparent
     val contentColor = tokens.colors.textPrimary
@@ -510,7 +511,7 @@ internal fun SettingsSwitchRow(
             modifier = Modifier.padding(start = 4.dp),
             colors = SwitchDefaults.colors(
                 checkedThumbColor = tokens.colors.onAccent,
-                checkedTrackColor = tokens.colors.accent,
+                checkedTrackColor = com.nuvio.app.LocalShieldStyle.current.tint(com.nuvio.app.RailOption.WindowSwitch,MaterialTheme.colorScheme.primary),
                 uncheckedThumbColor = tokens.colors.textMuted,
                 uncheckedTrackColor = tokens.colors.borderDefault,
             ),
@@ -667,7 +668,7 @@ internal fun HomescreenCatalogRow(
                     onCheckedChange = onEnabledChange,
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = tokens.colors.onAccent,
-                        checkedTrackColor = tokens.colors.accent,
+                        checkedTrackColor = com.nuvio.app.LocalShieldStyle.current.tint(com.nuvio.app.RailOption.WindowSwitch,MaterialTheme.colorScheme.primary),
                         uncheckedThumbColor = tokens.colors.textMuted,
                         uncheckedTrackColor = tokens.colors.borderDefault,
                     ),

@@ -46,13 +46,14 @@ import com.nuvio.app.features.profiles.ProfileRepository
 import org.jetbrains.compose.resources.stringResource
 
 internal val LocalStudio = staticCompositionLocalOf<(Int) -> Unit> { {} }
-private val panels=listOf("Navigation","Items & order","Home & layout","Dialogs & popups","Player","Timeline","Skip & Next Up","Favorites","Backup & restore","Player buttons","Subtitles","Recent changes","Appearance","Cards & posters","Continue Watching","Search","Library","Details","Sources","Pause screen","Animations","My designs","Button styles","Quick menus","Episodes")
-private val studioGroups=listOf("Appearance","Navigation","Home","Browsing","Player","Overlays","My designs")
+private val panels=listOf("Navigation","Items & order","Home & layout","Dialogs & popups","Player","Timeline","Skip & Next Up","Favorites","Backup & restore","Player buttons","Subtitles","Recent changes","Appearance","Cards & posters","Continue Watching","Search","Library","Details","Sources","Pause screen","Animations","My designs","Button styles","Quick menus","Episodes","Settings window","Who’s watching","Avatars","Finding sources","Layout","Play Best","Motion")
+private val studioGroups=listOf("Appearance","Profiles","Navigation","Home","Browsing","Sources","Player","Overlays","Animations","My designs")
 private val studioSections=listOf(
-    listOf(12,3,23,20), listOf(0,1), listOf(2,13,14), listOf(15,16,17,24,18),
-    listOf(4,9,22,5,10), listOf(19,6), listOf(21,7,11,8)
+    listOf(12,25,3,23),listOf(26,27),listOf(0,1),listOf(2,13,14),listOf(15,16,17,24),
+    listOf(29,28,18,30),listOf(4,9,22,5,10),listOf(19,6),listOf(31,20),listOf(21,7,11,8)
 )
 private fun tabName(index:Int)=when(index) {
+    18->"Stream cards"
     12->"Theme & color"
     0->"Bar style"
     4->"Controls"
@@ -67,6 +68,62 @@ private val states = listOf("Playing","Paused","Seeking","Buffering","Next episo
 private val quiet = Color(0xFFB4B8C6)
 private val surface = Color(0xFF101017)
 private fun RailOption.panel() = when {
+    this==RailOption.DialogTone || this==RailOption.DialogAlpha -> 3
+    ordinal>=RailOption.WindowRows.ordinal -> 25
+    this==RailOption.WindowTone -> 25
+    this==RailOption.WindowAlpha -> 25
+    this==RailOption.WindowSize -> 25
+    this==RailOption.WindowCorner -> 25
+    this==RailOption.WindowEdge -> 25
+    this==RailOption.WindowAccent -> 25
+    this==RailOption.WindowType -> 25
+    this==RailOption.WindowShade -> 25
+    this==RailOption.WindowPanel -> 25
+    this==RailOption.WindowFX -> 25
+    this==RailOption.ProfileTone -> 26
+    this==RailOption.ProfileShade -> 26
+    this==RailOption.ProfileHeading -> 26
+    this==RailOption.ProfileText -> 26
+    this==RailOption.ProfileManage -> 26
+    this==RailOption.ProfileLock -> 26
+    this==RailOption.FaceSize -> 27
+    this==RailOption.FaceShape -> 27
+    this==RailOption.FaceGap -> 27
+    this==RailOption.FaceAccent -> 27
+    this==RailOption.FaceMotion -> 27
+    this==RailOption.FaceZoom -> 27
+    this==RailOption.LoadLabel -> 28
+    this==RailOption.LoadIcon -> 28
+    this==RailOption.LoadProgress -> 28
+    this==RailOption.LoadCount -> 28
+    this==RailOption.LoadTime -> 28
+    this==RailOption.LoadShade -> 28
+    this==RailOption.LoadTone -> 28
+    this==RailOption.LoadAccent -> 28
+    this==RailOption.LoadEmpty -> 28
+    this==RailOption.SourceTone -> 29
+    this==RailOption.SourceAlpha -> 29
+    this==RailOption.SourceWidth -> 29
+    this==RailOption.SourceShade -> 29
+    this==RailOption.SourceLogo -> 29
+    this==RailOption.SourceEpisode -> 29
+    this==RailOption.SourceFocus -> 29
+    this==RailOption.SourceActive -> 29
+    this==RailOption.SourceRadius -> 29
+    this==RailOption.BestMode -> 30
+    this==RailOption.BestName -> 30
+    this==RailOption.BestSummary -> 30
+    this==RailOption.BestAccent -> 30
+    this==RailOption.BestTools -> 30
+    this==RailOption.SourceFile -> 18
+    this==RailOption.SourceProvider -> 18
+    this==RailOption.SourcePlay -> 18
+    this==RailOption.SourceQuality -> 18
+    this==RailOption.SourceCard -> 18
+    this==RailOption.ReduceMotion -> 31
+    this==RailOption.SceneSpeed -> 31
+    this==RailOption.RailHide -> 0
+    this==RailOption.RailAlignment -> 0
     ordinal>=RailOption.EpisodeFlow.ordinal -> 24
     ordinal>=RailOption.DetailHeight.ordinal -> 17
     ordinal>=RailOption.MenuPosition.ordinal -> 23
@@ -95,17 +152,10 @@ private fun RailOption.panel() = when {
 @Composable
 internal fun StudioWindow(content: @Composable () -> Unit) {
     val nav = LocalShieldTargets.current
-    val shape = RoundedCornerShape(20.dp)
-    val oled by Theme.amoledEnabled.collectAsState()
-    val base=if(oled) Color.Black else MaterialTheme.colorScheme.surface
-    val accent=MaterialTheme.colorScheme.primary
-    Box(Modifier.fillMaxSize().background(Color(0xFF06070C))) {
-        ShieldBackdrop(nav?.preview?.art)
-        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(
-            accent.copy(alpha=.18f),Color.Black.copy(alpha=.8f),accent.copy(alpha=.14f)))))
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.48f)))
-        Box(Modifier.fillMaxSize().padding(horizontal=22.dp,vertical=16.dp).clip(shape)
-            .background(base).background(if(oled) Color.Transparent else Color(0xC7090911)).border(1.dp,quiet.copy(alpha=.44f),shape)) { content() }
+    val style=LocalShieldStyle.current
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        if(style[RailOption.WindowShade]!=1) ShieldBackdrop(nav?.preview?.art)
+        DesignFrame(style,content)
     }
 }
 
@@ -117,7 +167,7 @@ private fun Line(label:String,value:String="",active:Boolean=false,modifier:Modi
     val color=MaterialTheme.colorScheme.primary
     val applyAction=label=="Apply"
     Row(modifier.heightIn(min=if(value.isEmpty()) 36.dp else 46.dp).clip(shape)
-        .background(if(applyAction) color else if(active || focused) color.copy(alpha=if(focused) .22f else .12f) else Color.White.copy(alpha=.042f))
+        .background(if(applyAction) color else if(active || focused) color.copy(alpha=if(focused) .22f else .12f) else LocalShieldStyle.current.rowFill(color))
         .border(if(focused) 2.dp else 1.dp,if(focused && applyAction) Color.White else if(focused) color else Color.White.copy(alpha=.12f),shape)
         .onFocusChanged { focused=it.isFocused; if(it.isFocused) onFocus?.invoke() }
         .onPreviewKeyEvent {
@@ -133,7 +183,7 @@ private fun Line(label:String,value:String="",active:Boolean=false,modifier:Modi
             fontWeight=FontWeight.Medium,maxLines=2,overflow=TextOverflow.Ellipsis)
         if(value=="On" || value=="Off") {
             val on=value=="On"
-            Box(Modifier.size(42.dp,24.dp).background(if(on) color else Color(0xFF585866),RoundedCornerShape(50)).padding(3.dp),
+            Box(Modifier.size(42.dp,24.dp).background(if(on) LocalShieldStyle.current.tint(RailOption.WindowSwitch,color) else Color(0xFF585866),RoundedCornerShape(50)).padding(3.dp),
                 contentAlignment=if(on) Alignment.CenterEnd else Alignment.CenterStart) {
                 Box(Modifier.size(18.dp).background(Color.White,RoundedCornerShape(50)))
             }
@@ -161,7 +211,7 @@ internal fun StudioInspector(group:ShieldSettingsTargets,page:SettingsPage,categ
         category==SettingsCategory.Look -> 12
         else -> 3
     }
-    Column(modifier.background(surface).padding(14.dp).verticalScroll(rememberScrollState()),
+    Column(modifier.background(MaterialTheme.colorScheme.surface.copy(alpha=.65f)).padding(14.dp).verticalScroll(rememberScrollState()),
         verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Text(heading,color=MaterialTheme.colorScheme.primary,fontSize=14.sp)
         Text(title,color=Color.White,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis,fontSize=18.sp)
@@ -223,7 +273,9 @@ private fun Scene(style:ShieldStyle,panel:Int,state:Int,sample:Int) {
                 if((panel==12 && oled) || (panel==2 && !home.heroEnabled)) Box(Modifier.fillMaxSize().background(Color.Black))
                 else ShieldBackdrop(art)
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha=.15f),Color(0xE7080910)))))
-                if(panel==10) {
+                if(panel==18 || panel in 25..31) {
+                    NewScene(style,panel,sample)
+                } else if(panel==10) {
                     val sub=player.subtitleStyle
                     Text("Beyond the ridge, a light.",Modifier.align(Alignment.BottomCenter)
                         .padding(bottom=(24+sub.bottomOffset).dp).background(sub.backgroundColor).padding(6.dp),
@@ -293,6 +345,7 @@ private fun Scene(style:ShieldStyle,panel:Int,state:Int,sample:Int) {
                                     .clip(RoundedCornerShape(poster.cornerRadiusDp.dp))
                                     .background(Brush.linearGradient(listOf(listOf(Color(0xFF76424A),Color(0xFF338899),Color(0xFF535583),Color(0xFF986137))[i],Color(0xFF141522))))) {
                                     if(i==0) ShieldBackdrop(art)
+                                    if(sample<0 && i==0) Box(Modifier.fillMaxSize().border(4.dp,accent,RoundedCornerShape(poster.cornerRadiusDp.dp)))
                                     if(style[RailOption.PosterText]==0 && !poster.hideLabelsEnabled)
                                         Text(name,Modifier.align(Alignment.Center),color=Color.White,fontSize=22.sp)
                                     Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(.28f+.14f*i).height(5.dp).background(accent))
@@ -305,7 +358,7 @@ private fun Scene(style:ShieldStyle,panel:Int,state:Int,sample:Int) {
                         val shape=RoundedCornerShape(listOf(20,0,14,30)[style[RailOption.Popup]].dp)
                         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.55f)))
                         Column(Modifier.align(Alignment.Center).width(listOf(556,480,680)[style[RailOption.PopupWidth]].dp)
-                            .background(surface,shape).border(if(style[RailOption.PopupBorder]==2) 2.dp else 1.dp,
+                            .background(style.dialogSurface(surface),shape).border(if(style[RailOption.PopupBorder]==2) 2.dp else 1.dp,
                                 listOf(accent,quiet,accent,Color.Transparent)[style[RailOption.PopupBorder]],shape).padding(24.dp)) {
                             Text("Audio language",fontWeight=FontWeight.Bold,fontSize=24.sp,color=Color.White)
                             Text("✓   English",Modifier.padding(vertical=18.dp),color=accent,fontSize=20.sp)
@@ -375,7 +428,7 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
     var recent by remember(id) { mutableStateOf(files?.read("changes$id").orEmpty().split(",").mapNotNull { it.toIntOrNull() }) }
     val visible=if(section==7 || section==11) selected?.panel() ?: 0 else section
     val hovered=hover?.takeIf { it.first==expanded }
-    val displayed=if(compare) saved.copy(lane=draft.lane) else if(hovered!=null) draft.set(hovered.first,hovered.second) else draft
+    val displayed=if(compare) saved.copy(lane=draft.lane) else if(hovered!=null) draft.withLabel(hovered.first,"").set(hovered.first,hovered.second) else draft
     fun edit(next:ShieldStyle) {
         if(next==draft) return
         if(undo.size>=50) undo.removeAt(0)
@@ -390,7 +443,7 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
         files?.write("changes$id",recent.joinToString(","))
         update(draft)
         compare=false
-        message="Saved to this profile"
+        message=if(changed.any{it in RailOption.ProfileTone.ordinal..RailOption.FaceZoom.ordinal}) "Profile chooser saved for this device" else "Saved to this profile"
     }
     fun back() {
         when {
@@ -421,6 +474,14 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
         if(full) {
             Box(Modifier.fillMaxSize().background(Color.Black).focusRequester(modalTarget).tvPanel().onPreviewKeyEvent {
                 if(it.type!=KeyEventType.KeyDown) false
+                else if(visible in 0..1 && it.key in listOf(Key.DirectionUp,Key.DirectionDown,Key.DirectionLeft,Key.DirectionRight)) {
+                    val edge=displayed[RailOption.Edge]
+                    val toward=listOf(Key.DirectionLeft,Key.DirectionUp,Key.DirectionRight,Key.DirectionDown)
+                    if(it.key==toward[edge]) sample=sample.coerceAtLeast(0)
+                    else if(it.key==toward[(edge+2)%4]) sample=-1
+                    else if(sample>=0) sample=(sample+if(it.key==Key.DirectionRight || it.key==Key.DirectionDown) 1 else -1).mod(5)
+                    true
+                }
                 else when(it.key) {
                     Key.DirectionRight,Key.DirectionLeft -> {
                         val delta=if(it.key==Key.DirectionRight) 1 else -1
@@ -485,7 +546,7 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
                         Column(Modifier.fillMaxSize().tvScrollContainer().verticalScroll(rememberScrollState()),
                             verticalArrangement=Arrangement.spacedBy(6.dp)) {
                             Line("‹  "+option.title,modifier=Modifier.fillMaxWidth()) { leaveChoice() }
-                            if(option.ordinal in RailOption.HomeName.ordinal..RailOption.SettingsName.ordinal) {
+                            if(option.editableLabel) {
                                 androidx.compose.material3.OutlinedTextField(
                                     value=draft.names[option.ordinal].orEmpty(),
                                     onValueChange={ edit(draft.withLabel(option,it)) },
@@ -523,6 +584,9 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
                                 StudioLinks(section,dirty,openPage)
                             }
                         }
+                        if(section==26 || section==27) item { Text("Shared across profiles on this TV.",color=quiet,fontSize=13.sp) }
+                        if(section==25) item { Line("Restore window defaults") { edit(RailOption.entries.filter{it.panel()==25}.fold(draft){d,o->d.reset(o)}) } }
+                        if(section==30) item { Text("Play Best requires smart sorting and an available recommendation.",color=quiet,fontSize=13.sp) }
                         if(section==23) item { Text("Hold OK on a poster or Continue Watching card. Corners, width and border also apply to dialogs.",color=quiet,fontSize=13.sp,lineHeight=17.sp) }
                         if(section==24) item { Text("Use the saved layout to follow the Details settings. Press the magnifier to search.",color=quiet,fontSize=13.sp,lineHeight=17.sp) }
                         if(section==6) item { Text("Player setting inherits your existing rules. Skip prompts require chapter or provider timestamps.",color=quiet,fontSize=13.sp) }
@@ -548,6 +612,7 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
                                         else edit(draft.withLabel(option,"").set(option,draft[option]+delta))
                                     },onFocus={
                                         selected=option
+                                        if(option==RailOption.LoadEmpty) sample=3 else if(option.panel()==28) sample=0
                                         if(option.panel()==22) sample=option.ordinal-RailOption.Action0.ordinal
                                         if(option.panel().playerPanel()) mode=when(option) {
                                             RailOption.RecapMode -> 6
@@ -584,8 +649,8 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
                             Line("Apply",active=true,modifier=Modifier.weight(.86f)) { applyDraft() }
                         }
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                            Line(if(visible.playerPanel()) states[mode] else if(visible==23 || visible==24 || visible==17) "Cycle focus" else if(sample<0) "Collapsed" else "Cycle focus",modifier=Modifier.weight(1.55f)) {
-                                if(visible.playerPanel()) mode=(mode+1)%states.size else if(visible==9) sample++ else if(visible==23 || visible==24 || visible==17) sample=(sample+1)%5 else sample=if(sample>=4) -1 else sample+1
+                            Line(if(visible in 25..27 || visible==31) "Replay" else if(visible==28) "Cycle status" else if(visible.playerPanel()) states[mode] else if(visible==23 || visible==24 || visible==17) "Cycle focus" else if(sample<0) "Collapsed" else "Cycle focus",modifier=Modifier.weight(1.55f)) {
+                                if(visible.playerPanel()) mode=(mode+1)%states.size else if(visible==9) sample++ else if(visible>=25 || visible==18 || visible==23 || visible==24 || visible==17) sample=(sample+1)%5 else sample=if(sample>=4) -1 else sample+1
                             }
                             Line("Undo",modifier=Modifier.weight(1f)) { if(undo.isNotEmpty()) { redo.add(draft); draft=undo.removeAt(undo.lastIndex); compare=false } }
                             Line("Redo",modifier=Modifier.weight(1f)) { if(redo.isNotEmpty()) { undo.add(draft); draft=redo.removeAt(redo.lastIndex); compare=false } }

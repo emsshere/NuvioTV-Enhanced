@@ -32,6 +32,8 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import com.nuvio.app.*
+import com.nuvio.app.RailOption as R14
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -104,6 +106,7 @@ fun ProfileSelectionScreen(
     var isEditMode by remember { mutableStateOf(false) }
     var biometricAuthenticating by remember { mutableStateOf(false) }
 
+    val design=LocalShieldStyle.current
     val tvChooser = LocalShieldNavigation.current
     val titleAlpha = remember { Animatable(if (tvChooser) 1f else 0f) }
     val titleOffset = remember { Animatable(if (tvChooser) 0f else 20f) }
@@ -206,6 +209,7 @@ fun ProfileSelectionScreen(
             modifier = Modifier.fillMaxSize(),
         )
 
+        if(tvChooser) Box(Modifier.fillMaxSize().background(design.profileFill))
         run {
             Column(
                 modifier = Modifier
@@ -253,8 +257,8 @@ fun ProfileSelectionScreen(
                     .graphicsLayer { alpha = contentFadeAlpha.value },
                 horizontalAlignment = Alignment.CenterHorizontally,
               ) {
-                Text(
-                    text = stringResource(Res.string.profile_who_is_watching),
+                if(!tvChooser || design[R14.ProfileHeading]!=3) Text(
+                    text = if(tvChooser) design.caption(R14.ProfileHeading) else stringResource(Res.string.profile_who_is_watching),
                     style = MaterialTheme.typography.headlineLarge.copy(
                         fontSize = 30.sp,
                         letterSpacing = 0.sp,
@@ -281,7 +285,7 @@ fun ProfileSelectionScreen(
                             modifier = Modifier
                                 .horizontalScroll(rememberScrollState())
                                 .padding(horizontal = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(20.dp),
+                            horizontalArrangement = Arrangement.spacedBy(design.faceGap),
                         ) {
                             for (currentIndex in 0 until items) {
                                 if (currentIndex < profiles.size) {
@@ -313,14 +317,14 @@ fun ProfileSelectionScreen(
                     }
                 } else {
                     Column(
-                        verticalArrangement = Arrangement.spacedBy(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(design.faceGap),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         var index = 0
                         while (index < items) {
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
+                                horizontalArrangement = Arrangement.spacedBy(design.faceGap, Alignment.CenterHorizontally),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 for (col in 0..1) {
@@ -365,7 +369,7 @@ fun ProfileSelectionScreen(
                         .clip(RoundedCornerShape(24.dp))
                         .background(
                             if (isEditMode) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
-                            else Color.Transparent,
+                            else design.manageFill,
                         )
                         .border(
                             width = 1.dp,
@@ -421,7 +425,7 @@ fun ProfileSelectionScreen(
 
         if (tvChooser && flyingProfile != null) {
             val flight = remember(flyingProfile) { Animatable(0f) }
-            LaunchedEffect(flight) { flight.animateTo(1f, tween(335, easing = FastOutSlowInEasing)) }
+            LaunchedEffect(flight) { flight.animateTo(1f, tween(if(design[R14.FaceMotion]==3) 0 else design.duration(220).coerceAtMost(335), easing = FastOutSlowInEasing)) }
             val cx = constraints.maxWidth / 2f
             val cy = constraints.maxHeight / 2f
             val origin = flightOrigin?.takeUnless { it == Offset.Zero }
@@ -429,7 +433,12 @@ fun ProfileSelectionScreen(
                 val p = flight.value
                 translationX = ((origin?.x ?: cx) - cx) * (1f - p)
                 translationY = ((origin?.y ?: cy) - cy + 18.dp.toPx()) * (1f - p)
-                scaleX = 1.08f + .29f * p
+                when(design[R14.FaceMotion]){
+                    1->{translationX=0f;translationY=0f;alpha=p}
+                    2->{translationY=0f;translationX=size.width*(1f-p)}
+                    3->{translationX=0f;translationY=0f}
+                    else->scaleX = design.faceScale + .29f * p
+                }
                 scaleY = scaleX
             }) {
                 ProfileAvatarCard(profile = flyingProfile, isEditMode = false, animDelay = 0,
@@ -477,6 +486,7 @@ private fun ProfileAvatarCard(
         profileAvatarImageUrl(profile, avatarItem)
     }
 
+    val design=LocalShieldStyle.current
     val tvProfile = LocalShieldNavigation.current
     val animAlpha = remember { Animatable(if (tvProfile) 1f else 0f) }
     val animScale = remember { Animatable(if (tvProfile) 1f else 0.85f) }
@@ -500,7 +510,7 @@ private fun ProfileAvatarCard(
             target.requestFocus()
         }
     }
-    val pressScale = if (isPressed) 0.95f else if (tv && focused) 1.08f else 1f
+    val pressScale = if (isPressed) 0.95f else if (tv && focused) design.faceScale else 1f
 
     // Kept up to date on every layout pass so the tap handler below can hand back exactly where
     // on screen this avatar sits — that's where AppLoadingContent glides its emblem in from.
@@ -540,7 +550,7 @@ private fun ProfileAvatarCard(
     ) {
         Box(
             modifier = Modifier
-                .size(110.dp)
+                .size(design.faceSize+10.dp)
                 .onGloballyPositioned { coordinates ->
                     avatarCenterInWindow = coordinates.positionInWindow() + Offset(
                         coordinates.size.width / 2f,
@@ -553,17 +563,17 @@ private fun ProfileAvatarCard(
                 val bgColor = avatarItem?.bgColor?.let { parseHexColor(it) } ?: avatarColor
                 Box(
                     modifier = Modifier
-                        .size(110.dp)
-                        .clip(CircleShape)
+                        .size(design.faceSize+10.dp)
+                        .clip(design.faceShape)
                         .background(bgColor.copy(alpha = 0.2f)),
                 )
             }
 
             Box(
                 modifier = Modifier
-                    .size(100.dp)
-                    .then(if (tv && focused) Modifier.border(5.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier)
-                    .clip(CircleShape)
+                    .size(design.faceSize)
+                    .then(if (tv && focused) Modifier.border(5.dp, design.tint(R14.FaceAccent,MaterialTheme.colorScheme.primary), design.faceShape) else Modifier)
+                    .clip(design.faceShape)
                     .background(
                         if (avatarItem != null) {
                             avatarItem.bgColor?.let { parseHexColor(it) } ?: avatarColor
@@ -572,7 +582,7 @@ private fun ProfileAvatarCard(
                         },
                     )
                     .then(
-                        if (avatarImageUrl == null) Modifier.border(2.dp, avatarColor.copy(alpha = 0.4f), CircleShape)
+                        if (avatarImageUrl == null) Modifier.border(2.dp, avatarColor.copy(alpha = 0.4f), design.faceShape)
                         else Modifier,
                     ),
                 contentAlignment = Alignment.Center,
@@ -607,9 +617,9 @@ private fun ProfileAvatarCard(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .size(34.dp)
-                        .clip(CircleShape)
+                        .clip(design.faceShape)
                         .background(MaterialTheme.colorScheme.primary)
-                        .border(2.dp, MaterialTheme.colorScheme.background, CircleShape),
+                        .border(2.dp, MaterialTheme.colorScheme.background, design.faceShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -626,9 +636,9 @@ private fun ProfileAvatarCard(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .size(30.dp)
-                        .clip(CircleShape)
+                        .clip(design.lockShape)
                         .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .border(2.dp, MaterialTheme.colorScheme.background, CircleShape),
+                        .border(2.dp, MaterialTheme.colorScheme.background, design.lockShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -647,7 +657,7 @@ private fun ProfileAvatarCard(
             text = profile.name.ifBlank {
                 stringResource(Res.string.profile_label_number, profile.profileIndex)
             },
-            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
+            style = MaterialTheme.typography.bodyLarge.copy(fontSize = design.faceText),
             color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
@@ -663,6 +673,7 @@ private fun AddProfileCard(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
+    val design=LocalShieldStyle.current
     val tvProfile = LocalShieldNavigation.current
     val animAlpha = remember { Animatable(if (tvProfile) 1f else 0f) }
     val animScale = remember { Animatable(if (tvProfile) 1f else 0.85f) }
@@ -686,7 +697,7 @@ private fun AddProfileCard(
             target.requestFocus()
         }
     }
-    val pressScale = if (isPressed) 0.95f else if (tv && focused) 1.08f else 1f
+    val pressScale = if (isPressed) 0.95f else if (tv && focused) design.faceScale else 1f
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -709,19 +720,19 @@ private fun AddProfileCard(
             .padding(8.dp),
     ) {
         Box(
-            modifier = Modifier.size(110.dp),
+            modifier = Modifier.size(design.faceSize+10.dp),
             contentAlignment = Alignment.Center,
         ) {
             Box(
                 modifier = Modifier
-                    .size(100.dp)
-                    .then(if (tv && focused) Modifier.border(5.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier)
-                    .clip(CircleShape)
+                    .size(design.faceSize)
+                    .then(if (tv && focused) Modifier.border(5.dp, design.tint(R14.FaceAccent,MaterialTheme.colorScheme.primary), design.faceShape) else Modifier)
+                    .clip(design.faceShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                     .border(
                         2.dp,
                         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f),
-                        CircleShape,
+                        design.faceShape,
                     ),
                 contentAlignment = Alignment.Center,
             ) {
@@ -738,7 +749,7 @@ private fun AddProfileCard(
 
         Text(
             text = stringResource(Res.string.compose_profile_add_profile),
-            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
+            style = MaterialTheme.typography.bodyLarge.copy(fontSize = design.faceText),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,

@@ -136,7 +136,7 @@ internal fun MainTabsDestination(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(if (tv && !inSettings) LocalShieldStyle.current.contentInset() else PaddingValues(0.dp))
-                .then(if (tv) Modifier.focusRequester(targets.content).focusGroup() else Modifier)
+                .then(if (tv) Modifier.focusRequester(targets.content).then(if(!inSettings && rootRouteActive) Modifier.shieldBoundary(targets,LocalShieldStyle.current[RailOption.Edge],selectedTab) else Modifier).focusGroup() else Modifier)
                 .alpha(if (initialHomeReady) 1f else 0f),
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0),

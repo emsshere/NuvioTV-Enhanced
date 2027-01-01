@@ -1,5 +1,7 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.*
+import com.nuvio.app.RailOption as R14
 import com.nuvio.app.tvEntry
 import com.nuvio.app.tvPlainText
 import com.nuvio.app.tvPassive
@@ -123,7 +125,7 @@ internal fun StreamCard(
                 blurRadius = 18.dp,
                 staticFromBackdrop = true,
             )
-            .then(if (tv) Modifier.background(if (outlined || isCurrent) Color(0xFF2A1C2A) else Color(0xFF191A24)) else Modifier)
+            .then(if (tv) Modifier.background(if (outlined || isCurrent) MaterialTheme.colorScheme.primary.copy(alpha=.18f) else design.cardFill) else Modifier)
             .then(
                 if (isCurrent || outlined) {
                     Modifier.border(
@@ -145,7 +147,7 @@ internal fun StreamCard(
             .padding(horizontal = if (tv) 18.dp else 14.dp, vertical = if (tv) listOf(10,5,16)[densityKey].dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (tv && enabled) {
+        if (tv && enabled && design[R14.SourcePlay]==1) {
             Box(Modifier.size(36.dp).background(Color.White.copy(alpha = .09f),
                     androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
                 androidx.compose.material3.Icon(Icons.Rounded.PlayArrow, contentDescription = null,
@@ -189,7 +191,7 @@ internal fun StreamCard(
                 }
             }
 
-            if (tv) {
+            if (tv && design[R14.SourceQuality]==0) {
                 val facts = remember(stream, showFileSizeBadges) {
                     SmartStreamQuality.cached(stream).tvSourceSummary("Instant", showFileSizeBadges)
                 }
@@ -200,7 +202,7 @@ internal fun StreamCard(
                 )
             }
             val subtitle = stream.streamSubtitle
-            if (!subtitle.isNullOrBlank()) {
+            if (!subtitle.isNullOrBlank() && (!tv || design[R14.SourceFile]==0)) {
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = if (tv) subtitle.tvPlainText().lineSequence().map { it.trim() }
@@ -227,10 +229,10 @@ internal fun StreamCard(
             }
         }
 
-        if (showAddonLogo || tv) {
+        if (if(tv) design[R14.SourceProvider]==0 else showAddonLogo) {
             Spacer(modifier = Modifier.width(12.dp))
             Column(
-                modifier = if (tv) Modifier.width(146.dp) else Modifier,
+                modifier = if (tv) Modifier.width(92.dp) else Modifier,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (!stream.addonLogo.isNullOrBlank()) {

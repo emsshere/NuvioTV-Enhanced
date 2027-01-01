@@ -1,5 +1,7 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.*
+import com.nuvio.app.RailOption as R14
 import com.nuvio.app.core.memory.AppMemoryRelief
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.animation.AnimatedVisibility
@@ -62,6 +64,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -468,12 +471,22 @@ private fun MobileStreamsLayout(
     val tv = com.nuvio.app.LocalShieldNavigation.current
     val cinematic = !tv && backgroundMode == StreamBackgroundMode.Cinematic && heroArtwork != null
     val streamsGlassBackdrop = rememberNuvioBackdrop()
+    val design=LocalShieldStyle.current
+    val scheme=MaterialTheme.colorScheme
+    val accent=design.tint(R14.SourceFocus,scheme.primary)
     Box(modifier = modifier.fillMaxSize()) {
         if (tv) {
             com.nuvio.app.ShieldBackdrop(heroArtwork)
-            Box(Modifier.fillMaxSize()
-                .background(Brush.horizontalGradient(0f to Color(0xF306060A), 1f to Color(0x9906060A)))
-                .background(Brush.verticalGradient(0f to Color.Transparent, .33f to Color(0xF008080D), 1f to Color(0xFF08080D))))
+            Box(Modifier.fillMaxSize().background(design.sourceDim)
+                .background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha=.55f),Color.Transparent))))
+            Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(1f-design.panelWidth).padding(16.dp),
+                horizontalAlignment=Alignment.CenterHorizontally) {
+                if(design[R14.SourceLogo]!=2) MovieHeroBlock(title.tvPlainText(),logo.takeIf{design[R14.SourceLogo]==0})
+                if(isEpisode && design[R14.SourceEpisode]==0) {
+                    if(seasonNumber!=null && episodeNumber!=null) Text("S$seasonNumber E$episodeNumber",fontWeight=FontWeight.Bold,color=Color.White,fontSize=22.sp)
+                    episodeTitle?.takeUnless{it==title}?.let { Text(it.tvPlainText(),color=Color.White,fontSize=17.sp,maxLines=2,overflow=TextOverflow.Ellipsis) }
+                }
+            }
         } else if (cinematic) {
             ArtworkBackdrop(
                 image = rememberArtworkBackdrop(heroArtwork),
@@ -486,21 +499,13 @@ private fun MobileStreamsLayout(
             com.nuvio.app.LocalSourceToolbar provides tv,
             LocalLiquidGlassBackdrop provides if (cinematic) streamsGlassBackdrop else null,
         ) {
-            Column(modifier = Modifier.fillMaxSize().padding(horizontal = if (tv) 20.dp else 0.dp)) {
+            MaterialTheme(colorScheme=if(tv) scheme.copy(primary=accent,onPrimary=if(accent.luminance()>.4f) Color.Black else Color.White) else scheme) {
+            Column(modifier = if(tv) Modifier.align(Alignment.CenterEnd).then(design.sourcePanel()).then(ShieldEntrance(design)) else Modifier.fillMaxSize()) {
                 if (tv) {
-                    Row(Modifier.fillMaxWidth().padding(start = 48.dp, top = 14.dp, end = 12.dp, bottom = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Column(Modifier.weight(1f)) {
-                            Text(title.tvPlainText(), color = Color.White, fontWeight = FontWeight.Bold,
-                                fontSize = 27.sp, lineHeight = 32.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (isEpisode) Text(listOfNotNull(
-                                if (seasonNumber != null && episodeNumber != null) "S$seasonNumber E$episodeNumber" else null,
-                                episodeTitle?.takeUnless { it == title }?.tvPlainText()
-                            ).joinToString("  •  "), color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        ResumeBanner(positionMs = resumePositionMs, progressFraction = resumeProgressFraction)
-                        if (showSearchField) StreamSearchField(query = searchQuery, onQueryChange = onSearchQueryChange,
-                            modifier = Modifier.fillMaxWidth(.33f).tvRing())
+                    if(showSearchField || (resumePositionMs ?: 0L)>0L || (resumeProgressFraction ?: 0f)>0f)
+                    Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
+                        ResumeBanner(positionMs=resumePositionMs,progressFraction=resumeProgressFraction)
+                        if(showSearchField) StreamSearchField(query=searchQuery,onQueryChange=onSearchQueryChange,modifier=Modifier.weight(1f).tvRing())
                     }
                 } else if (isEpisode && seasonNumber != null && episodeNumber != null) {
                     Box(modifier = Modifier.fillMaxWidth()) {
@@ -546,7 +551,7 @@ private fun MobileStreamsLayout(
                         onFilterSelected = { addonId -> StreamsRepository.selectFilter(addonId) },
                         onRefresh = onRefresh,
                     )
-                    if (tv && uiState.isAnyLoading) {
+                    if (tv && design[R14.SourceActive]==1 && uiState.isAnyLoading) {
                         val active = remember(uiState.groups) { uiState.groups.filter { it.isLoading }.map { it.addonName }.distinct() }
                         if (active.isNotEmpty()) Text(stringResource(Res.string.streams_active_scrapers) + "   " + active.joinToString("   •   "),
                             color = Color.White.copy(alpha = .8f), fontSize = 13.sp, maxLines = 1,
@@ -606,6 +611,8 @@ private fun MobileStreamsLayout(
             }
         }
     }
+}
+
 }
 
 internal data class StreamResumeState(
@@ -915,14 +922,19 @@ internal fun StreamList(
         when {
             (anyLoading || uiState.isAnyLoading) && !hasAnyStreams -> {
                 item {
-                    LoadingStateBlock(findingStreamsText = findingStreamsText)
+                    val d=LocalShieldStyle.current
+                    if(LocalSourceToolbar.current) Box(Modifier.fillMaxWidth().background(d.loadingFill),contentAlignment=Alignment.Center) {
+                        SourceStatus(d,d.caption(R14.LoadLabel),filteredGroups.count{!it.isLoading},filteredGroups.size,filteredGroups.sumOf{it.streams.size})
+                    } else LoadingStateBlock(findingStreamsText = findingStreamsText)
                 }
             }
 
             !hasAnyStreams && !uiState.isAnyLoading -> {
                 if (sharedStream == null) {
                     item {
-                        EmptyStateBlock(reason = uiState.emptyStateReason)
+                        Box(if(LocalSourceToolbar.current) LocalShieldStyle.current.emptyFrame() else Modifier) {
+                            EmptyStateBlock(reason = uiState.emptyStateReason)
+                        }
                     }
                 }
             }
