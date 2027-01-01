@@ -1,5 +1,7 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.LocalShieldStyle
+import com.nuvio.app.RailOption
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -304,6 +306,7 @@ fun TabletDetailHero(
     var logoLoadError by remember(meta.id, meta.logo) { mutableStateOf(false) }
     val logoUrl = meta.logo?.takeIf { it.isNotBlank() }
     val tv = com.nuvio.app.LocalShieldNavigation.current
+    val design=LocalShieldStyle.current
     val heroMinHeight = if (viewportHeight > 0.dp) viewportHeight else TabletHeroHeight
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -321,30 +324,31 @@ fun TabletDetailHero(
                 .padding(
                     start = horizontalPadding,
                     end = horizontalPadding,
-                    top = if (tv) 46.dp else TabletHeroTopInset,
+                    top = if (tv) 24.dp else TabletHeroTopInset,
                     bottom = if (tv) 14.dp else bottomInset + space.s24,
                 ),
         ) {
             if (tv) {
-                Column(Modifier.fillMaxWidth(.65f), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(7.dp)) {
-                    com.nuvio.app.ShieldTitle(meta.name.tvPlainText(), logoUrl)
+                Column(Modifier.fillMaxWidth(listOf(.61f,.50f,.74f)[design[RailOption.DetailWidth]]), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+                    com.nuvio.app.ShieldTitle(meta.name.tvPlainText(), logoUrl.takeIf { design[RailOption.DetailTitle]==0 })
                     if (showOverview) {
                         val facts = listOfNotNull(
                             meta.releaseInfo?.trim()?.trimEnd('–','-', '—'),
                             meta.genres.take(2).joinToString(" • ").ifBlank { null },
                             formatRuntimeForDisplay(meta.runtime), meta.ageRating
                         ).filter { it.isNotBlank() }
-                        Text(facts.joinToString("   •   "), fontSize = 15.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (showOverallRatings || isMdbListActive) ShieldRatings(null, meta)
-                        meta.description?.takeIf { it.isNotBlank() }?.let {
-                            ExpandableDescription(text = it.tvPlainText().replaceFirst(com.nuvio.app.leadingRating, ""), collapsedMaxLines = 3,
+                        if(design[RailOption.DetailFacts]==0 && facts.isNotEmpty()) Text(facts.joinToString("   •   "), fontSize = 15.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (design[RailOption.DetailScores]==0 && (showOverallRatings || isMdbListActive)) ShieldRatings(null, meta)
+                        val plotLines=listOf(2,1,3,0)[design[RailOption.DetailPlot]]
+                        if(plotLines>0) meta.description?.takeIf { it.isNotBlank() }?.let {
+                            ExpandableDescription(text = it.tvPlainText().replaceFirst(com.nuvio.app.leadingRating, ""), collapsedMaxLines = plotLines,
                                 style = MaterialTheme.typography.bodyLarge.copy(color = Color.White, fontSize = 16.sp, lineHeight = 21.sp))
                         }
                         val credits = listOfNotNull(
                             meta.director.takeIf { it.isNotEmpty() }?.let { stringResource(Res.string.details_director) + "  " + it.joinToString() },
                             meta.writer.takeIf { it.isNotEmpty() }?.let { stringResource(Res.string.details_writer) + "  " + it.joinToString() }
                         )
-                        if (credits.isNotEmpty()) Text(credits.joinToString("   •   ").tvPlainText(),
+                        if (design[RailOption.DetailCredits]==0 && credits.isNotEmpty()) Text(credits.joinToString("   •   ").tvPlainText(),
                             fontSize = 13.sp, color = Color.White.copy(alpha = .8f), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }

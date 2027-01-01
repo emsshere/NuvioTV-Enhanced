@@ -1,5 +1,8 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.LocalShieldStyle
+import com.nuvio.app.RailOption
+import com.nuvio.app.shieldPress
 import com.nuvio.app.tvControl
 import com.nuvio.app.tvRing
 
@@ -286,14 +289,7 @@ fun DetailSeriesContent(
                             if (navigatorOrderInitialized) rowState.scrollToItem(0)
                             navigatorOrderInitialized = true
                         }
-                        val tv = com.nuvio.app.LocalShieldNavigation.current
-                        var showTools by rememberSaveable(meta.id, seasonForContent) { mutableStateOf(false) }
-                        if (tv) {
-                            Text(if (showTools) "Hide episode controls" else "Search  •  Go to  •  Sort",
-                                modifier = Modifier.tvRing().clickable { showTools = !showTools }.padding(horizontal = 12.dp, vertical = 7.dp),
-                                color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge)
-                        }
-                        if (!tv || showTools) EpisodeNavigatorBar(
+                        EpisodeNavigatorBar(
                             state = navigator,
                             shownCount = shownEpisodes.size,
                             totalCount = seasonEpisodes.size,
@@ -540,8 +536,14 @@ private fun SeriesSeasonSelector(
 ) {
     if (seasons.size <= 1) return
 
-    var seasonViewMode by remember {
-        mutableStateOf(SeasonViewModeStorage.load() ?: SeasonViewMode.Posters)
+    val tv=com.nuvio.app.LocalShieldNavigation.current
+    val preferred=if(tv) LocalShieldStyle.current[RailOption.SeasonMode] else 2
+    var seasonViewMode by remember(preferred,meta.id) {
+        mutableStateOf(when(preferred) {
+            0 -> SeasonViewMode.Text
+            1 -> SeasonViewMode.Posters
+            else -> SeasonViewModeStorage.load() ?: SeasonViewMode.Posters
+        })
     }
     val hasSeasonPosters = seasons.any { season ->
         resolveSeasonPoster(
@@ -551,7 +553,7 @@ private fun SeriesSeasonSelector(
         ) != null
     }
     Column(
-        modifier = Modifier.animateContentSize(animationSpec = tween(280)),
+        modifier = if(tv) Modifier else Modifier.animateContentSize(animationSpec = tween(280)),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
@@ -574,7 +576,7 @@ private fun SeriesSeasonSelector(
                     onClick = {
                         val next = seasonViewMode.toggled()
                         seasonViewMode = next
-                        SeasonViewModeStorage.save(next)
+                        if(preferred==2) SeasonViewModeStorage.save(next)
                     },
                 )
             }
@@ -583,7 +585,7 @@ private fun SeriesSeasonSelector(
         if (hasSeasonPosters) {
             Crossfade(
                 targetState = seasonViewMode,
-                animationSpec = tween(280),
+                animationSpec = tween(if(tv) 0 else 280),
                 label = "season_selector_layout",
             ) { mode ->
                 when (mode) {
@@ -709,7 +711,7 @@ private fun SeasonTextChipScrollRow(
                             Modifier.background(Color.Transparent)
                         },
                     )
-                    .tvRing().combinedClickable(
+                    .tvRing().shieldPress({ onSelect(season) },onLongPress?.let { handler -> { handler(season) } }).combinedClickable(
                         onClick = { onSelect(season) },
                         onLongClick = onLongPress?.let { handler -> { handler(season) } },
                     )
@@ -811,7 +813,7 @@ private fun SeasonPosterButton(
     Column(
         modifier = Modifier
             .width(sizing.seasonPosterWidth)
-            .tvRing().combinedClickable(
+            .tvRing().shieldPress(onClick,onLongClick).combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick,
             ),
@@ -903,10 +905,14 @@ private fun EpisodeHorizontalRow(
 ) {
     val defaults = rememberEpisodeHorizontalCardMetrics(maxWidthDp)
     val tv = com.nuvio.app.LocalShieldNavigation.current
-    val rowMetrics = remember(defaults, maxWidthDp, tv) {
+    val design=LocalShieldStyle.current
+    val count=listOf(4,5,3)[design[RailOption.EpisodeSize]]
+    val edge=design[RailOption.EpisodeEdge]
+    val rowMetrics = remember(defaults, maxWidthDp, tv, count, edge) {
         if (!tv) defaults else {
-            val width = ((maxWidthDp - 48f) / 4f).coerceIn(192f, 380f).dp
-            defaults.copy(cardWidth = width, cardHeight = width * .62f, itemSpacing = 12.dp,
+            val width = ((maxWidthDp - 12f*count) / count).coerceIn(164f, 420f).dp
+            defaults.copy(cardWidth = width, cardHeight = (width * .61f).coerceAtLeast(122.dp), itemSpacing = 12.dp,
+                cornerRadius = listOf(defaults.cornerRadius,0.dp,12.dp,24.dp)[edge],
                 titleTextSize = 15.sp, titleLineHeight = 18.sp, contentPadding = 10.dp)
         }
     }
@@ -1027,14 +1033,15 @@ private fun EpisodeHorizontalCard(
         modifier = Modifier
             .width(metrics.cardWidth)
             .height(metrics.cardHeight)
-            .tvRing()
+            .tvRing(metrics.cornerRadius.value.toInt())
+            .shieldPress(onClick,onLongPress)
             .clip(cardShape)
-            .ambientLiquidGlass(
+            .then(if(com.nuvio.app.LocalShieldNavigation.current) Modifier.background(Color(0xFF171922)) else Modifier.ambientLiquidGlass(
                 shape = cardShape,
                 tint = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                 fallback = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                 blurRadius = 18.dp,
-            )
+            ))
             .nuvioCardDepth(
                 shape = cardShape,
                 surface = NuvioCardDepthSurface.EpisodeCards,
@@ -1151,7 +1158,7 @@ private fun EpisodeHorizontalCard(
                 )
             }
 
-            if (runtimeLabel != null || hasAnyRating || formattedDate != null) {
+            if (LocalShieldStyle.current[RailOption.EpisodeMeta]==0 && (runtimeLabel != null || hasAnyRating || formattedDate != null)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1581,7 +1588,9 @@ private fun EpisodeListCard(
     val overviewText = remember(video.overview, highlightQuery, matchStyle) {
         video.overview?.let { highlightEpisodeMatches(it, highlightQuery, matchStyle) }
     }
-    val cornerRadius = rememberPosterCardStyleUiState().cornerRadiusDp.dp
+    val design=LocalShieldStyle.current
+    val factor=listOf(1f,.88f,1.15f)[design[RailOption.EpisodeSize]]
+    val cornerRadius = listOf(rememberPosterCardStyleUiState().cornerRadiusDp.dp,0.dp,12.dp,24.dp)[design[RailOption.EpisodeEdge]]
     val cardShape = RoundedCornerShape(cornerRadius)
     val showsRating = episodeRatingsVisibility.showRating(isWatched)
     val tmdbRatingLabel = remember(tmdbRating, showsRating) {
@@ -1595,7 +1604,7 @@ private fun EpisodeListCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(sizing.cardHeight)
+            .height(sizing.cardHeight*factor)
             .clip(cardShape)
             .ambientLiquidGlass(
                 shape = cardShape,
@@ -1608,7 +1617,7 @@ private fun EpisodeListCard(
                 color = Color.White.copy(alpha = 0.1f),
                 shape = cardShape,
             )
-            .tvRing().combinedClickable(
+            .tvRing().shieldPress(onClick,onLongPress).combinedClickable(
                 enabled = onClick != null || onLongPress != null,
                 onClick = { onClick?.invoke() },
                 onLongClick = onLongPress,
@@ -1619,7 +1628,7 @@ private fun EpisodeListCard(
         ) {
             Box(
                 modifier = Modifier
-                    .width(sizing.imageWidth)
+                    .width(sizing.imageWidth*factor)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(topStart = cornerRadius, bottomStart = cornerRadius)),
             ) {
@@ -1720,7 +1729,7 @@ private fun EpisodeListCard(
                     overflow = TextOverflow.Ellipsis,
                 )
 
-                if (formattedDate != null || hasAnyRating) {
+                if (design[RailOption.EpisodeMeta]==0 && (formattedDate != null || hasAnyRating)) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically,

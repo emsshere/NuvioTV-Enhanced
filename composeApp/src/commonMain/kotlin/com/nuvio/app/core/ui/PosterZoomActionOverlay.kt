@@ -154,6 +154,10 @@ fun NuvioPosterZoomActionOverlay(
     modifier: Modifier = Modifier,
 ) {
     val tokens = MaterialTheme.nuvio
+    if(com.nuvio.app.LocalShieldNavigation.current) {
+        com.nuvio.app.ShieldQuickMenu(title,subtitle,imageUrl.takeUnless { blurred },actions,onDismissed)
+        return
+    }
     val previewShape = RoundedCornerShape(PosterZoomFinalCornerRadius)
     val hapticFeedback = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()

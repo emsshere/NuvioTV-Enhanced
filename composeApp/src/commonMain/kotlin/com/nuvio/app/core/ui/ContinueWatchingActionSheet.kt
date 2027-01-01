@@ -54,6 +54,22 @@ fun NuvioContinueWatchingActionSheet(
     onRemove: () -> Unit,
 ) {
     if (item == null) return
+    if(com.nuvio.app.LocalShieldNavigation.current) {
+        val actions=mutableListOf<PosterZoomOverlayAction>()
+        if(showDetailsOption) actions.add(PosterZoomOverlayAction(Icons.Default.Info,
+            stringResource(Res.string.cw_action_go_to_details),onSelected=onOpenDetails))
+        if(showManualPlayOption && onPlayManually!=null) actions.add(PosterZoomOverlayAction(Icons.Default.PlayArrow,
+            stringResource(Res.string.play_manually),onSelected=onPlayManually))
+        if(!item.isNextUp && onStartFromBeginning!=null) actions.add(PosterZoomOverlayAction(Icons.Default.Replay,
+            stringResource(Res.string.cw_action_start_from_beginning),onSelected=onStartFromBeginning))
+        if(onMarkWatched!=null) actions.add(PosterZoomOverlayAction(Icons.Default.CheckCircle,
+            stringResource(Res.string.hero_mark_watched),onSelected=onMarkWatched))
+        actions.add(PosterZoomOverlayAction(Icons.Default.DeleteOutline,stringResource(Res.string.cw_action_remove),
+            isDestructive=true,onSelected=onRemove))
+        com.nuvio.app.ShieldQuickMenu(item.title,localizedContinueWatchingSubtitle(item),
+            cloudLibraryDisplayArtworkUrl(item.poster ?: item.imageUrl),actions,onDismiss)
+        return
+    }
     val tokens = MaterialTheme.nuvio
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val coroutineScope = rememberCoroutineScope()

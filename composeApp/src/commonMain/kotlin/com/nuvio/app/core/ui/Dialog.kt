@@ -3,6 +3,7 @@ package com.nuvio.app.core.ui
 import com.nuvio.app.RailOption
 import com.nuvio.app.LocalShieldStyle
 
+import com.nuvio.app.shieldMenuKeys
 import com.nuvio.app.tvControl
 import com.nuvio.app.tvPanel
 import com.nuvio.app.tvPassive
@@ -60,13 +61,14 @@ fun DialogSurface(
     modifier: Modifier = Modifier,
     title: String? = null,
     message: String? = null,
-    properties: DialogProperties = DialogProperties(usePlatformDefaultWidth = com.nuvio.app.LocalShieldSettings.current == null),
+    properties: DialogProperties = DialogProperties(usePlatformDefaultWidth = !com.nuvio.app.LocalShieldNavigation.current && com.nuvio.app.LocalShieldSettings.current == null),
     scrollContent: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
     val design = LocalShieldStyle.current
     val settings = com.nuvio.app.LocalShieldSettings.current != null
+    val styled= settings || com.nuvio.app.LocalShieldNavigation.current
     BasicAlertDialog(onDismissRequest = onDismissRequest, properties = properties) {
         RefreshPopupWindowSize()
         // Popup rows have their own focus history and cannot jump to the underlying rail.
@@ -74,17 +76,17 @@ fun DialogSurface(
             if (settings) com.nuvio.app.ShieldSettingsTargets() else null
         }
         androidx.compose.runtime.CompositionLocalProvider(com.nuvio.app.LocalShieldSettings provides modalGroup) {
-            val popupShape = if(!settings || design[RailOption.Popup]==0) tokens.shapes.dialog else
+            val popupShape = if(!styled || design[RailOption.Popup]==0) tokens.shapes.dialog else
                 androidx.compose.foundation.shape.RoundedCornerShape(listOf(0,0,14,30)[design[RailOption.Popup]].dp)
             Surface(
                 modifier = modifier
-                    .then(if (settings) Modifier.padding(vertical = 16.dp).widthIn(max = listOf(556,480,680)[design[RailOption.PopupWidth]].dp).fillMaxWidth()
+                    .then(if (styled) Modifier.padding(vertical = 16.dp).widthIn(max = listOf(556,480,680)[design[RailOption.PopupWidth]].dp).fillMaxWidth()
                         else Modifier.fillMaxWidth().widthIn(max = tokens.components.dialogMaxWidth))
                     .appGlassBackdrop(popupShape),
                 shape = popupShape,
                 color = tokens.colors.surfaceDialog,
                 contentColor = tokens.colors.textPrimary,
-                border = if (settings) {
+                border = if (styled) {
                     when(design[RailOption.PopupBorder]) {
                         1 -> BorderStroke(tokens.borders.thin, SurfaceEdge)
                         2 -> BorderStroke(2.dp,tokens.colors.accent)
@@ -97,7 +99,7 @@ fun DialogSurface(
             ) {
                 Column(
                     modifier = Modifier
-                        .tvPanel().then(if (scrollContent) Modifier.tvPassive().verticalScroll(rememberScrollState()) else Modifier)
+                        .shieldMenuKeys().tvPanel().then(if (scrollContent) Modifier.tvPassive().verticalScroll(rememberScrollState()) else Modifier)
                         .padding(tokens.spacing.dialogPadding),
                     verticalArrangement = Arrangement.spacedBy(tokens.spacing.listGap),
                 ) {

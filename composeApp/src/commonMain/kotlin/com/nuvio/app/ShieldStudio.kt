@@ -46,10 +46,10 @@ import com.nuvio.app.features.profiles.ProfileRepository
 import org.jetbrains.compose.resources.stringResource
 
 internal val LocalStudio = staticCompositionLocalOf<(Int) -> Unit> { {} }
-private val panels=listOf("Navigation","Items & order","Home & layout","Dialogs & popups","Player","Timeline","Skip & Next Up","Favorites","Backup & restore","Player buttons","Subtitles","Recent changes","Appearance","Cards & posters","Continue Watching","Search","Library","Details","Sources","Pause screen","Animations","My designs","Button styles")
+private val panels=listOf("Navigation","Items & order","Home & layout","Dialogs & popups","Player","Timeline","Skip & Next Up","Favorites","Backup & restore","Player buttons","Subtitles","Recent changes","Appearance","Cards & posters","Continue Watching","Search","Library","Details","Sources","Pause screen","Animations","My designs","Button styles","Quick menus","Episodes")
 private val studioGroups=listOf("Appearance","Navigation","Home","Browsing","Player","Overlays","My designs")
 private val studioSections=listOf(
-    listOf(12,3,20), listOf(0,1), listOf(2,13,14), listOf(15,16,17,18),
+    listOf(12,3,23,20), listOf(0,1), listOf(2,13,14), listOf(15,16,17,24,18),
     listOf(4,9,22,5,10), listOf(19,6), listOf(21,7,11,8)
 )
 private fun tabName(index:Int)=when(index) {
@@ -67,6 +67,9 @@ private val states = listOf("Playing","Paused","Seeking","Buffering","Next episo
 private val quiet = Color(0xFFB4B8C6)
 private val surface = Color(0xFF101017)
 private fun RailOption.panel() = when {
+    ordinal>=RailOption.EpisodeFlow.ordinal -> 24
+    ordinal>=RailOption.DetailHeight.ordinal -> 17
+    ordinal>=RailOption.MenuPosition.ordinal -> 23
     ordinal>=RailOption.Action0.ordinal -> 22
     this==RailOption.Fade -> 20
     this==RailOption.PosterText || this==RailOption.PosterZoom -> 13
@@ -150,6 +153,7 @@ internal fun StudioInspector(group:ShieldSettingsTargets,page:SettingsPage,categ
     val player=page.name.startsWith("Playback") || title.contains("player",true)
     val service=category==SettingsCategory.Services || title.contains("Discord",true)
     val panel=when {
+        page==SettingsPage.MetaScreen -> 17
         page==SettingsPage.PlaybackSubtitles -> 10
         page==SettingsPage.PlaybackInterface -> 9
         player -> 4
@@ -227,7 +231,7 @@ private fun Scene(style:ShieldStyle,panel:Int,state:Int,sample:Int) {
                         style=androidx.compose.ui.text.TextStyle(shadow=if(sub.outlineEnabled)
                             androidx.compose.ui.graphics.Shadow(color=sub.outlineColor,blurRadius=sub.outlineWidth.toFloat()) else null))
                 } else if(panel.playerPanel() || panel==9) {
-                    val demoActions=if(panel==22) RailOption.entries.drop(RailOption.Action0.ordinal).map { when(it) {
+                    val demoActions=if(panel==22) RailOption.entries.slice(RailOption.Action0.ordinal..RailOption.Action22.ordinal).map { when(it) {
                         RailOption.Action0 -> "Play"
                         RailOption.Action1 -> "−10s"
                         RailOption.Action2 -> "+10s"
@@ -264,6 +268,10 @@ private fun Scene(style:ShieldStyle,panel:Int,state:Int,sample:Int) {
                         val next=if(state==4) NextEpisodeInfo("demo",1,3,"Northern lights",art,"The crew follows the signal into the valley.",null,true,false,null) else null
                         PromptFace(style,next,states[state],count,true,0,false)
                     }
+                } else if(panel==23) {
+                    QuickMenuExample(style,art,sample)
+                } else if(panel==17 || panel==24) {
+                    TitleExample(style,panel==24,art,sample)
                 } else if(panel in 13..18 || panel==20) {
                     BrowseExample(style,panel,art)
                 } else {
@@ -313,7 +321,7 @@ private fun Scene(style:ShieldStyle,panel:Int,state:Int,sample:Int) {
 @Composable
 internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Unit) {
     val profile by ProfileRepository.state.collectAsState()
-    LaunchedEffect(Unit) { PlayerSettingsRepository.ensureLoaded(); PosterCardStyleRepository.ensureLoaded(); Theme.ensureLoaded(); Cards.ensureLoaded(); Progress.ensureLoaded(); Home.ensureLoaded() }
+    LaunchedEffect(Unit) { PlayerSettingsRepository.ensureLoaded(); PosterCardStyleRepository.ensureLoaded(); Theme.ensureLoaded(); Cards.ensureLoaded(); Progress.ensureLoaded() }
     val saved=LocalShieldStyle.current
     val update=LocalUpdateShieldStyle.current
     val files=LocalStudioFiles.current
@@ -458,7 +466,9 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
                     }
                 } else {
                     val options=remember(section,simple,recent,draft.stars) { RailOption.entries.filter { option ->
-                        if(section==11) option.ordinal in recent else if(section==7) option.ordinal in draft.stars else option.panel()==section &&
+                        if(section==11) option.ordinal in recent else if(section==7) option.ordinal in draft.stars
+                        else if(section==23 && option in listOf(RailOption.Popup,RailOption.PopupWidth,RailOption.PopupBorder)) true
+                        else option.panel()==section &&
                             (!simple || section>=12 || option in listOf(RailOption.Edge,RailOption.Labels,RailOption.Dock,RailOption.Tint,
                                 RailOption.Icons,RailOption.Avatar,RailOption.HeroText,RailOption.PosterText,RailOption.Popup,
                                 RailOption.Player,RailOption.PlayerTint,RailOption.Title,RailOption.Ink,RailOption.Bar,
@@ -513,6 +523,8 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
                                 StudioLinks(section,dirty,openPage)
                             }
                         }
+                        if(section==23) item { Text("Hold OK on a poster or Continue Watching card. Corners, width and border also apply to dialogs.",color=quiet,fontSize=13.sp,lineHeight=17.sp) }
+                        if(section==24) item { Text("Use the saved layout to follow the Details settings. Press the magnifier to search.",color=quiet,fontSize=13.sp,lineHeight=17.sp) }
                         if(section==6) item { Text("Player setting inherits your existing rules. Skip prompts require chapter or provider timestamps.",color=quiet,fontSize=13.sp) }
                         if(section in 4..7 || section==11 || section==19 || section==22) item {
                             Line("Applies to",media[draft.lane],modifier=Modifier.fillMaxWidth()) {
@@ -572,8 +584,8 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
                             Line("Apply",active=true,modifier=Modifier.weight(.86f)) { applyDraft() }
                         }
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                            Line(if(visible.playerPanel()) states[mode] else if(sample<0) "Collapsed" else "Cycle focus",modifier=Modifier.weight(1.55f)) {
-                                if(visible.playerPanel()) mode=(mode+1)%states.size else if(visible==9) sample++ else sample=if(sample>=4) -1 else sample+1
+                            Line(if(visible.playerPanel()) states[mode] else if(visible==23 || visible==24 || visible==17) "Cycle focus" else if(sample<0) "Collapsed" else "Cycle focus",modifier=Modifier.weight(1.55f)) {
+                                if(visible.playerPanel()) mode=(mode+1)%states.size else if(visible==9) sample++ else if(visible==23 || visible==24 || visible==17) sample=(sample+1)%5 else sample=if(sample>=4) -1 else sample+1
                             }
                             Line("Undo",modifier=Modifier.weight(1f)) { if(undo.isNotEmpty()) { redo.add(draft); draft=undo.removeAt(undo.lastIndex); compare=false } }
                             Line("Redo",modifier=Modifier.weight(1f)) { if(redo.isNotEmpty()) { undo.add(draft); draft=redo.removeAt(redo.lastIndex); compare=false } }
@@ -761,11 +773,6 @@ private fun BrowseExample(style:ShieldStyle,panel:Int,art:String?) {
     Column(Modifier.fillMaxSize().background(Color(0xB3070A13)).padding(44.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
         Text(panels[panel],color=Color.White,fontWeight=FontWeight.Bold,fontSize=34.sp)
         when(panel) {
-            17 -> {
-                Text("Afterlight",color=Color.White,fontSize=46.sp)
-                if(style[RailOption.DetailScores]==0) Text("★ 8.6    •    2026",color=accent,fontSize=26.sp)
-                if(style[RailOption.DetailCredits]==0) Text("Director   Alex Finch     •     Writer   Sam Lee",color=Color.White,fontSize=22.sp)
-            }
             18 -> repeat(3) { i ->
                 Text(listOf("4K  ·  HDR10   •   Dolby Atmos","1080p  ·  English   •   5.1","720p  ·  English   •   Stereo")[i],
                     Modifier.fillMaxWidth().background(if(i==0) accent.copy(alpha=.45f) else surface,

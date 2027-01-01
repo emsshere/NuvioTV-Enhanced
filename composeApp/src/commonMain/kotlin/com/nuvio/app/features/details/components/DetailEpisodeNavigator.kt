@@ -24,6 +24,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -44,6 +45,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material.icons.filled.SkipNext
+import com.nuvio.app.tvRing
+import com.nuvio.app.RailOption
+import com.nuvio.app.LocalShieldStyle
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -200,6 +206,10 @@ internal fun EpisodeNavigatorBar(
     onSubmitNumber: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if(com.nuvio.app.LocalShieldNavigation.current) {
+        ShieldEpisodeTools(state,shownCount,totalCount,onSubmitNumber,modifier)
+        return
+    }
     val tokens = MaterialTheme.nuvio
     val fieldShape = RoundedCornerShape(14.dp)
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -285,6 +295,66 @@ internal fun EpisodeNavigatorBar(
 }
 
 @Composable
+internal fun ShieldEpisodeTools(state:EpisodeNavigatorState,shown:Int,total:Int,
+    submitNumber:(Int)->Unit,modifier:Modifier,preview:Boolean=false) {
+    val style=LocalShieldStyle.current
+    val accent=MaterialTheme.colorScheme.primary
+    val text=style[RailOption.EpisodeToolLabels]==1
+    val leading=style[RailOption.EpisodeTools]==1
+    var searching by remember(state) { mutableStateOf(false) }
+    val prompt=stringResource(Res.string.episode_navigator_search_hint)
+    val go=stringResource(Res.string.episode_navigator_go_to)
+    val sort=stringResource(Res.string.episode_navigator_sort)
+    val clear=stringResource(Res.string.episode_navigator_clear_search)
+    @Composable fun tool(label:String,icon:androidx.compose.ui.graphics.vector.ImageVector,
+        withText:Boolean=false,active:Boolean=false,run:()->Unit) {
+        val shape=RoundedCornerShape(12.dp)
+        Box(Modifier.height(40.dp).clip(shape).background(if(active) accent.copy(alpha=.28f) else Color.White.copy(alpha=.10f))
+            .then(if(preview) Modifier else Modifier.tvRing(12).clickable(onClick=run)).padding(horizontal=12.dp),contentAlignment=Alignment.Center) {
+            if(withText) Text(label,color=Color.White,style=MaterialTheme.typography.labelLarge)
+            else Icon(icon,label,Modifier.size(21.dp),tint=Color.White)
+        }
+    }
+    Row(modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
+        if(leading) tool(prompt,Icons.Default.Search,active=state.query.isNotEmpty()) { searching=true }
+        Column(Modifier.weight(1f)) {
+            Text(if(state.query.isBlank()) stringResource(Res.string.settings_meta_episodes) else state.query,
+                style=MaterialTheme.typography.titleMedium,color=Color.White,fontWeight=FontWeight.Bold,
+                maxLines=1,overflow=TextOverflow.Ellipsis)
+            if(style[RailOption.EpisodeCount]==0) Text(stringResource(Res.string.episode_navigator_count,shown,total),
+                style=MaterialTheme.typography.labelMedium,color=Color.White.copy(alpha=.75f),maxLines=1)
+        }
+        if(state.query.isNotEmpty()) tool(clear,Icons.Default.Close) { state.query="" }
+        if(!leading) tool(prompt,Icons.Default.Search,active=state.query.isNotEmpty()) { searching=true }
+        tool(go,Icons.Default.SkipNext,text) { state.goToSheetVisible=true }
+        tool(if(text) stringResource(state.sort.labelRes()) else sort+" · "+stringResource(state.sort.labelRes()),Icons.Default.Sort,text,state.sort!=EpisodeSortOrder.FirstToLast) {
+            state.sortSheetVisible=true
+        }
+    }
+    if(searching) {
+        var input by remember { mutableStateOf(state.query) }
+        fun applySearch() {
+            val value=input.trim()
+            val number=value.toIntOrNull()
+            state.query=value
+            searching=false
+            if(number!=null) submitNumber(number)
+        }
+        com.nuvio.app.core.ui.DialogSurface(onDismissRequest={ searching=false },title=prompt) {
+            androidx.compose.material3.OutlinedTextField(
+                value=input,onValueChange={ input=it },singleLine=true,modifier=Modifier.fillMaxWidth().tvRing(),
+                keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),
+                keyboardActions=KeyboardActions(onSearch={ applySearch() }))
+            Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                EpisodeNavigatorChip("Search") { applySearch() }
+                EpisodeNavigatorChip(clear) { state.query=""; searching=false }
+                EpisodeNavigatorChip("Cancel") { searching=false }
+            }
+        }
+    }
+}
+
+@Composable
 private fun EpisodeNavigatorChip(text: String, onClick: () -> Unit) {
     val tokens = MaterialTheme.nuvio
     val shape = RoundedCornerShape(14.dp)
@@ -293,7 +363,7 @@ private fun EpisodeNavigatorChip(text: String, onClick: () -> Unit) {
             .heightIn(min = 44.dp)
             .clip(shape)
             .border(1.dp, tokens.colors.borderDefault, shape)
-            .clickable(onClick = onClick)
+            .tvRing().clickable(onClick = onClick)
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -331,6 +401,19 @@ internal fun Modifier.episodeJumpHighlight(active: Boolean): Modifier {
     if (!active) return this
     val accent = MaterialTheme.nuvio.colors.accent
     return this.border(2.dp, accent, RoundedCornerShape(16.dp))
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EpisodeToolsWindow(
+    onDismissRequest:()->Unit,
+    sheetState:androidx.compose.material3.SheetState,
+    scrollContent:Boolean,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if(com.nuvio.app.LocalShieldNavigation.current) {
+        com.nuvio.app.core.ui.DialogSurface(onDismissRequest=onDismissRequest,scrollContent=scrollContent,content=content)
+    } else NuvioModalBottomSheet(onDismissRequest=onDismissRequest,sheetState=sheetState,scrollContent=false,content=content)
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -372,7 +455,7 @@ internal fun EpisodeGoToSheet(
         }
     }
 
-    NuvioModalBottomSheet(scrollContent = false, onDismissRequest = { close() }, sheetState = sheetState) {
+    EpisodeToolsWindow(scrollContent = false, onDismissRequest = { close() }, sheetState = sheetState) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -416,7 +499,7 @@ internal fun EpisodeGoToSheet(
                         cursorBrush = SolidColor(tokens.colors.accent),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
                         keyboardActions = KeyboardActions(onGo = { submit() }),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().tvRing(),
                     )
                 }
                 Box(
@@ -424,7 +507,7 @@ internal fun EpisodeGoToSheet(
                         .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(tokens.colors.accent)
-                        .clickable { submit() }
+                        .tvRing().clickable { submit() }
                         .padding(horizontal = 20.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -463,7 +546,7 @@ internal fun EpisodeGoToSheet(
                                 color = if (upNext) tokens.colors.accent else tokens.colors.borderDefault,
                                 shape = shape,
                             )
-                            .clickable { close { onPick(episode) } }
+                            .tvRing(12).clickable { close { onPick(episode) } }
                             .drawBehind {
                                 if (watched) {
                                     val y = size.height - 8.dp.toPx()
@@ -500,8 +583,8 @@ internal fun EpisodeSortSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val tokens = MaterialTheme.nuvio
-    NuvioModalBottomSheet(
-        scrollContent = false,
+    EpisodeToolsWindow(
+        scrollContent = true,
         onDismissRequest = {
             scope.launch { dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss) }
         },

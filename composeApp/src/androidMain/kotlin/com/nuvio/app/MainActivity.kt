@@ -6,6 +6,7 @@ import com.nuvio.app.features.audiosync.AudioSyncFallback
 import com.nuvio.app.features.autosync.AutoSyncPreferencesAndroid
 import android.os.Bundle
 import androidx.activity.compose.setContent
+import androidx.compose.ui.input.key.*
 
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
@@ -415,6 +416,9 @@ open class MainActivity : AppCompatActivity() {
                         LocalStudioFiles provides studioFiles,
                         LocalCinemaClock provides { delta:Long ->
                             android.text.format.DateFormat.getTimeFormat(this@MainActivity).format(java.util.Date(System.currentTimeMillis()+delta))
+                        },
+                        LocalShieldKeyRepeat provides { event: androidx.compose.ui.input.key.KeyEvent ->
+                            event.nativeKeyEvent.repeatCount > 0
                         },
                         LocalShieldHold provides { key: androidx.compose.ui.input.key.Key ->
                             heldMenuKey = when (key) {

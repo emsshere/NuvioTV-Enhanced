@@ -1,0 +1,48 @@
+package com.nuvio.app
+
+import androidx.compose.ui.input.key.Key
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class ShieldQuickMenuTest {
+    @Test
+    fun openingHoldCannotSelectFirstRow() {
+        for(key in listOf(Key.DirectionCenter,Key.Enter,Key.NumPadEnter)) {
+            val gate=ShieldSelectGate()
+            repeat(8) { assertTrue(gate.consume(key,true,true)) }
+            assertTrue(gate.consume(key,false,false))
+            assertFalse(gate.consume(Key.DirectionDown,true,false))
+            assertFalse(gate.consume(key,true,false))
+            assertTrue(gate.consume(key,true,true))
+            assertFalse(gate.consume(key,false,false))
+            assertTrue(gate.consume(key,false,false))
+        }
+    }
+
+    @Test
+    fun releaseWithoutPressAndAnotherRemoteKeyAreIgnored() {
+        val gate=ShieldSelectGate()
+        assertTrue(gate.consume(Key.DirectionCenter,false,false))
+        assertFalse(gate.consume(Key.Enter,true,false))
+        assertTrue(gate.consume(Key.NumPadEnter,false,false))
+        assertTrue(gate.consume(Key.Enter,false,false))
+    }
+
+    @Test
+    fun oldPlayerDesignsAndQuickMenuPreferencesRoundTrip() {
+        assertEquals(139,RailOption.Action22.ordinal)
+        val old=ShieldStyle.parse("v2|139:3,2139:2|139|")
+        assertEquals(3,old[RailOption.Action22])
+        val updated=old.copy(lane=2).set(RailOption.MenuTone,2)
+            .set(RailOption.EpisodeFlow,1).set(RailOption.DetailPlot,3)
+        val restored=ShieldStyle.parse(updated.encode())
+        assertEquals(2,restored[RailOption.MenuTone])
+        assertEquals(1,restored[RailOption.EpisodeFlow])
+        assertEquals(3,restored[RailOption.DetailPlot])
+        assertEquals(2,restored.copy(lane=2)[RailOption.Action22])
+        assertEquals(3,restored[RailOption.Action22])
+        assertEquals(setOf(139),restored.stars)
+    }
+}

@@ -1,5 +1,7 @@
 package com.nuvio.app.features.details
 
+import com.nuvio.app.LocalShieldStyle
+import com.nuvio.app.RailOption
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.tracking.providerId
 import androidx.compose.animation.AnimatedVisibilityScope
@@ -1149,7 +1151,8 @@ fun MetaDetailsScreen(
                     val useTabletLayout = shieldLayout || minOf(maxWidth, maxHeight) >= 600.dp
                     val screenHeight = maxHeight
                     val isTablet = useTabletLayout || maxWidth >= 720.dp
-                    val tabletViewportHeight = if (shieldLayout) maxHeight * .63f else maxHeight
+                    val design=LocalShieldStyle.current
+                    val tabletViewportHeight = if (shieldLayout) maxHeight * listOf(.49f,.63f,.78f)[design[RailOption.DetailHeight]] else maxHeight
                     val isTabletLandscape = maxWidth > maxHeight
                     val contentHorizontalPadding = if (isTablet) 32.dp else 18.dp
                     val contentMaxWidth = detailTabletContentMaxWidth(maxWidth, isTablet)
@@ -1340,8 +1343,14 @@ fun MetaDetailsScreen(
                                     configuredMetaSectionItems(
                                         settings = if (useTabletLayout) {
                                             metaScreenSettingsUiState.copy(
+                                                episodeCardStyle = when {
+                                                    !shieldLayout -> metaScreenSettingsUiState.episodeCardStyle
+                                                    design[RailOption.EpisodeFlow]==0 -> MetaEpisodeCardStyle.Horizontal
+                                                    design[RailOption.EpisodeFlow]==1 -> MetaEpisodeCardStyle.List
+                                                    else -> metaScreenSettingsUiState.episodeCardStyle
+                                                },
                                                 items = metaScreenSettingsUiState.items.filterNot { it.key in tabletHeroSectionKeys }.let { sections ->
-                                                    if (!shieldLayout) sections else sections.sortedBy {
+                                                    if (!shieldLayout || design[RailOption.DetailLead]!=0) sections else sections.sortedBy {
                                                         if (it.key == MetaScreenSectionKey.EPISODES) 0 else 1
                                                     }
                                                 },

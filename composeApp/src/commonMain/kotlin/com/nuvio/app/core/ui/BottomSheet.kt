@@ -1,5 +1,6 @@
 package com.nuvio.app.core.ui
 
+import com.nuvio.app.shieldMenuKeys
 import com.nuvio.app.tvControl
 import com.nuvio.app.tvPanel
 import com.nuvio.app.tvPassive
@@ -169,7 +170,7 @@ fun NuvioModalBottomSheet(
                 Column(
                     modifier = modifier
                         .padding(NuvioTokens.Space.s10)
-                        .tvPanel().appGlassBackdrop(SheetShape)
+                        .shieldMenuKeys().tvPanel().appGlassBackdrop(SheetShape)
                         .clip(SheetShape)
                         .nuvioSheetSurface(
                             backdrop = sheetBackdrop?.backdrop,

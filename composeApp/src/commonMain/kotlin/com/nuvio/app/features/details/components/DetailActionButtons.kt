@@ -1,5 +1,7 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.LocalShieldStyle
+import com.nuvio.app.RailOption
 import com.nuvio.app.tvDetailButton
 import com.nuvio.app.shieldPress
 import com.nuvio.app.tvScrollContainer
@@ -517,15 +519,18 @@ fun TabletDetailHeroActions(
     val resolvedPlayLabel = if (playEnabled) playLabel else stringResource(Res.string.playback_unavailable)
 
     if (com.nuvio.app.LocalShieldNavigation.current) {
-        Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp),
+        val design=LocalShieldStyle.current
+        val actionSize=listOf(46,39,53)[design[RailOption.DetailActions]]
+        val radius=listOf(14,32,3)[design[RailOption.DetailShape]]
+        Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            PlayButton(resolvedPlayLabel, playEnabled, playPainter, RoundedCornerShape(14.dp),
-                52.dp, true, onPlayClick, onPlayLongClick, Modifier.width(224.dp))
-            DetailIconActionRow(actions = actionSet.icons, preferredSize = 48.dp, preferredSpacing = 12.dp,
+            PlayButton(resolvedPlayLabel, playEnabled, playPainter, RoundedCornerShape(radius.dp),
+                (actionSize+4).dp, true, onPlayClick, onPlayLongClick, Modifier.width((actionSize*2+128).dp))
+            DetailIconActionRow(actions = actionSet.icons, preferredSize = actionSize.dp, preferredSpacing = 10.dp,
                 modifier = Modifier.weight(1f), horizontalAlignment = Alignment.Start)
             if (onRateClick != null) UserRatingStars(rating = userRating, onClick = onRateClick, starSize = TabletRatingStarSize)
         }
-        Text(com.nuvio.app.LocalShieldDetails.current?.caption.orEmpty(), color = Color.White,
+        if(design[RailOption.DetailHint]==0) Text(com.nuvio.app.LocalShieldDetails.current?.caption.orEmpty(), color = Color.White,
             style = MaterialTheme.typography.labelLarge, maxLines = 1, modifier = Modifier.height(20.dp))
     } else if (landscape) {
         Row(

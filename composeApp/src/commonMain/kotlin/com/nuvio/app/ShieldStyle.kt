@@ -145,8 +145,35 @@ internal enum class RailOption(val title: String, vararg val values: String) {
     Action20("Submit intro","Default","Compact","Large","Glass","Circle","With label"),
     Action21("More","Default","Compact","Large","Glass","Circle","With label"),
     Action22("Exit","Default","Compact","Large","Glass","Circle","With label"),
+    MenuPosition("Position","Center","Left","Right"),
+    MenuTone("Surface","Midnight","OLED black","Glass","Theme"),
+    MenuArt("Cover art","Show","Hide"),
+    MenuCaption("Subtitle","Show","Hide"),
+    MenuIcons("Action icons","Show","Hide"),
+    MenuDensity("Row spacing","Balanced","Compact","Roomy"),
+    MenuFocus("Selection","Outline","Filled","Underline"),
+    MenuTitle("Title size","Standard","Small","Large"),
+    MenuShade("Dim background","Medium","Light","Dark"),
+    MenuDelay("Hold duration","1.05 seconds","0.7 seconds","1.4 seconds"),
+    DetailHeight("Header height","Compact","Standard","Cinematic"),
+    DetailWidth("Text width","Balanced","Narrow","Wide"),
+    DetailTitle("Title","Logo if available","Text"),
+    DetailFacts("Year, genre and runtime","Show","Hide"),
+    DetailPlot("Description","Two lines","One line","Three lines","Hidden"),
+    DetailActions("Action size","Standard","Compact","Large"),
+    DetailShape("Play button shape","Rounded","Pill","Square"),
+    DetailHint("Action caption","Show","Hide"),
+    DetailLead("Section order","Episodes first","Saved order"),
+    EpisodeFlow("Episode layout","Horizontal","Vertical list","Use layout setting"),
+    SeasonMode("Season selector","Compact labels","Posters","Use saved view"),
+    EpisodeSize("Card size","Standard","Small","Large"),
+    EpisodeEdge("Card corners","Theme","Square","Soft","Round"),
+    EpisodeMeta("Card metadata","Show","Hide"),
+    EpisodeTools("Search position","Right","Left"),
+    EpisodeToolLabels("Go to and sort","Icons","Text"),
+    EpisodeCount("Episode count","Show","Hide"),
     ;
-    val player get() = (ordinal in Player.ordinal..PauseBar.ordinal && this!=SkipShape) || ordinal>=Action0.ordinal
+    val player get() = (ordinal in Player.ordinal..PauseBar.ordinal && this!=SkipShape) || ordinal in Action0.ordinal..Action22.ordinal
 }
 
 internal data class ShieldStyle(
@@ -250,7 +277,7 @@ internal fun ShieldStyle.skipOption(type:String) = when(com.nuvio.app.features.p
     else -> null
 }
 
-private val actionOptions by lazy { RailOption.entries.drop(RailOption.Action0.ordinal).associateBy { it.title } }
+private val actionOptions by lazy { RailOption.entries.slice(RailOption.Action0.ordinal..RailOption.Action22.ordinal).associateBy { it.title } }
 internal fun ShieldStyle.buttonVariant(action:String):Int {
     val name=when {
         action=="Play" || action=="Pause" -> "Play / Pause"
