@@ -612,10 +612,6 @@ internal fun PlayerScreenRuntime.ShieldTransportBar(remote: ShieldTransport, can
             )).padding(start = 36.dp, end = 36.dp, top = 40.dp, bottom = 26.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (remote.timeline && playerSettingsUiState.seekPreviewEnabled && !isLiveTvPlayback &&
-                activeTorrentInfoHash == null && duration > 0) {
-                ShieldSeekFrame(position, duration, Modifier.align(Alignment.CenterHorizontally))
-            }
             if (playerSettingsUiState.showPlayerTitleLogo && !isLiveTvPlayback && !logo.isNullOrBlank()) {
                 com.nuvio.app.ShieldTitle(title, logo)
             } else Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp,
@@ -679,10 +675,10 @@ internal fun PlayerScreenRuntime.ShieldTransportBar(remote: ShieldTransport, can
         compact=info && ready,
         frame = {
             if((remote.timeline || remote.quick!=null) && !isLiveTvPlayback && duration>0)
-                SeekBubble(style,position,duration) {
-                    if(playerSettingsUiState.seekPreviewEnabled && activeTorrentInfoHash==null)
-                        ShieldSeekFrame(position,duration,Modifier.fillMaxSize())
-                }
+                if(playerSettingsUiState.seekPreviewEnabled && activeTorrentInfoHash==null &&
+                    style[RailOption.ThumbSize]!=3 && style[RailOption.Seek]==0)
+                    ShieldSeekFrame(style,position,duration)
+                else SeekBubble(style,position,duration,false) {}
         },
         endTime = {
             PlayerEndTimeLabel(positionMs=position,durationMs=duration,playbackSpeed=snapshot.playbackSpeed,
@@ -774,42 +770,58 @@ internal fun TransportFace(
 // Open the decoder only while the timeline owns focus. Fast repeats coalesce
 // into the latest target, and leaving the timeline disposes the controller.
 @Composable
-private fun PlayerScreenRuntime.ShieldSeekFrame(position: Long, duration: Long, modifier: Modifier) {
+private fun PlayerScreenRuntime.ShieldSeekFrame(style:ShieldStyle,position: Long, duration: Long) {
     val controller = com.nuvio.app.features.player.seekpreview.rememberSeekPreviewController(
         url = activePlaybackSourceUrl,
         headers = activeSourceHeaders,
-    ) ?: return
+    )
+    if(controller==null) {
+        SeekBubble(style,position,duration,false) {}
+        return
+    }
     val target = position.coerceAtLeast(0L) / 1000L
     LaunchedEffect(controller, target, duration) {
         kotlinx.coroutines.delay(90)
         controller.request(target * 1000L, duration)
     }
-    val frame = controller.frame?.takeIf { kotlin.math.abs(it.positionMs-position)<=5000L } ?: return
-    androidx.compose.foundation.Image(
-        bitmap = frame.bitmap,
-        contentDescription = null,
-        modifier = modifier,
-        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-    )
+    val frame = controller.frame?.takeIf { kotlin.math.abs(it.positionMs-position)<=5000L }
+    SeekBubble(style,position,duration,frame!=null) {
+        if(frame!=null) androidx.compose.foundation.Image(
+            bitmap=frame.bitmap,contentDescription=null,modifier=Modifier.fillMaxSize(),
+            contentScale=style.seekScale()
+        )
+    }
 }
 
+internal fun ShieldStyle.seekScale()=if(this[RailOption.ThumbFit]==0) androidx.compose.ui.layout.ContentScale.Crop
+    else androidx.compose.ui.layout.ContentScale.Fit
+
 @Composable
-internal fun SeekBubble(style:ShieldStyle,position:Long,duration:Long,image:@Composable ()->Unit) {
+internal fun SeekBubble(style:ShieldStyle,position:Long,duration:Long,available:Boolean=true,image:@Composable ()->Unit) {
     val fraction=when(style[RailOption.ThumbPlace]) {
         1 -> .5f
         2 -> 0f
         3 -> 1f
         else -> (position.toFloat()/duration.coerceAtLeast(1L)).coerceIn(0f,1f)
     }
-    val width=listOf(154,116,194,88)[style[RailOption.ThumbSize]].dp
+    val show=available && style[RailOption.ThumbSize]!=3 && style[RailOption.Seek]==0
+    val width=if(show) listOf(154,116,194)[style[RailOption.ThumbSize]].dp else 88.dp
+    val ratio=listOf(16f/9f,4f/3f,1f,2f)[style[RailOption.ThumbRatio]]
     val shape=RoundedCornerShape(listOf(9,0,20)[style[RailOption.ThumbCorner]].dp)
-    val color=listOf(style.tint(RailOption.PlayerTint,MaterialTheme.colorScheme.primary),Color.White,Color.Transparent)[style[RailOption.ThumbBorder]]
+    val color=style.paint(RailOption.ThumbEdge,if(style[RailOption.ThumbBorder]==1) Color.White else style.tint(RailOption.PlayerTint,MaterialTheme.colorScheme.primary))
+    val fill=style.paint(RailOption.ThumbFill,Color.Black)
+    val ink=style.paint(RailOption.ThumbInk,Color.White)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val x=((maxWidth-width)*fraction).coerceAtLeast(0.dp)
-        Column(Modifier.offset(x=x).width(width).clip(shape).background(Color.Black).border(1.dp,color,shape),
+        Column(Modifier.offset(x=x).width(width).clip(shape).background(fill)
+            .then(if(style[RailOption.ThumbBorder]==2) Modifier else Modifier.border(style.steps(RailOption.ThumbLine).dp,color,shape)),
             horizontalAlignment=Alignment.CenterHorizontally) {
-            if(style[RailOption.ThumbSize]!=3 && style[RailOption.Seek]==0) Box(Modifier.fillMaxWidth().heightIn(max=width*9f/16f)) { image() }
-            Text(tvTime(position),Modifier.padding(4.dp),color=Color.White,fontSize=14.sp)
+            if(show) Box(Modifier.fillMaxWidth().aspectRatio(ratio).clip(androidx.compose.ui.graphics.RectangleShape)) {
+                image()
+                if(style[RailOption.ThumbTime]==1) Text(tvTime(position),Modifier.align(Alignment.BottomCenter)
+                    .padding(5.dp).background(fill,RoundedCornerShape(6.dp)).padding(horizontal=6.dp,vertical=2.dp),color=ink,fontSize=14.sp)
+            }
+            if(!show || style[RailOption.ThumbTime]==0) Text(tvTime(position),Modifier.padding(4.dp),color=ink,fontSize=14.sp)
         }
     }
 }

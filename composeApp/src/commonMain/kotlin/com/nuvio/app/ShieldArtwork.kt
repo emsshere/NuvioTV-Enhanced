@@ -56,7 +56,7 @@ internal fun ShieldNeighborArtwork(id: String, urls: () -> List<String?>) {
 }
 
 @Composable
-internal fun ShieldBackdrop(url: String?) {
+internal fun ShieldBackdrop(url: String?, scale: ContentScale = ContentScale.Crop) {
     if (url.isNullOrBlank() || !LocalScreenActive.current) return
     val context = LocalPlatformContext.current
     val request = remember(context, url) { bannerRequest(context, url) }
@@ -64,23 +64,23 @@ internal fun ShieldBackdrop(url: String?) {
         model = request,
         contentDescription = null,
         modifier = Modifier.fillMaxSize(),
-        contentScale = ContentScale.Crop,
+        contentScale = scale,
     )
 }
 
 @Composable
-internal fun ShieldTitle(title: String, logo: String?) {
+internal fun ShieldTitle(title: String, logo: String?, ink:Color=Color.White, factor:Float=1f) {
     key(logo, title) {
         var ready by remember { mutableStateOf(false) }
         Box {
             if (!ready) Text(
-                title, color = Color.White, fontSize = 29.sp, lineHeight = 32.sp,
+                title, color = ink, fontSize = (29*factor).sp, lineHeight = (32*factor).sp,
                 fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             if (!logo.isNullOrBlank()) AsyncImage(
                 model = logo,
                 contentDescription = title,
-                modifier = Modifier.width(190.dp).height(58.dp).alpha(if (ready) 1f else 0f),
+                modifier = Modifier.width((190*factor).dp).height((58*factor).dp).alpha(if (ready) 1f else 0f),
                 contentScale = ContentScale.Fit,
                 onSuccess = { ready = true },
                 onError = { ready = false },

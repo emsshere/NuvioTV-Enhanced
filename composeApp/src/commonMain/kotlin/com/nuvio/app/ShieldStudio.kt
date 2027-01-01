@@ -28,6 +28,7 @@ import com.nuvio.app.core.ui.PosterCardStyleRepository
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.player.TransportFace
 import com.nuvio.app.features.player.SeekBubble
+import com.nuvio.app.features.player.seekScale
 import com.nuvio.app.features.player.PauseFace
 import com.nuvio.app.features.player.PromptFace
 import com.nuvio.app.features.player.facts
@@ -51,10 +52,10 @@ import com.nuvio.app.features.profiles.ProfileRepository
 import org.jetbrains.compose.resources.stringResource
 
 internal val LocalStudio = staticCompositionLocalOf<(Int) -> Unit> { {} }
-private val panels=listOf("Navigation","Items & order","Home & layout","Dialogs & popups","Player","Timeline","Skip & Next Up","Favorites","Backup & restore","Player buttons","Subtitles","Recent changes","Appearance","Cards & posters","Continue Watching","Search","Library","Details","Sources","Pause screen","Animations","My designs","Button styles","Quick menus","Episodes","Settings window","Who’s watching","Avatars","Finding sources","Layout","Play Best","Motion","Surfaces","Text & focus","Borders & overlays","Status & player","Extra actions")
+private val panels=listOf("Navigation","Items & order","Home & layout","Dialogs & popups","Player","Timeline","Skip & Next Up","Favorites","Backup & restore","Player buttons","Subtitles","Recent changes","Appearance","Cards & posters","Continue Watching","Search","Library","Details","Sources","Pause screen","Animations","My designs","Button styles","Quick menus","Episodes","Settings window","Who’s watching","Avatars","Finding sources","Layout","Play Best","Motion","Surfaces","Text & focus","Borders & overlays","Status & player","Extra actions","Hero sources","Manage rows","Row style","Trailers")
 private val studioGroups=listOf("Appearance","Colors","Profiles","Navigation","Home","Cards","Continue watching","Browsing","Details","Sources","Player","Overlays","Menus","Settings","Animations","My designs")
 private val studioSections=listOf(
-    listOf(12),listOf(32,33,34,35),listOf(26,27),listOf(0,1),listOf(2),listOf(13),listOf(14),
+    listOf(12),listOf(32,33,34,35),listOf(26,27),listOf(0,1),listOf(2,37,40,38,39),listOf(13),listOf(14),
     listOf(15,16),listOf(17,24),listOf(29,28,18,30),listOf(4,9,36,22,5,10),listOf(19,6),
     listOf(23,3),listOf(25),listOf(31,20),listOf(21,7,11,8)
 )
@@ -63,7 +64,7 @@ private fun tabName(index:Int)=when(index) {
     12->"Theme & color"
     0->"Bar style"
     4->"Controls"
-    2->"Layout"
+    2->"Hero & layout"
     21->"Saved designs"
     else->panels[index]
 }
@@ -74,6 +75,51 @@ private val states = listOf("Playing","Paused","Seeking","Buffering","Next episo
 private val quiet = Color(0xFFB4B8C6)
 private val surface = Color(0xFF101017)
 private fun RailOption.panel() = when {
+    this==RailOption.HomeLine -> 39
+    this==RailOption.HomeMode -> 2
+    this==RailOption.NavFrame -> 0
+    this==RailOption.NavBacking -> 0
+    this==RailOption.NavStroke -> 0
+    this==RailOption.NavStrokeInk -> 0
+    this==RailOption.NavOpenFill -> 0
+    this==RailOption.NavOpenAlpha -> 0
+    this==RailOption.NavOpenWidth -> 0
+    this==RailOption.NavCellHeight -> 0
+    this==RailOption.NavMarker -> 0
+    this==RailOption.NavHotFill -> 0
+    this==RailOption.NavHotInk -> 0
+    this==RailOption.NavIdleFill -> 0
+    this==RailOption.NavPadding -> 0
+    this==RailOption.ThumbFit -> 5
+    this==RailOption.ThumbRatio -> 5
+    this==RailOption.ThumbInk -> 5
+    this==RailOption.ThumbFill -> 5
+    this==RailOption.ThumbEdge -> 5
+    this==RailOption.ThumbTime -> 5
+    this==RailOption.ThumbLine -> 5
+    this==RailOption.HomeSize -> 2
+    this==RailOption.HomeSide -> 2
+    this==RailOption.HomeWidth -> 2
+    this==RailOption.HomePad -> 2
+    this==RailOption.HomeLogo -> 2
+    this==RailOption.HomeLogoSize -> 2
+    this==RailOption.HomeTitleInk -> 2
+    this==RailOption.HomeDetailsInk -> 2
+    this==RailOption.HomePlotInk -> 2
+    this==RailOption.HomeArt -> 2
+    this==RailOption.HomeShadeInk -> 2
+    this==RailOption.HomeGround -> 2
+    this==RailOption.HomeLineInk -> 39
+    this==RailOption.HomeHeadingInk -> 39
+    this==RailOption.HomeLineWidth -> 39
+    this==RailOption.HomeLineHeight -> 39
+    this==RailOption.HomeHeadingSize -> 39
+    this==RailOption.HomeRowInset -> 39
+    this==RailOption.HomeRowGap -> 39
+    this==RailOption.HomeCardGap -> 39
+    this==RailOption.HomeHeading -> 39
+    this==RailOption.HomeLineStyle -> 39
+
     this==RailOption.PaintBackground -> 32
     this==RailOption.PaintBackgroundAmoled -> 32
     this==RailOption.PaintSurface -> 32
@@ -422,8 +468,14 @@ private fun Scene(style:ShieldStyle,panel:Int,state:Int,sample:Int,field:RailOpt
                         TransportFace(style,"Afterlight",null,if(style.lane==2) "S1 E2   ·   The crossing" else null,
                             demoActions,if(panel==36 || panel==9 && sample%2!=0) (demoActions.indexOf("Less")+1).coerceAtMost(demoActions.lastIndex) else if(panel==22) sample.mod(demoActions.size) else 0,state==2,state!=1,1122000L,if(style.lane==3) 0L else 6080000L,
                             player.toolbarLayout.alignment,player.playerControlGlassEnabled,compact=showPause,
-                            frame={ if(state==2) SeekBubble(style,1122000L,6080000L) {
-                                if(player.seekPreviewEnabled) Box(Modifier.fillMaxWidth().aspectRatio(16f/9).background(Color.DarkGray)) { ShieldBackdrop(art) }
+                            frame={ if(state==2) SeekBubble(style,1122000L,6080000L,player.seekPreviewEnabled) {
+                                if(art!=null) ShieldBackdrop(art,style.seekScale())
+                                else Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) {
+                                    val frame=if(style[RailOption.ThumbFit]==0) Modifier.fillMaxSize() else Modifier.aspectRatio(4f/3f)
+                                    Box(frame.background(Brush.verticalGradient(listOf(Color(0xFF568CBD),Color(0xFF101A3A)))),contentAlignment=Alignment.Center){
+                                        Text("Afterlight",color=Color.White,fontSize=16.sp)
+                                    }
+                                }
                             } })
                     }
                     if(state==3) Text("Buffering…",Modifier.align(Alignment.Center),color=Color.White,fontSize=28.sp)
@@ -442,25 +494,36 @@ private fun Scene(style:ShieldStyle,panel:Int,state:Int,sample:Int,field:RailOpt
                 } else if(panel in 13..18 || panel==20) {
                     BrowseExample(style,panel,art)
                 } else {
-                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=listOf(0f,.12f,.35f,.62f)[style[RailOption.HeroShade]])))
-                    Column(Modifier.fillMaxSize().padding(style.contentInset()).padding(26.dp),
-                        verticalArrangement=Arrangement.spacedBy(10.dp,Alignment.Bottom)) {
-                        if(heroVisible) {
-                        Text("Afterlight",fontSize=44.sp,lineHeight=48.sp,color=Color.White,fontWeight=FontWeight.Bold)
-                        if(style[RailOption.HeroInfo]==0) Text("S1 E2    The crossing    •    Adventure",color=Color.White,fontSize=19.sp)
-                        if(style[RailOption.HeroRating]==0) Text("★  8.6",color=Color(0xFFFFCE68),fontSize=18.sp)
-                        if(style[RailOption.HeroText]!=1) Text("At the edge of winter, a lone explorer heads north."+
-                            (if(style[RailOption.HeroText]==2) "" else "\nOne last signal leads across the ice."),color=Color.White,fontSize=18.sp)
+                    val home by Home.uiState.collectAsState()
+                    val navSample=if(panel in 0..1) sample else -1
+                    val entry=when(panel) {
+                        38 -> home.items.getOrNull(sample)
+                        37 -> remember(home.items) { home.items.filterNot { it.isCollection } }.getOrNull(sample)
+                        else -> null
+                    }
+                    BoxWithConstraints(Modifier.fillMaxSize().padding(style.contentInset(navSample>=0))) {
+                        val h=if(home.heroEnabled) style.heroHeight(maxHeight) else 0.dp
+                        if(home.heroEnabled) HomeBannerFace(
+                            ShieldPreview("Afterlight",art,when(panel) {
+                                37 -> entry?.displayTitle ?: "Featured sources"
+                                40 -> if(home.heroTrailerPlaybackEnabled) "Trailer after "+home.heroTrailerStartDelaySeconds+"s" else "Trailers off"
+                                else -> "S1 E2    The crossing    •    Adventure"
+                            },"At the edge of winter, a lone explorer heads north. One last signal leads across the ice.",LocalShieldTargets.current?.preview?.logo),
+                            h,home.heroStyle==com.nuvio.app.features.home.HomeHeroStyle.CARD,true){
+                            Text("★  8.6",color=Color(0xFFFFCE68),fontSize=18.sp)
                         }
-                        Spacer(Modifier.height(18.dp))
-                        Text("Continue watching",fontWeight=FontWeight.Bold,color=Color.White,fontSize=22.sp)
-                        Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.fillMaxSize().padding(top=h).padding(horizontal=style.rowInset(22.dp))) {
+                        CompositionLocalProvider(LocalHomeShelves provides true) {
+                            com.nuvio.app.core.ui.NuvioShelfSectionHeader(title=entry?.displayTitle ?: "Continue Watching")
+                        }
+                        Spacer(Modifier.height(if(style[RailOption.HomeRowGap]==0) 10.dp else style.steps(RailOption.HomeRowGap).dp))
+                        Row(horizontalArrangement=Arrangement.spacedBy(if(style[RailOption.HomeCardGap]==0) 12.dp else style.steps(RailOption.HomeCardGap).dp)) {
                             listOf("North","Shore","Orbit","Echo").forEachIndexed { i,name ->
                                 Box(Modifier.weight(1f).height(listOf(112,105,97)[style[RailOption.PosterZoom]].dp)
                                     .clip(RoundedCornerShape(poster.cornerRadiusDp.dp))
                                     .background(Brush.linearGradient(listOf(listOf(Color(0xFF76424A),Color(0xFF338899),Color(0xFF535583),Color(0xFF986137))[i],Color(0xFF141522))))) {
                                     if(i==0) ShieldBackdrop(art)
-                                    if(sample<0 && i==0) Box(Modifier.fillMaxSize().border(4.dp,accent,RoundedCornerShape(poster.cornerRadiusDp.dp)))
+                                    if(navSample<0 && i==0) Box(Modifier.fillMaxSize().border(4.dp,accent,RoundedCornerShape(poster.cornerRadiusDp.dp)))
                                     if(style[RailOption.PosterText]==0 && !poster.hideLabelsEnabled)
                                         Text(name,Modifier.align(Alignment.Center),color=Color.White,fontSize=22.sp)
                                     Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(.28f+.14f*i).height(5.dp).background(accent))
@@ -468,7 +531,8 @@ private fun Scene(style:ShieldStyle,panel:Int,state:Int,sample:Int,field:RailOpt
                             }
                         }
                     }
-                    ShieldRail(AppScreenTab.Home,true,{},{},demo,{},demo=true,sample=sample)
+                    }
+                    ShieldRail(AppScreenTab.Home,true,{},{},demo,{},demo=true,sample=navSample)
                     if(panel==3) {
                         val shape=RoundedCornerShape(listOf(20,0,14,30)[style[RailOption.Popup]].dp)
                         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.55f)))
@@ -700,7 +764,9 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
                             }
                         }
                     } else
-                    if(section==9 || section==10) {
+                    if(section==37 || section==38) {
+                        StudioCatalogs(section==37,list,{sample=it},draft[RailOption.HomeMode]) { edit(draft.set(RailOption.HomeMode,1)) }
+                    } else if(section==9 || section==10) {
                         val p by PlayerSettingsRepository.uiState.collectAsState()
                         Column(Modifier.fillMaxSize()) {
                             Text("Changes save immediately",color=quiet,fontSize=13.sp)
@@ -729,10 +795,18 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
                         }
                     } else LazyColumn(Modifier.fillMaxSize().tvScrollContainer(),state=list,verticalArrangement=Arrangement.spacedBy(6.dp)) {
 
-                        if(section in listOf(2,5,6,12,13,14,16,17,18)) item {
+                        if(section in listOf(2,5,6,12,13,14,16,17,18,40)) item {
                             Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                                if(section==40 && draft[RailOption.HomeMode]!=2)
+                                    Line("Use carousel & trailers","Apply to activate"){edit(draft.set(RailOption.HomeMode,2))}
                                 StudioLinks(section,dirty,openPage)
                             }
+                        }
+                        if(section==0 && draft[RailOption.NavBacking]==0 && draft[RailOption.Labels]!=1) item {
+                            Text("The pill disappears on expansion. Choose Show under Menu surface to keep it behind labels.",color=quiet,fontSize=13.sp)
+                        }
+                        if(section==2 && draft[RailOption.HomeMode]==2) item {
+                            Text("The carousel uses its own artwork layout. Hero styling applies to focused and featured titles.",color=quiet,fontSize=13.sp)
                         }
                         if(section==26 || section==27) item { Text("Shared across profiles on this TV.",color=quiet,fontSize=13.sp) }
                         if(section==25) item { Line("Restore window defaults") { edit(RailOption.entries.filter{it.panel()==25}.fold(draft){d,o->d.reset(o)}) } }
@@ -767,6 +841,8 @@ internal fun StudioEditor(initial:Int,openPage:(SettingsPage)->Unit,close:()->Un
                                     swatch=if(option.canPaint) draft.colors[option.ordinal]?.let{Color(it)} ?: draft.defaultInk(option) else null,
                                     onFocus={
                                         selected=option
+                                        if(option==RailOption.NavFrame || option==RailOption.NavStroke || option==RailOption.NavStrokeInk || option==RailOption.NavBackground || option==RailOption.Opacity || option==RailOption.Dock) sample=-1
+                                        if(option==RailOption.NavOpenAlpha || option==RailOption.NavOpenFill || option==RailOption.NavOpenWidth || option==RailOption.NavBacking || option==RailOption.NavMarker) sample=2
                                         if(option==RailOption.LoadEmpty) sample=3 else if(option.panel()==28) sample=0
                                         if(option.panel()==22) sample=(option.ordinal-RailOption.Action0.ordinal).coerceIn(0,22)
                                         if(option.panel().playerPanel()) mode=when(option) {
@@ -937,17 +1013,20 @@ private fun StudioLinks(section:Int,dirty:Boolean,openTarget:(SettingsPage)->Uni
         2 -> {
             val home by Home.uiState.collectAsState()
             toggle("Hero",home.heroEnabled,Home::setHeroEnabled)
-            Line("Hero style",home.heroStyle.name,modifier=Modifier.fillMaxWidth()){
+            Line("Hero style",home.heroStyle.name.lowercase().replace('_',' '),modifier=Modifier.fillMaxWidth()){
                 val all=com.nuvio.app.features.home.HomeHeroStyle.entries
                 Home.setHeroStyle(all[(home.heroStyle.ordinal+1)%all.size])
             }
-            if(home.heroTrailerPlaybackEnabled) Line("Trailer delay",home.heroTrailerStartDelaySeconds.toString()+"s",
-                modifier=Modifier.fillMaxWidth(),change={Home.setHeroTrailerStartDelaySeconds(home.heroTrailerStartDelaySeconds+it)}){}
+        }
+        40 -> {
+            val home by Home.uiState.collectAsState()
+            Text("Carousel mode plays available trailers after the delay.",color=quiet,fontSize=13.sp)
             toggle("Hero trailers",home.heroTrailerPlaybackEnabled,Home::setHeroTrailerPlaybackEnabled)
-            toggle("Catalog type",home.showCatalogType,Home::setShowCatalogType)
-            toggle("Hide unreleased",home.hideUnreleasedContent,Home::setHideUnreleasedContent)
-            advanced("Home rows",SettingsPage.Homescreen)
-            advanced("Full layout",SettingsPage.Layout)
+            Line("Trailer delay",home.heroTrailerStartDelaySeconds.toString()+"s",
+                modifier=Modifier.fillMaxWidth(),change={Home.setHeroTrailerStartDelaySeconds((home.heroTrailerStartDelaySeconds+it).coerceIn(0,10))}){
+                Home.setHeroTrailerStartDelaySeconds((home.heroTrailerStartDelaySeconds+1)%11)
+            }
+            toggle("Start with sound",home.heroTrailerStartUnmuted,Home::setHeroTrailerStartUnmuted)
         }
         13,16 -> {
             val p by PosterCardStyleRepository.uiState.collectAsState()
@@ -980,6 +1059,18 @@ private fun StudioLinks(section:Int,dirty:Boolean,openTarget:(SettingsPage)->Uni
             val c by Cards.uiState.collectAsState()
             val prefs by Progress.uiState.collectAsState()
             toggle("Show row",prefs.isVisible,Progress::setVisible)
+            Line("Card layout",prefs.style.name.lowercase().replace('_',' '),modifier=Modifier.fillMaxWidth()){
+                val all=com.nuvio.app.features.watchprogress.ContinueWatchingSectionStyle.entries
+                Progress.setStyle(all[(prefs.style.ordinal+1)%all.size])
+            }
+            Line("Sort order",prefs.sortMode.name.lowercase().replace('_',' '),modifier=Modifier.fillMaxWidth()){
+                val all=com.nuvio.app.features.watchprogress.ContinueWatchingSortMode.entries
+                Progress.setSortMode(all[(prefs.sortMode.ordinal+1)%all.size])
+            }
+            Line("On selection",prefs.clickAction.name.lowercase().replace('_',' '),modifier=Modifier.fillMaxWidth()){
+                val all=com.nuvio.app.features.watchprogress.ContinueWatchingClickAction.entries
+                Progress.setClickAction(all[(prefs.clickAction.ordinal+1)%all.size])
+            }
             toggle("Titles",c.showTitle,Cards::setShowTitle)
             toggle("Status badges",c.showStatusBadge,Cards::setShowStatusBadge)
             toggle("Episode thumbnails",prefs.useEpisodeThumbnails,Progress::setUseEpisodeThumbnails)
@@ -988,7 +1079,7 @@ private fun StudioLinks(section:Int,dirty:Boolean,openTarget:(SettingsPage)->Uni
             toggle("Unaired episodes",prefs.showUnairedNextUp,Progress::setShowUnairedNextUp)
             toggle("Premieres",prefs.showPremieresInCw,Progress::setShowPremieresInCw)
             toggle("Resume prompt on launch",prefs.showResumePromptOnLaunch,Progress::setShowResumePromptOnLaunch)
-            advanced("More progress options",SettingsPage.ContinueWatching)
+
         }
         17 -> advanced("Detail layout",SettingsPage.MetaScreen)
         18 -> advanced("Stream options",SettingsPage.Streams)

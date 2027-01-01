@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -84,12 +85,16 @@ fun <T> NuvioShelfSection(
     itemContent: @Composable (T) -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
+    val design=LocalShieldStyle.current
+    val home=LocalHomeShelves.current
+    val rowGap=if(home && design[RailOption.HomeRowGap]!=0) design.steps(RailOption.HomeRowGap).dp else tokens.spacing.controlGap+NuvioTokens.Space.s2
+    val cardGap=if(home && design[RailOption.HomeCardGap]!=0) design.steps(RailOption.HomeCardGap).dp else itemSpacing
     ScreenActivityEffect(state) { active ->
         if (!active) state.stopScroll()
     }
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap + NuvioTokens.Space.s2),
+        verticalArrangement = Arrangement.spacedBy(rowGap),
     ) {
         if (title.isNotBlank()) {
             NuvioShelfSectionHeader(
@@ -103,7 +108,7 @@ fun <T> NuvioShelfSection(
             modifier = rowModifier.tvScrollContainer().nuvioHorizontalScrollBleed(LocalVerticalBarPadding.current),
             state = state,
             contentPadding = rowContentPadding.withVerticalBar(),
-            horizontalArrangement = Arrangement.spacedBy(itemSpacing),
+            horizontalArrangement = Arrangement.spacedBy(cardGap),
             cacheWindow = ShelfRowCacheWindow,
         ) {
             if (key != null) {
@@ -348,7 +353,7 @@ fun NuvioPosterCard(
 }
 
 @Composable
-private fun NuvioShelfSectionHeader(
+internal fun NuvioShelfSectionHeader(
     title: String,
     modifier: Modifier = Modifier,
     onViewAllClick: (() -> Unit)? = null,
@@ -356,6 +361,9 @@ private fun NuvioShelfSectionHeader(
 ) {
     val tokens = MaterialTheme.nuvio
     val showAccent = rememberShowCatalogAccentEnabled()
+    val d=LocalShieldStyle.current
+    val home=LocalHomeShelves.current
+    if(home && d[RailOption.HomeHeading]==1 && onViewAllClick==null) return
     Column(
         modifier = modifier.fillMaxWidth(),
     ) {
@@ -365,10 +373,11 @@ private fun NuvioShelfSectionHeader(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = title,
+                text = if(home && d[RailOption.HomeHeading]==1) "" else title,
                 modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleLarge,
-                color = tokens.colors.textPrimary,
+                style = if(home && d[RailOption.HomeHeadingSize]!=0) MaterialTheme.typography.titleLarge.copy(
+                    fontSize=listOf(20,16,20,24)[d[RailOption.HomeHeadingSize]].sp) else MaterialTheme.typography.titleLarge,
+                color = if(home) d.paint(RailOption.HomeHeadingInk,tokens.colors.textPrimary) else tokens.colors.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -385,13 +394,23 @@ private fun NuvioShelfSectionHeader(
                 modifier = viewAllPlaceholderModifier,
             )
         }
-        if (showAccent) {
+        val line=if(!home) showAccent else when(d[RailOption.HomeLine]) {
+            1 -> true
+            2 -> false
+            else -> showAccent
+        }
+        if (line && (!home || d[RailOption.HomeHeading]==0)) {
+            val width=if(!home) Modifier.width(60.dp) else if(d[RailOption.HomeLineWidth]==5) Modifier.fillMaxWidth()
+                else Modifier.width(d.steps(RailOption.HomeLineWidth).dp)
+            val brush=if(home && RailOption.HomeLineInk.ordinal in d.colors)
+                androidx.compose.ui.graphics.SolidColor(d.paint(RailOption.HomeLineInk,MaterialTheme.colorScheme.primary))
+                else MaterialTheme.themePalette.accentBrush()
             Box(
                 modifier = Modifier
                     .padding(top = NuvioTokens.Space.s6)
-                    .width(NuvioTokens.Space.s64 - NuvioTokens.Space.s4)
-                    .height(NuvioTokens.Space.s4)
-                    .background(brush = MaterialTheme.themePalette.accentBrush(), shape = tokens.shapes.chip),
+                    .then(width)
+                    .height(if(home) d.steps(RailOption.HomeLineHeight).dp else NuvioTokens.Space.s4)
+                    .background(brush = brush, shape = if(home && d[RailOption.HomeLineStyle]==1) androidx.compose.ui.graphics.RectangleShape else tokens.shapes.chip),
             )
         }
     }

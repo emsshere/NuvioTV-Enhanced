@@ -1,6 +1,7 @@
 package com.nuvio.app
 
 import androidx.compose.ui.input.key.Key
+import com.nuvio.app.features.player.seekScale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -84,5 +85,22 @@ class ShieldQuickMenuTest {
         assertEquals(extras,com.nuvio.app.features.player.inlineTools(layout,extras,style.set(RailOption.ExtraParty,1),false))
         assertTrue(com.nuvio.app.features.player.inlineTools(layout,extras,style.set(RailOption.ExtraParty,2),true).isEmpty())
         assertTrue(com.nuvio.app.features.player.inlineTools(layout,emptyList(),style,true).isEmpty())
+    }
+
+    @Test
+    fun pillAndSeekDefaultsSurviveMigration() {
+        val old=ShieldStyle.parse("v2|10:0,166:1|10|")
+        assertEquals(330,RailOption.StudioOutline.ordinal)
+        assertEquals(0,old[RailOption.NavFrame])
+        assertEquals(0,old[RailOption.NavStroke])
+        assertEquals(androidx.compose.ui.layout.ContentScale.Crop,old.seekScale())
+        assertEquals(androidx.compose.ui.layout.ContentScale.Fit,old.set(RailOption.ThumbFit,1).seekScale())
+        val ltr=androidx.compose.ui.unit.LayoutDirection.Ltr
+        assertTrue(old.contentInset(true).calculateLeftPadding(ltr)>old.contentInset(false).calculateLeftPadding(ltr))
+        assertEquals(0f,old.set(RailOption.Push,1).contentInset(true).calculateLeftPadding(ltr).value)
+        val style=old.set(RailOption.NavOpenAlpha,2).set(RailOption.HomeMode,2)
+            .set(RailOption.ThumbRatio,1).copy(colors=mapOf(RailOption.HomeLineInk.ordinal to 0x7F445588))
+        assertEquals(75,style.steps(RailOption.NavOpenAlpha))
+        assertEquals(style,ShieldStyle.parse(style.encode()))
     }
 }

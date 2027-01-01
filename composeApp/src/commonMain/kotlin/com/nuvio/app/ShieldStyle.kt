@@ -16,7 +16,7 @@ internal enum class RailOption(val title: String, vararg val values: String) {
     Opacity("Background opacity", "100%", "85%", "65%", "40%", "0%"),
     Order("Tab order", "Default", "Home · Library · Search", "Library first", "Search first", "Settings first"),
     Edge("Bar position","Left","Top","Right","Bottom"),
-    Dock("Bar surface","Solid","Floating","Floating outline","Glass","Gradient"),
+    Dock("Bar surface","Solid","Floating","Floating tint","Glass","Gradient"),
     Margin("Screen inset","None","Small","Medium","Large"),
     Push("Content","Reserve space","Overlay"),
     Font("Label size","Medium","Small","Large"),
@@ -336,6 +336,50 @@ internal enum class RailOption(val title: String, vararg val values: String) {
     ProfileInk("Profile text", "Inherit"),
     StudioInk("Window text", "Inherit"),
     StudioOutline("Window outline", "Inherit"),
+    NavFrame("Menu shape", "Pill", "Rounded", "Square", "Full rail"),
+    NavBacking("Menu surface", "Hide when expanded", "Show", "Buttons only", "Only when expanded"),
+    NavStroke("Outer border", "Off", "Thin", "Regular", "Thick"),
+    NavStrokeInk("Border color", "Inherit"),
+    NavOpenFill("Expanded background", "Inherit"),
+    NavOpenAlpha("Expanded opacity", "100%", "90%", "75%", "50%", "25%", "0%"),
+    NavOpenWidth("Expanded width", "Match width setting", "158", "184", "212", "240", "268"),
+    NavCellHeight("Button height", "48", "40", "44", "52", "56"),
+    NavMarker("Current page while browsing", "Focus only", "Tint icon", "Show both"),
+    NavHotFill("Focused button", "Inherit"),
+    NavHotInk("Focused icon and label", "Inherit"),
+    NavIdleFill("Current page fill", "Inherit"),
+    NavPadding("Inside spacing", "Normal", "Tight", "Airy"),
+    ThumbFit("Preview image", "Fill frame", "Fit entire image"),
+    ThumbRatio("Preview shape", "16:9", "4:3", "Square", "2:1"),
+    ThumbInk("Time color", "Inherit"),
+    ThumbFill("Preview background", "Inherit"),
+    ThumbEdge("Preview outline color", "Inherit"),
+    ThumbTime("Timestamp", "Below", "Overlay", "Hidden"),
+    ThumbLine("Preview outline width", "1", "2", "3"),
+    HomeSize("Hero height", "45%", "35%", "40%", "50%", "55%"),
+    HomeSide("Hero text position", "Left", "Right", "Center"),
+    HomeWidth("Text width", "62%", "48%", "55%", "72%", "85%"),
+    HomePad("Side padding", "24", "12", "32", "44", "56"),
+    HomeLogo("Title treatment", "Logo when available", "Text", "Hide"),
+    HomeLogoSize("Title size", "Normal", "Small", "Large"),
+    HomeTitleInk("Title color", "Inherit"),
+    HomeDetailsInk("Episode details color", "Inherit"),
+    HomePlotInk("Description color", "Inherit"),
+    HomeArt("Hero artwork", "Show", "Hide"),
+    HomeShadeInk("Shade color", "Inherit"),
+    HomeGround("Background", "Inherit"),
+    HomeLineInk("Accent color", "Inherit"),
+    HomeHeadingInk("Row title color", "Inherit"),
+    HomeLineWidth("Accent length", "60", "24", "40", "80", "120", "Full row"),
+    HomeLineHeight("Accent thickness", "4", "1", "2", "6", "8"),
+    HomeHeadingSize("Row title size", "Default", "Small", "Medium", "Large"),
+    HomeRowInset("Row side padding", "Default", "12", "20", "32", "44", "56"),
+    HomeRowGap("Title to cards", "Default", "4", "8", "12", "16", "20"),
+    HomeCardGap("Between cards", "Default", "4", "8", "12", "16", "20"),
+    HomeHeading("Row titles", "Show", "Hide"),
+    HomeLineStyle("Accent ends", "Rounded", "Square"),
+    HomeLine("Line under row titles","Follow theme","Show","Hide"),
+    HomeMode("Hero content","Focused title","Featured sources","Carousel & trailers"),
     ;
     val player get() = (ordinal in Player.ordinal..PauseBar.ordinal && this!=SkipShape) || ordinal in Action0.ordinal..Action22.ordinal
 }
@@ -375,7 +419,7 @@ internal data class ShieldStyle(
         else -> AppScreenTab.Home
     }
     val horizontal get() = this[RailOption.Edge] % 2 == 1
-    val margin get() = (this[RailOption.Margin] * 6).dp
+    val margin get() = (this[RailOption.Margin] * 6 + if(this[RailOption.Dock] in 1..2) 8 else 0).dp
     val depth get() = if (horizontal) (if (this[RailOption.Labels] == 1) 54 else 72).dp else inset
     fun tint(option: RailOption, theme: Color) = colors[option.ordinal]?.let{Color(it)} ?: when(this[option]) {
         1 -> Color(0xFF81CEFF)
@@ -388,7 +432,12 @@ internal data class ShieldStyle(
     }
     val pinned get() = this[RailOption.Labels] == 2
     val compactWidth get() = listOf(64, 56, 76)[this[RailOption.Width]].dp
-    val wideWidth get() = listOf(198, 164, 232)[this[RailOption.Width]].dp
+    val wideWidth get() = if(this[RailOption.NavOpenWidth]==0) listOf(198, 164, 232)[this[RailOption.Width]].dp else steps(RailOption.NavOpenWidth).dp
+    fun steps(o:RailOption)=o.values[this[o]].removeSuffix("%").toInt()
+    val navPad get()=listOf(8,4,10)[this[RailOption.NavPadding]].dp
+    fun heroHeight(available:androidx.compose.ui.unit.Dp) =
+        (available * (steps(RailOption.HomeSize)/100f)).coerceIn(152.dp,310.dp)
+    fun rowInset(base:androidx.compose.ui.unit.Dp)=if(this[RailOption.HomeRowInset]==0) base else steps(RailOption.HomeRowInset).dp
     val inset get() = if (pinned) wideWidth else compactWidth
     fun accent(theme: Color) = tint(RailOption.Tint,theme)
     companion object {

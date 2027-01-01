@@ -24,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.LocalShieldStyle
+import com.nuvio.app.RailOption
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
@@ -1069,7 +1071,12 @@ fun HomeScreen(
             shieldTargets.last = null
         }
     }
-    val shieldSeed = if (shieldTargets == null) null else
+    val tvDesign=LocalShieldStyle.current
+    val bannerMode=if(shieldHome) tvDesign[RailOption.HomeMode] else 0
+    val featured=if(bannerMode==1 && homeSettingsUiState.heroEnabled) homeUiState.heroItems.firstOrNull()?.let {
+        com.nuvio.app.ShieldPreview(it.name,it.banner ?: it.landscapePoster ?: it.poster,it.releaseInfo,it.description,it.logo,catalog=it)
+    } else null
+    val shieldSeed = if (shieldTargets == null || (bannerMode==2 && homeUiState.heroItems.isNotEmpty())) null else featured ?:
         continueWatchingItems.firstOrNull()?.takeIf { continueWatchingPreferences.isVisible }?.let {
             com.nuvio.app.ShieldPreview(it.title, it.background ?: it.poster ?: it.imageUrl, null, it.pauseDescription, it.logo, it)
         } ?: homeUiState.sections.firstNotNullOfOrNull { it.items.firstOrNull() }?.let {
@@ -1110,7 +1117,8 @@ fun HomeScreen(
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val homeSectionPadding = homeSectionHorizontalPaddingForWidth(maxWidth.value)
+        val defaultInset=homeSectionHorizontalPaddingForWidth(maxWidth.value)
+        val homeSectionPadding = if(shieldHome) tvDesign.rowInset(defaultInset) else defaultInset
         val posterCardStyle = rememberPosterCardStyleUiState()
         val continueWatchingLayout = rememberContinueWatchingLayout(maxWidth.value, posterCardStyle)
         val nativeBottomNavigationOverlayHeight =
@@ -1158,10 +1166,10 @@ fun HomeScreen(
         val fixedHero = shieldSeed != null && homeSettingsUiState.heroEnabled
         SideEffect { shieldTargets?.bannerEnabled = fixedHero }
         val homeViewportHeight = maxHeight
-        val bannerHeight = (homeViewportHeight * .45f).coerceIn(170.dp, 310.dp)
+        val bannerHeight = tvDesign.heroHeight(homeViewportHeight)
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
         if (fixedHero && shieldSeed != null) androidx.compose.runtime.key(activeProfileId) {
-            ShieldHomeBanner(shieldTargets?.takeIf { it.owner == activeProfileId }, shieldSeed, bannerHeight)
+            ShieldHomeBanner(shieldTargets?.takeIf { it.owner == activeProfileId && featured==null }, shieldSeed, bannerHeight,homeSettingsUiState.heroStyle==HomeHeroStyle.CARD)
         }
         HomeBackdropLayer(fixedHero, activeHeroArtworkUrl) {
             NuvioScreen(
@@ -2473,17 +2481,19 @@ private fun List<ManagedAddon>.toHomeAddonSignals(): HomeAddonSignals =
 private const val HeroArtworkReadyTimeoutMs = 1_500L
 
 @androidx.compose.runtime.Composable
-private fun ShieldHomeBanner(targets: com.nuvio.app.ShieldTargets?, seed: com.nuvio.app.ShieldPreview, height: Dp) {
+private fun ShieldHomeBanner(targets: com.nuvio.app.ShieldTargets?, seed: com.nuvio.app.ShieldPreview, height: Dp,card:Boolean) {
     if (com.nuvio.app.core.ui.LocalScreenActive.current) {
-        com.nuvio.app.ShieldBanner(targets?.preview ?: seed, height)
+        com.nuvio.app.ShieldBanner(targets?.preview ?: seed, height,card)
     }
 }
 
 @Composable
 private fun HomeBackdropLayer(tvBanner: Boolean, url: String?, content: @Composable () -> Unit) {
+    androidx.compose.runtime.CompositionLocalProvider(com.nuvio.app.LocalHomeShelves provides com.nuvio.app.LocalShieldNavigation.current) {
     if (tvBanner) {
         androidx.compose.runtime.CompositionLocalProvider(
             com.nuvio.app.core.ui.LocalDynamicArtworkBackgroundActive provides true
         ) { content() }
     } else DynamicArtworkBackground(artworkUrl = url) { content() }
+    }
 }

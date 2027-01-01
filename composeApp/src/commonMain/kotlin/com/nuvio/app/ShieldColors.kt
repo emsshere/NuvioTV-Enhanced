@@ -113,6 +113,11 @@ internal fun StudioColorDialog(option:RailOption,design:ShieldStyle,close:()->Un
 internal fun ShieldStyle.defaultInk(o:RailOption):Color {
     val c=MaterialTheme.nuvio.colors
     return when(o) {
+        RailOption.HomeTitleInk,RailOption.HomeDetailsInk,RailOption.ThumbInk -> Color.White
+        RailOption.HomeHeadingInk -> c.textPrimary
+        RailOption.HomePlotInk -> Color(0xFFE2E3EA)
+        RailOption.HomeGround,RailOption.NavBackground,RailOption.NavOpenFill -> c.background
+        RailOption.HomeShadeInk,RailOption.ThumbFill -> Color.Black
         RailOption.PaintBackground -> c.background
         RailOption.PaintBackgroundAmoled -> c.backgroundAmoled
         RailOption.PaintSurface -> c.surface
@@ -222,7 +227,8 @@ internal fun CardExample(style:ShieldStyle,panel:Int,art:String?,sample:Int) {
             else Row(horizontalArrangement=Arrangement.spacedBy(14.dp)) {
                 names.forEachIndexed { i,name ->
                     val shape=RoundedCornerShape(poster.cornerRadiusDp.dp)
-                    Box(Modifier.weight(1f).aspectRatio(16f/9).background(Color(0xFF202131),shape)
+                    Box((if(prefs.style.name=="Poster") Modifier.width(150.dp).aspectRatio(2f/3)
+                        else Modifier.weight(1f).aspectRatio(if(prefs.style.name=="Wide") 2.15f else 16f/9)).background(Color(0xFF202131),shape)
                         .border(3.dp,if(i==active)style.accent(MaterialTheme.colorScheme.primary) else Color.Transparent,shape)
                         .padding(4.dp)) {
                         if(prefs.useEpisodeThumbnails && !(prefs.blurNextUp && i==1)) ShieldBackdrop(art)

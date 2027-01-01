@@ -34,6 +34,7 @@ internal fun studioPrefs(): List<StudioPref> {
     Progress.ensureLoaded()
     Posters.ensureLoaded()
     Depth.ensureLoaded()
+    Home.snapshot()
     val result=mutableListOf<StudioPref>()
     fun flag(group:String,key:String,value:Boolean,write:(Boolean)->Unit) {
         result.add(StudioPref(group,key,value.toString()) { s ->
@@ -127,6 +128,26 @@ internal fun studioPrefs(): List<StudioPref> {
         val hero=HomeHeroStyle.valueOf(s)
         return@StudioPref { Home.setHeroStyle(hero) }
     })
+    val progress=Progress.uiState.value
+    val home=Home.uiState.value
+    val homeView=listOf(progress.style.name,progress.sortMode.name,progress.clickAction.name,
+        home.followAddonsOrder.toString(),home.heroTrailerStartUnmuted.toString()).joinToString(",")
+    result.add(StudioPref("Home","homeView",homeView) { data ->
+        val v=data.split(",")
+        require(v.size==5)
+        val style=com.nuvio.app.features.watchprogress.ContinueWatchingSectionStyle.valueOf(v[0])
+        val sort=com.nuvio.app.features.watchprogress.ContinueWatchingSortMode.valueOf(v[1])
+        val tap=com.nuvio.app.features.watchprogress.ContinueWatchingClickAction.valueOf(v[2])
+        val follow=v[3].toBooleanStrict()
+        val sound=v[4].toBooleanStrict()
+        return@StudioPref {
+            Progress.setStyle(style)
+            Progress.setSortMode(sort)
+            Progress.setClickAction(tap)
+            Home.setFollowAddonsOrder(follow)
+            Home.setHeroTrailerStartUnmuted(sound)
+        }
+    })
     val sub=Player.uiState.value.subtitleStyle
     val caption=listOf(sub.textColor.toArgb(),sub.backgroundColor.toArgb(),sub.outlineColor.toArgb(),
         sub.fontSizeSp,sub.outlineWidth,sub.bottomOffset,if(sub.bold) 1 else 0,if(sub.outlineEnabled) 1 else 0)
@@ -161,7 +182,8 @@ internal fun parseSnapshot(text:String):RestorePlan {
     val style=ShieldStyle.parse(raw.getValue("Design"))
     val fields=studioPrefs()
     val full=fields.map { it.key }.toSet()+setOf("format","Design")
-    require(raw.size==2 || raw.keys==full || raw.keys==full-"liquidGlass" || raw.keys==full-"cardDepth" || raw.keys==full-setOf("liquidGlass","cardDepth"))
+    val optional=setOf("homeView","cardDepth","liquidGlass")
+    require(raw.size==2 || (raw.keys.containsAll(full-optional) && full.containsAll(raw.keys)))
     val actions=fields.mapNotNull { p -> raw[p.key]?.let { p.group to p.prepare(it) } }
     return RestorePlan(style,actions)
 }

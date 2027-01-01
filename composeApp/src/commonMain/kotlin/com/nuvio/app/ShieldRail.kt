@@ -129,7 +129,9 @@ internal fun BoxScope.ShieldRail(
     val edge = style[RailOption.Edge]
     if(!demo) SideEffect { nav.edge=edge }
     if (!demo) SideEffect { nav.currentTab = selected }
-    val showText = style.pinned || (style[RailOption.Labels] == 0 && (horizontal || nav.expanded || (demo && sample >= 0)))
+    val browsing = if(demo) sample>=0 else nav.expanded
+    val showText = style.pinned || (style[RailOption.Labels] == 0 && browsing)
+    val opened = showText
     val width = if (showText) style.wideWidth else style.compactWidth
     val radius = listOf(32, 12, 0)[style[RailOption.Shape]].dp
     val shape = RoundedCornerShape(radius)
@@ -178,26 +180,52 @@ internal fun BoxScope.ShieldRail(
         } else nav.enter(tab)
     }
     val dock = style[RailOption.Dock]
-    val frame = RoundedCornerShape(if (dock == 0) 0.dp else 22.dp)
+    val shell=style[RailOption.NavFrame]
+    val full=shell==3
+    val frame=when(shell){
+        0 -> RoundedCornerShape(50)
+        1 -> RoundedCornerShape(20.dp)
+        else -> RoundedCornerShape(0.dp)
+    }
+    val showSurface=when(style[RailOption.NavBacking]){
+        0 -> !opened
+        2 -> false
+        3 -> opened
+        else -> true
+    }
     val base=style.paint(RailOption.NavBackground,background)
-    val color = base.copy(alpha = base.alpha * opacity * if (dock == 3) .72f else 1f)
+    val expandedColor=style.paint(RailOption.NavOpenFill,base.copy(alpha=1f))
+    val color=if(opened) expandedColor.copy(alpha=expandedColor.alpha*style.steps(RailOption.NavOpenAlpha)/100f)
+        else base.copy(alpha=base.alpha*opacity*(if(dock==3) .72f else 1f))
+    val stroke=style[RailOption.NavStroke]
+    val pad=style.navPad
     val anchor=style[RailOption.RailAlignment]
     val align = when(edge) {
         1 -> listOf(Alignment.TopCenter,Alignment.TopStart,Alignment.TopEnd)[anchor]
         3 -> listOf(Alignment.BottomCenter,Alignment.BottomStart,Alignment.BottomEnd)[anchor]
-        2 -> Alignment.CenterEnd
-        else -> Alignment.CenterStart
+        2 -> listOf(Alignment.CenterEnd,Alignment.TopEnd,Alignment.BottomEnd)[style[RailOption.Anchor]]
+        else -> listOf(Alignment.CenterStart,Alignment.TopStart,Alignment.BottomStart)[style[RailOption.Anchor]]
     }
     val showAvatar = style[RailOption.Avatar] == 0
     val count = tabs.size + if (showAvatar) 1 else 0
-    val frameMod = Modifier.align(align).zIndex(5f).graphicsLayer { alpha=if(style[RailOption.RailHide]==1 && (if(demo) sample<0 else !nav.expanded)) 0f else 1f }.padding(style.margin)
-        .then(if (horizontal) Modifier.height(style.depth).then(if (dock == 0) Modifier.fillMaxWidth() else Modifier.width((count * 120 + 20).dp))
-            else Modifier.width(width).then(if (dock == 0) Modifier.fillMaxHeight() else Modifier.wrapContentHeight()))
-        .clip(frame).background(color)
-        .then(if (dock >= 3) Modifier.background(Brush.verticalGradient(listOf(accent.copy(alpha=.18f),Color.Transparent))) else Modifier)
-        .then(if (dock == 2 || dock == 3) Modifier.border(1.dp,accent.copy(alpha=.48f),frame) else Modifier)
+    // A single surface owns both states. Keep shape, clipping and border together.
+    val frameMod = Modifier.align(align).zIndex(5f)
+        .graphicsLayer { alpha=if(style[RailOption.RailHide]==1 && !browsing) 0f else 1f }
+        .padding(style.margin)
+        .then(if(horizontal) Modifier.height(style.depth).then(if(full) Modifier.fillMaxWidth()
+            else Modifier.width((count*(if(showText) 120 else 60)+32).dp))
+            else Modifier.width(width).then(if(full) Modifier.fillMaxHeight() else Modifier.wrapContentHeight()))
+        .then(if(!showSurface) Modifier else Modifier.clip(frame).background(color)
+            .then(when(dock){
+                2 -> Modifier.background(accent.copy(alpha=.09f*color.alpha))
+                3 -> Modifier.background(Brush.verticalGradient(listOf(Color.White.copy(alpha=.09f*color.alpha),Color.Transparent)))
+                4 -> Modifier.background(Brush.verticalGradient(listOf(accent.copy(alpha=.18f*color.alpha),Color.Transparent)))
+                else -> Modifier
+            })
+            .then(if(stroke>0) Modifier.border(stroke.dp,style.paint(RailOption.NavStrokeInk,accent.copy(alpha=.55f)),frame) else Modifier))
         .then(if(demo) Modifier else Modifier.onFocusChanged { nav.expanded = it.hasFocus }.focusGroup())
-        .padding(horizontal=8.dp,vertical=6.dp)
+        .padding(horizontal=if(horizontal && shell==0) pad+9.dp else pad,
+            vertical=if(!horizontal && shell==0 && showText) pad+22.dp else pad)
     @Composable fun keys(cell: Modifier) {
         for(index in (if(showAvatar) -1 else 0) until tabs.size) {
             val tab = tabs.getOrNull(index)
@@ -216,12 +244,19 @@ internal fun BoxScope.ShieldRail(
                     }.let { style.names[it.ordinal] ?: it.values[style[it]] }
                 }
                 val alt = style[RailOption.Icons] == 1
+                val current=tab==selected && (!browsing || style[RailOption.NavMarker]!=0)
+                val hot=style.paint(RailOption.NavHotFill,accent)
                 val tint = when {
-                    focused && !outline -> if (accent.luminance() > .35f) Color.Black else Color.White
-                    tab == selected -> style.paint(RailOption.NavActive,accent)
+                    focused && !outline -> style.paint(RailOption.NavHotInk,if(hot.luminance()>.35f) Color.Black else Color.White)
+                    focused -> style.paint(RailOption.NavHotInk,accent)
+                    current -> style.paint(RailOption.NavActive,accent)
                     else -> style.paint(RailOption.NavIcons,MaterialTheme.colorScheme.onBackground)
                 }
-                val focusColor = if (focused && !outline) accent else if (tab == selected) accent.copy(alpha=.17f) else Color.Transparent
+                val focusColor = when {
+                    focused && !outline -> hot
+                    current && (!browsing || style[RailOption.NavMarker]==2) -> style.paint(RailOption.NavIdleFill,accent.copy(alpha=.17f))
+                    else -> Color.Transparent
+                }
                 val fill = if(style[RailOption.Motion]==0 || style[RailOption.ReduceMotion]==1) focusColor else androidx.compose.animation.animateColorAsState(
                     focusColor, animationSpec=androidx.compose.animation.core.tween(style[RailOption.Motion]*90)).value
                 val click = if(demo) Modifier else Modifier.focusRequester(requester).onFocusChanged { actual=it.isFocused }
@@ -241,7 +276,7 @@ internal fun BoxScope.ShieldRail(
                             true
                         } else false
                     }.clickable { if(tab==null) profiles() else open(tab) }
-                Box(cell.clip(shape).then(if(focused && outline) Modifier.border(listOf(2,1,3)[style[RailOption.Ring]].dp,accent,shape) else Modifier)
+                Box(cell.clip(shape).then(if(focused && outline) Modifier.border(listOf(2,1,3)[style[RailOption.Ring]].dp,hot,shape) else Modifier)
                     .background(fill).then(click),contentAlignment=Alignment.Center) {
                     @Composable fun glyph() {
                         if(tab==null) ActiveProfileMiniAvatar(active, avatars, focused, size=28)
@@ -283,7 +318,7 @@ internal fun BoxScope.ShieldRail(
                     }
                     if(horizontal) Column(horizontalAlignment=Alignment.CenterHorizontally) { glyph(); caption() }
                     else Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
-                        Box(Modifier.width(style.compactWidth-16.dp),contentAlignment=Alignment.Center) { glyph() }
+                        Box(Modifier.width(style.compactWidth-pad-pad),contentAlignment=Alignment.Center) { glyph() }
                         caption()
                     }
                 }
@@ -293,12 +328,16 @@ internal fun BoxScope.ShieldRail(
     if(horizontal) Row(frameMod,horizontalArrangement=Arrangement.spacedBy(spacing)) {
         keys(Modifier.weight(1f).fillMaxHeight())
     } else Column(frameMod,verticalArrangement=Arrangement.spacedBy(spacing,vertical)) {
-        keys(Modifier.fillMaxWidth().height(48.dp))
+        keys(Modifier.fillMaxWidth().height(style.steps(RailOption.NavCellHeight).dp))
     }
 }
 
-internal fun ShieldStyle.contentInset(): PaddingValues {
-    val size = if(this[RailOption.Push]==1 || this[RailOption.RailHide]==1) 0.dp else depth + margin + margin
+internal fun ShieldStyle.contentInset(expanded:Boolean=false): PaddingValues {
+    val size = when {
+        this[RailOption.Push]==1 || (!expanded && this[RailOption.RailHide]==1) -> 0.dp
+        expanded && !horizontal && this[RailOption.Labels]==0 -> wideWidth + margin + margin
+        else -> depth + margin + margin
+    }
     return when(this[RailOption.Edge]) {
         1 -> PaddingValues(top=size)
         2 -> PaddingValues(end=size)
@@ -352,7 +391,7 @@ internal fun ShieldTile(
 }
 
 @Composable
-internal fun ShieldBanner(displayed: ShieldPreview, height: androidx.compose.ui.unit.Dp) {
+internal fun ShieldBanner(displayed: ShieldPreview, height: androidx.compose.ui.unit.Dp,card:Boolean=false) {
     // Publish local text in the focus frame. Only metadata enrichment needs a delay.
     val type = displayed.resume?.parentMetaType ?: displayed.catalog?.type.orEmpty()
     val id = displayed.resume?.parentMetaId ?: displayed.catalog?.id.orEmpty()
@@ -379,30 +418,55 @@ internal fun ShieldBanner(displayed: ShieldPreview, height: androidx.compose.ui.
                     raw.tvPlainText().replaceFirst(leadingRating, "").trim().takeIf { it.isNotEmpty() }
                 })
     }
-    val canvas = MaterialTheme.colorScheme.background
-    val shade = if (canvas.alpha < .95f) Color(0xFF090A12) else canvas
-    Box(Modifier.fillMaxSize()) {
-        val design = LocalShieldStyle.current
-        ShieldBackdrop(info.art)
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=listOf(0f,.12f,.35f,.62f)[design[RailOption.HeroShade]])))
-        val side = remember(shade) { Brush.horizontalGradient(
-            0f to Color.Black.copy(alpha = .84f), .38f to Color.Black.copy(alpha = .56f),
-            .77f to Color.Transparent, 1f to Color.Transparent
-        ) }
-        val floor = remember(shade) { Brush.verticalGradient(
-            0f to Color.Transparent, .22f to Color.Black.copy(alpha = .05f),
-            .44f to shade.copy(alpha = .48f), .66f to shade.copy(alpha = .86f),
-            .91f to shade, 1f to shade
-        ) }
-        Box(Modifier.fillMaxSize().background(side).background(floor))
-        Column(Modifier.height(height).fillMaxWidth(.62f).padding(horizontal = 24.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
-            ShieldTitle(info.title, info.logo)
-            if (design[RailOption.HeroInfo]==0 && !info.subtitle.isNullOrBlank()) Text(info.subtitle.orEmpty(), color = Color.White,
-                fontSize = 14.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (design[RailOption.HeroRating]==0 && hasRatings) com.nuvio.app.features.details.components.ShieldRatings(displayed.catalog, meta)
-            if(design[RailOption.HeroText]!=1) info.description?.let { Text(it, color = Color(0xFFE2E3EA), fontSize = 15.sp,
-                lineHeight = 19.sp, maxLines = if(design[RailOption.HeroText]>=2) design[RailOption.HeroText]-1 else if (height < 195.dp && hasRatings) 1 else if (height < 215.dp) 2 else 3, overflow = TextOverflow.Ellipsis) }
+    HomeBannerFace(info,height,card,hasRatings) {
+        com.nuvio.app.features.details.components.ShieldRatings(displayed.catalog,meta)
+    }
+}
+
+internal val LocalHomeShelves=staticCompositionLocalOf { false }
+
+@Composable
+internal fun HomeBannerFace(info:ShieldPreview,height:androidx.compose.ui.unit.Dp,card:Boolean,hasRatings:Boolean,
+    ratings:@Composable ()->Unit){
+    val d=LocalShieldStyle.current
+    val canvas=MaterialTheme.colorScheme.background
+    val base=d.paint(RailOption.HomeGround,if(canvas.alpha<.95f) Color(0xFF090A12) else canvas)
+    val mask=d.paint(RailOption.HomeShadeInk,Color.Black)
+    val side=d[RailOption.HomeSide]
+    val edge=when(side) { 1->Alignment.End; 2->Alignment.CenterHorizontally;else->Alignment.Start }
+    val position=when(side) { 1->Alignment.TopEnd; 2->Alignment.TopCenter;else->Alignment.TopStart }
+    val veil=remember(side,mask) {
+        val near=mask.copy(alpha=mask.alpha*.82f)
+        val far=mask.copy(alpha=0f)
+        Brush.horizontalGradient(when(side){
+            1->listOf(far,near)
+            2->listOf(far,near,far)
+            else->listOf(near,far)
+        })
+    }
+    val fade=remember(base,card) { Brush.verticalGradient(
+        0f to Color.Transparent, (if(card).66f else .24f) to base.copy(alpha=base.alpha*.08f),
+        (if(card).99f else .65f) to base.copy(alpha=base.alpha*.87f),1f to base) }
+    val factor=listOf(1f,.76f,1.14f)[d[RailOption.HomeLogoSize]]
+    Box(Modifier.fillMaxSize().background(base)) {
+        val bounds=if(card) Modifier.fillMaxWidth().height(height).padding(horizontal=14.dp,vertical=6.dp).clip(RoundedCornerShape(18.dp))
+            else Modifier.fillMaxSize()
+        Box(bounds) {
+            if(d[RailOption.HomeArt]==0) ShieldBackdrop(info.art)
+            Box(Modifier.fillMaxSize().background(mask.copy(alpha=mask.alpha*listOf(0f,.12f,.35f,.62f)[d[RailOption.HeroShade]]))
+                .background(veil).background(fade))
+            Column(Modifier.align(position).height(height).fillMaxWidth(d.steps(RailOption.HomeWidth)/100f)
+                .padding(horizontal=d.steps(RailOption.HomePad).dp,vertical=8.dp),
+                horizontalAlignment=edge,verticalArrangement=Arrangement.spacedBy(5.dp,Alignment.CenterVertically)) {
+                if(d[RailOption.HomeLogo]!=2) ShieldTitle(info.title,info.logo.takeIf{d[RailOption.HomeLogo]==0},
+                    d.paint(RailOption.HomeTitleInk,Color.White),factor)
+                if(d[RailOption.HeroInfo]==0 && !info.subtitle.isNullOrBlank()) Text(info.subtitle.orEmpty(),
+                    color=d.paint(RailOption.HomeDetailsInk,Color.White),fontSize=14.sp,lineHeight=17.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
+                if(d[RailOption.HeroRating]==0 && hasRatings) ratings()
+                if(d[RailOption.HeroText]!=1) info.description?.let { Text(it,color=d.paint(RailOption.HomePlotInk,Color(0xFFE2E3EA)),
+                    fontSize=15.sp,lineHeight=19.sp,maxLines=if(d[RailOption.HeroText]>=2) d[RailOption.HeroText]-1
+                        else if(height<195.dp && hasRatings) 1 else if(height<215.dp) 2 else 3,overflow=TextOverflow.Ellipsis) }
+            }
         }
     }
 }
