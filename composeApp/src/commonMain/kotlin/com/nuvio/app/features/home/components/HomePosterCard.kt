@@ -1,7 +1,11 @@
 package com.nuvio.app.features.home.components
 
+import com.nuvio.app.RailOption
+import com.nuvio.app.LocalShieldStyle
+
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import com.nuvio.app.core.format.formatReleaseDateForDisplay
 import com.nuvio.app.core.ui.NuvioPosterCard
 import com.nuvio.app.core.ui.NuvioPosterShape
@@ -28,16 +32,17 @@ fun HomePosterCard(
     val effectiveLandscapePoster = if (posterCardStyle.alwaysShowLandscapeClearlogo) null else item.landscapePoster
     val images = item.homePosterImages(posterCardStyle, useLandscapeBackdropMode)
 
+    val design = LocalShieldStyle.current
     val shield = com.nuvio.app.LocalShieldNavigation.current && onClick != null
     androidx.compose.runtime.CompositionLocalProvider(com.nuvio.app.LocalShieldRatingItem provides item) {
         NuvioPosterCard(
             title = item.name,
             imageUrl = images.imageUrl,
-            modifier = if (shield) modifier.then(com.nuvio.app.shieldPosterAction(onClick, onLongClick)) else modifier,
+            modifier = if (shield) modifier.scale(listOf(1f,.94f,.87f)[design[RailOption.PosterZoom]]).then(com.nuvio.app.shieldPosterAction(onClick, onLongClick)) else modifier,
             fallbackImageUrl = images.fallbackImageUrl,
             shape = images.shape,
             detailLine = if (isLandscapeMode || posterCardStyle.hideLabelsEnabled) null else item.releaseInfo?.let { formatReleaseDateForDisplay(it) },
-            showTitleBelow = !posterCardStyle.hideLabelsEnabled,
+            showTitleBelow = !posterCardStyle.hideLabelsEnabled && design[RailOption.PosterText]==0,
             bottomLeftLogoUrl = if (isLandscapeMode && showLandscapeOverlay && effectiveLandscapePoster.isNullOrBlank()) item.logo else null,
             bottomLeftText = if (isLandscapeMode && showLandscapeOverlay && effectiveLandscapePoster.isNullOrBlank() && item.logo.isNullOrBlank() && !posterCardStyle.hideLabelsEnabled) item.name else null,
             isWatched = isWatched,

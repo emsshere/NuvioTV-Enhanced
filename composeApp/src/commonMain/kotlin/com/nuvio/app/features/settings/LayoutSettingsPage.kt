@@ -149,25 +149,8 @@ internal fun LazyListScope.layoutSettingsContent(
     }
     item {
         if (com.nuvio.app.LocalShieldNavigation.current) {
-            val style = com.nuvio.app.LocalShieldStyle.current
-            val update = com.nuvio.app.LocalUpdateShieldStyle.current
-            SettingsSection(title = "Shield navigation", isTablet = isTablet) {
-                SettingsGroup(isTablet = isTablet) {
-                    for (option in com.nuvio.app.RailOption.entries) {
-                        SettingsNavigationRow(
-                            title = option.title,
-                            description = option.values[style[option]] + "   ·   OK to change",
-                            isTablet = isTablet,
-                            onClick = { update(style.next(option)) },
-                        )
-                        SettingsGroupDivider(isTablet = isTablet)
-                    }
-                    SettingsNavigationRow(
-                        title = "Reset navigation", description = "Restore the default Shield sidebar",
-                        isTablet = isTablet, onClick = { update(com.nuvio.app.ShieldStyle()) },
-                    )
-                }
-            }
+            val launchPanel = com.nuvio.app.LocalStudio.current
+            SettingsNavigationRow("Navigation designer","Position, icons, shortcuts and focus",isTablet=true,onClick={ launchPanel(0) })
             return@item
         }
         var showNavBarStyleSheet by remember { mutableStateOf(false) }

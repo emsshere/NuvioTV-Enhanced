@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.heightIn
 import com.nuvio.app.tvControl
 
 import com.nuvio.app.tvSettingsRow
+import androidx.compose.ui.focus.onFocusChanged
 
 import com.nuvio.app.core.ui.background.appGlassBackdrop
 import androidx.compose.animation.AnimatedVisibility
@@ -324,6 +325,8 @@ internal fun SettingsSection(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
+    val interactive = com.nuvio.app.LocalShieldSettings.current != null && title.isNotBlank()
+    val expanded = androidx.compose.runtime.saveable.rememberSaveable(title) { androidx.compose.runtime.mutableStateOf(true) }
     Column {
         Row(
             modifier = Modifier
@@ -332,7 +335,16 @@ internal fun SettingsSection(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            NuvioSectionLabel(text = title)
+            if (interactive) {
+                val summary = if(expanded.value) "OK to collapse this section" else "OK to expand this section"
+                Row(Modifier.weight(1f).tvSettingsRow(true,title,summary)
+                    .clickable { expanded.value = !expanded.value }.padding(horizontal=10.dp,vertical=6.dp),
+                    horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                    Text(title,Modifier.weight(1f),color=tokens.colors.textPrimary,fontWeight=FontWeight.SemiBold,
+                        maxLines=2,overflow=TextOverflow.Ellipsis)
+                    Text(if(expanded.value) "⌄" else "›",color=tokens.colors.accent,style=MaterialTheme.typography.titleLarge)
+                }
+            } else NuvioSectionLabel(text = title)
             Row(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
@@ -340,7 +352,7 @@ internal fun SettingsSection(
             )
         }
         Spacer(modifier = Modifier.height(if (isTablet) tokens.spacing.listGap else NuvioTokens.Space.s10))
-        content()
+        if (!interactive || expanded.value) content()
     }
 }
 
@@ -393,7 +405,7 @@ internal fun SettingsNavigationRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .tvSettingsRow(enabled, title)
+            .tvSettingsRow(enabled, title, description)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = horizontalPadding, vertical = verticalPadding)
             .alpha(if (enabled) NuvioTokens.Opacity.visible else tokens.opacity.medium),
@@ -479,7 +491,7 @@ internal fun SettingsSwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .tvSettingsRow(enabled, title)
+            .tvSettingsRow(enabled, title, description, checked)
             .clickable(enabled = enabled) { onCheckedChange(!checked) }
             .padding(horizontal = horizontalPadding, vertical = verticalPadding),
         horizontalArrangement = Arrangement.Start,
@@ -532,8 +544,15 @@ internal fun SettingsChipRow(
     chips: @Composable FlowRowScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
+    val inspection=com.nuvio.app.LocalShieldSettings.current
     Column(
-        modifier = Modifier
+        modifier = Modifier.onFocusChanged {
+            if(it.hasFocus && inspection!=null) {
+                inspection.inspected=title
+                inspection.info=description
+                inspection.toggle=null
+            }
+        }
             .fillMaxWidth()
             .padding(
                 horizontal = if (isTablet) 20.dp else 16.dp,

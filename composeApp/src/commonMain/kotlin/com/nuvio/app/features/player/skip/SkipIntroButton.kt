@@ -1,5 +1,8 @@
 package com.nuvio.app.features.player.skip
 
+import com.nuvio.app.RailOption
+import com.nuvio.app.LocalShieldStyle
+
 import com.nuvio.app.tvControl
 
 import androidx.compose.animation.AnimatedVisibility
@@ -154,7 +157,7 @@ fun SkipIntroButton(
             transitionSpec = { tween(if (targetState == EnterExitState.Visible) 300 else 200) },
             label = "skip_intro_alpha",
         ) { state -> if (state == EnterExitState.Visible) 1f else 0f }
-        val shape = RoundedCornerShape(16.dp)
+        val shape = RoundedCornerShape(listOf(16,0,28)[LocalShieldStyle.current[RailOption.SkipShape]].dp)
         Column(
             modifier = Modifier
                 .width(IntrinsicSize.Max)

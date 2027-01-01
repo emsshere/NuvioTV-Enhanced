@@ -1,5 +1,8 @@
 package com.nuvio.app.features.player.skip
 
+import com.nuvio.app.RailOption
+import com.nuvio.app.LocalShieldStyle
+
 import com.nuvio.app.tvControl
 
 import androidx.compose.animation.AnimatedVisibility
@@ -114,16 +117,17 @@ fun NextEpisodeCard(
             fadeOut(animationSpec = tween(160)),
         modifier = modifier,
     ) {
-        val shape = RoundedCornerShape(16.dp)
+        val design = LocalShieldStyle.current.copy(lane=2)
+        val shape = RoundedCornerShape(listOf(16,0,30)[design[RailOption.NextShape]].dp)
         Row(
             modifier = Modifier
-                .widthIn(max = if (stillWatchingCountdownSec != null) 360.dp else 292.dp)
+                .widthIn(max = if (stillWatchingCountdownSec != null) 360.dp else listOf(292,254,348)[design[RailOption.NextSize]].dp)
                 .graphicsLayer { translationX = animatedOffsetX }
                 .clip(shape)
                 .ambientLiquidGlass(
                     shape = shape,
-                    tint = Color(0xFF191919).copy(alpha = 0.64f),
-                    fallback = Color(0xFF191919).copy(alpha = 0.89f),
+                    tint = Color(0xFF191919).copy(alpha = listOf(.64f,.95f,.48f)[design[RailOption.NextOpacity]]),
+                    fallback = Color(0xFF191919).copy(alpha = listOf(.89f,1f,.65f)[design[RailOption.NextOpacity]]),
                     blurRadius = 20.dp,
                     refractionHeight = 10.dp,
                     refractionAmount = 14.dp,

@@ -122,14 +122,20 @@ internal fun MainTabsDestination(
         )
 
         val targets = androidx.compose.runtime.saveable.rememberSaveable(saver = ShieldTargets.saver) { ShieldTargets() }
-        if (tv && initialHomeReady && rootRouteActive) {
+        val inSettings = tv && selectedTab == AppScreenTab.Settings
+        if(inSettings) SideEffect {
+            targets.expanded = false
+            targets.pending = null
+            targets.currentTab = AppScreenTab.Settings
+        }
+        if (tv && !inSettings && initialHomeReady && rootRouteActive) {
             ShieldRail(selectedTab, showLiveTvInNavigation, onTabSelected, onAddProfileRequested, targets, onBack)
         }
         CompositionLocalProvider(LocalShieldTargets provides if (tv) targets else null) {
         Scaffold(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = if (tv) com.nuvio.app.LocalShieldStyle.current.inset else 0.dp)
+                .padding(if (tv && !inSettings) LocalShieldStyle.current.contentInset() else PaddingValues(0.dp))
                 .then(if (tv) Modifier.focusRequester(targets.content).focusGroup() else Modifier)
                 .alpha(if (initialHomeReady) 1f else 0f),
             containerColor = Color.Transparent,

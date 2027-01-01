@@ -1,5 +1,8 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.RailOption
+import com.nuvio.app.LocalShieldStyle
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
@@ -140,7 +143,7 @@ private fun PlayerScreenRuntime.buttons(canRate: Boolean): List<String> = buildL
     add("Exit")
 }
 
-private fun PlayerToolbarButton.tvLabel(): String = when (this) {
+internal fun PlayerToolbarButton.tvLabel(): String = when (this) {
     PlayerToolbarButton.NEXT_EPISODE -> "Next"
     PlayerToolbarButton.LIVE_CHANNELS -> "Channels"
     PlayerToolbarButton.MATCH_DETAILS -> "Match details"
@@ -403,8 +406,9 @@ internal fun PlayerScreenRuntime.ShieldTransportBar(remote: ShieldTransport, can
             controlsActivityTick++
         } else controlsVisible = false
     }
-    val accent = MaterialTheme.colorScheme.primary
-    val onAccent = MaterialTheme.colorScheme.onPrimary
+    val style = LocalShieldStyle.current.copy(lane=if(isLiveTvPlayback) 3 else if(isMoviePlayback) 1 else 2)
+    val accent = style.tint(RailOption.PlayerTint,MaterialTheme.colorScheme.primary)
+    val onAccent = if(style[RailOption.PlayerTint]==0) MaterialTheme.colorScheme.onPrimary else Color.Black
     val glass = playerSettingsUiState.playerControlGlassEnabled
     val pill = RoundedCornerShape(20.dp)
     val railShape = RoundedCornerShape(50)
@@ -437,71 +441,169 @@ internal fun PlayerScreenRuntime.ShieldTransportBar(remote: ShieldTransport, can
     val snapshot = playbackSnapshot
     val duration = snapshot.durationMs
     val position = remote.previewMs ?: snapshot.positionMs
-    Column(
-        Modifier.fillMaxWidth().wrapContentHeight().background(Brush.verticalGradient(
-            if (playerSettingsUiState.playerControlGlassEnabled)
-                listOf(Color.Transparent, Color(0x79111420), Color(0xA30B0D17), Color(0xC8151722))
-            else listOf(Color.Transparent, Color(0xEF080808), Color.Black)
-        )).padding(start = 36.dp, end = 36.dp, top = 40.dp, bottom = 26.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        if (remote.timeline && playerSettingsUiState.seekPreviewEnabled && !isLiveTvPlayback &&
-            activeTorrentInfoHash == null && duration > 0) {
-            ShieldSeekFrame(position, duration, Modifier.align(Alignment.CenterHorizontally))
-        }
-        if (playerSettingsUiState.showPlayerTitleLogo && !isLiveTvPlayback && !logo.isNullOrBlank()) {
-            com.nuvio.app.ShieldTitle(title, logo)
-        } else Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp,
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (playerSettingsUiState.chapterTitleEnabled) {
-            chapters.lastOrNull { it.startMs <= position }?.title?.let {
-                Text(it, color = Color.LightGray, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    // Keep the original SHIELD transport for profiles that have not opted into a design.
+    if(style.originalPlayer()) {
+        Column(
+            Modifier.fillMaxWidth().wrapContentHeight().background(Brush.verticalGradient(
+                if (playerSettingsUiState.playerControlGlassEnabled)
+                    listOf(Color.Transparent, Color(0x79111420), Color(0xA30B0D17), Color(0xC8151722))
+                else listOf(Color.Transparent, Color(0xEF080808), Color.Black)
+            )).padding(start = 36.dp, end = 36.dp, top = 40.dp, bottom = 26.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (remote.timeline && playerSettingsUiState.seekPreviewEnabled && !isLiveTvPlayback &&
+                activeTorrentInfoHash == null && duration > 0) {
+                ShieldSeekFrame(position, duration, Modifier.align(Alignment.CenterHorizontally))
             }
-        }
-        if (!isLiveTvPlayback && duration > 0) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(tvTime(position), color = Color.White)
-                Box(Modifier.weight(1f).height(if (remote.timeline) 10.dp else 5.dp)
-                    .then(if (glass) Modifier.clip(railShape).background(Color(0x4DFFFFFF)) else Modifier.background(Color.DarkGray))) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth((position.toFloat() / duration).coerceIn(0f, 1f))
-                        .background(if (remote.timeline) accent else Color.White))
+            if (playerSettingsUiState.showPlayerTitleLogo && !isLiveTvPlayback && !logo.isNullOrBlank()) {
+                com.nuvio.app.ShieldTitle(title, logo)
+            } else Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (playerSettingsUiState.chapterTitleEnabled) {
+                chapters.lastOrNull { it.startMs <= position }?.title?.let {
+                    Text(it, color = Color.LightGray, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Text(tvTime(duration), color = Color.White)
-                PlayerEndTimeLabel(
-                    positionMs = position, durationMs = duration,
-                    playbackSpeed = snapshot.playbackSpeed, isPlaying = snapshot.isPlaying, metrics = metrics,
-                )
             }
+            if (!isLiveTvPlayback && duration > 0) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text(tvTime(position), color = Color.White)
+                    Box(Modifier.weight(1f).height(if (remote.timeline) 10.dp else 5.dp)
+                        .then(if (glass) Modifier.clip(railShape).background(Color(0x4DFFFFFF)) else Modifier.background(Color.DarkGray))) {
+                        Box(Modifier.fillMaxHeight().fillMaxWidth((position.toFloat() / duration).coerceIn(0f, 1f))
+                            .background(if (remote.timeline) accent else Color.White))
+                    }
+                    Text(tvTime(duration), color = Color.White)
+                    PlayerEndTimeLabel(
+                        positionMs = position, durationMs = duration,
+                        playbackSpeed = snapshot.playbackSpeed, isPlaying = snapshot.isPlaying, metrics = metrics,
+                    )
+                }
+            }
+            val layout = playerSettingsUiState.toolbarLayout
+            val alignment = when (layout.alignment) {
+                PlayerControlBarAlignment.LEFT -> Alignment.Start
+                PlayerControlBarAlignment.RIGHT -> Alignment.End
+                PlayerControlBarAlignment.CENTER -> Alignment.CenterHorizontally
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, alignment)) {
+                val actions = buttons(canRate)
+                val start = (remote.button - 2).coerceIn(0, (actions.size - 5).coerceAtLeast(0))
+                if (start > 0) Text("‹", color = Color.White, fontSize = 24.sp)
+                actions.drop(start).take(5).forEachIndexed { offset, action ->
+                    val index = start + offset
+                    val selected = !remote.timeline && index == remote.button.coerceIn(0, actions.lastIndex)
+                    Text(action, color = if (selected) onAccent else Color.White, fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold, maxLines = 1,
+                        modifier = Modifier.then(
+                            if (glass) Modifier.background(if (selected) accent else Color(0x60202330), pill)
+                                .background(sheen, pill).border(1.dp, Color.White.copy(alpha = if (selected) .72f else .24f), pill)
+                            else Modifier.background(if (selected) accent else Color(0xFF343440), pill)
+                        )
+                            .padding(horizontal = 12.dp, vertical = 10.dp))
+                }
+                if (start + 5 < actions.size) Text("›", color = Color.White, fontSize = 24.sp)
+            }
+            Text(when {
+                remote.timeline -> "← / →  Preview     OK  Seek     ↓  Cancel"
+                isLiveTvPlayback || duration <= 0 -> "← / →  Controls     OK  Select"
+                else -> "← / →  Controls     ↑  Timeline     OK  Select"
+            }, color = if (remote.timeline) accent else Color.LightGray, fontSize = 14.sp)
         }
-        val layout = playerSettingsUiState.toolbarLayout
-        val alignment = when (layout.alignment) {
+        return
+    }
+    TransportFace(style,title,logo.takeIf { playerSettingsUiState.showPlayerTitleLogo && !isLiveTvPlayback },
+        if(playerSettingsUiState.chapterTitleEnabled) chapters.lastOrNull { it.startMs <= position }?.title else null,
+        buttons(canRate), remote.button,remote.timeline,snapshot.isPlaying,position,if(isLiveTvPlayback) 0L else duration,
+        playerSettingsUiState.toolbarLayout.alignment, glass,
+        frame = {
+            if(remote.timeline && playerSettingsUiState.seekPreviewEnabled && !isLiveTvPlayback &&
+                activeTorrentInfoHash == null && duration>0 && style[RailOption.Seek]==0)
+                ShieldSeekFrame(position,duration,Modifier.align(Alignment.CenterHorizontally))
+        },
+        endTime = {
+            PlayerEndTimeLabel(positionMs=position,durationMs=duration,playbackSpeed=snapshot.playbackSpeed,
+                isPlaying=snapshot.isPlaying,metrics=metrics)
+        })
+}
+
+@Composable
+internal fun TransportFace(
+    style: com.nuvio.app.ShieldStyle, title: String, logo: String?, chapter: String?,
+    actions: List<String>, button: Int, timeline: Boolean, playing: Boolean, position: Long, duration: Long,
+    alignmentSetting: PlayerControlBarAlignment, defaultGlass: Boolean,
+    frame: @Composable ColumnScope.() -> Unit = {}, endTime: @Composable RowScope.() -> Unit = {},
+) {
+    val preset = style[RailOption.Player]
+    val accent = style.tint(RailOption.PlayerTint,MaterialTheme.colorScheme.primary)
+    val onAccent = if(style[RailOption.PlayerTint]==0) MaterialTheme.colorScheme.onPrimary else Color.Black
+    val glass = when(style[RailOption.Surface]) {
+        1 -> true
+        2,3 -> false
+        else -> if(preset==0 || preset==7) defaultGlass else preset in listOf(2,5)
+    }
+    val shape = RoundedCornerShape(listOf(if(preset==6) 2 else 20,30,10,0)[style[RailOption.Buttons]].dp)
+    val ink = listOf(if(timeline || preset in 1..2) accent else Color.White,accent,Color.White,Color(0xFF72EDC0),Color(0xFFFFD174))[style[RailOption.Ink]]
+    val base = when {
+        style[RailOption.Surface]==3 -> Color.Transparent
+        glass -> Color(0xCE141826)
+        preset==3 && style[RailOption.Surface]==0 -> Color(0x88000000)
+        else -> Color.Black
+    }
+    val outer = if (preset==5) Modifier.padding(horizontal=28.dp,vertical=18.dp).clip(RoundedCornerShape(26.dp)) else Modifier
+    val gradient = remember(base,preset) { Brush.verticalGradient(listOf(
+        if(preset==5) base.copy(alpha=base.alpha*.67f) else Color.Transparent,
+        base.copy(alpha=base.alpha*.76f),base)) }
+    val pad = listOf(36,18,64)[style[RailOption.Inset]].dp
+    val font = listOf(15,13,17)[style[RailOption.ControlSize]]
+    Column(Modifier.fillMaxWidth().wrapContentHeight().then(outer).background(gradient)
+        .padding(start=pad,end=pad,top=if(preset==1) 62.dp else 36.dp,bottom=listOf(26,12,54)[style[RailOption.Lift]].dp),
+        verticalArrangement=Arrangement.spacedBy(if(preset==3) 6.dp else 11.dp)) {
+        frame()
+        if(!playing && style[RailOption.Pause]==1) Text("PAUSED",color=accent,fontWeight=FontWeight.Bold)
+        if(style[RailOption.Title]!=3 && (playing || style[RailOption.Pause]!=2)) {
+            if(!logo.isNullOrBlank() && style[RailOption.Title]==0) com.nuvio.app.ShieldTitle(title,logo)
+            else Text(title,color=Color.White,fontWeight=FontWeight.Bold,
+                fontSize=listOf(if(preset==1) 32 else 22,17,30)[style[RailOption.Title]].sp,
+                maxLines=1,overflow=TextOverflow.Ellipsis)
+        }
+        if(!chapter.isNullOrBlank()) Text(chapter,color=Color.LightGray,fontSize=14.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+        if(duration>0) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+            if(style[RailOption.Times]!=2) Text(tvTime(position),color=Color.White)
+            val h = listOf(if(preset==3) 3 else 5,3,8,12)[style[RailOption.Bar]]
+            Box(Modifier.weight(1f).height((h+if(timeline) 5 else 0).dp)
+                .clip(RoundedCornerShape(if(style[RailOption.Round]==0) 50 else 0))
+                .background(Color.White.copy(alpha=listOf(.30f,.14f,.54f)[style[RailOption.Track]]))) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth((position.toFloat()/duration).coerceIn(0f,1f)).background(ink))
+            }
+            if(style[RailOption.Times]==0) { Text(tvTime(duration),color=Color.White); endTime() }
+        }
+        val alignment = when(alignmentSetting) {
             PlayerControlBarAlignment.LEFT -> Alignment.Start
             PlayerControlBarAlignment.RIGHT -> Alignment.End
             PlayerControlBarAlignment.CENTER -> Alignment.CenterHorizontally
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, alignment)) {
-            val actions = buttons(canRate)
-            val start = (remote.button - 2).coerceIn(0, (actions.size - 5).coerceAtLeast(0))
-            if (start > 0) Text("‹", color = Color.White, fontSize = 24.sp)
-            actions.drop(start).take(5).forEachIndexed { offset, action ->
-                val index = start + offset
-                val selected = !remote.timeline && index == remote.button.coerceIn(0, actions.lastIndex)
-                Text(action, color = if (selected) onAccent else Color.White, fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold, maxLines = 1,
-                    modifier = Modifier.then(
-                        if (glass) Modifier.background(if (selected) accent else Color(0x60202330), pill)
-                            .background(sheen, pill).border(1.dp, Color.White.copy(alpha = if (selected) .72f else .24f), pill)
-                        else Modifier.background(if (selected) accent else Color(0xFF343440), pill)
-                    )
-                        .padding(horizontal = 12.dp, vertical = 10.dp))
+        val count = listOf(5,3,4)[style[RailOption.Count]]
+        val current = button.coerceIn(0,actions.lastIndex.coerceAtLeast(0))
+        val start = (current-count/2).coerceIn(0,(actions.size-count).coerceAtLeast(0))
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(listOf(8,4,14)[style[RailOption.Gap]].dp,alignment)) {
+            if(start>0) Text("‹",color=Color.White,fontSize=24.sp)
+            actions.drop(start).take(count).forEachIndexed { index, action ->
+                val selected = !timeline && index+start==current
+                Text(action,color=if(selected) onAccent else Color.White,fontWeight=FontWeight.Bold,
+                    fontSize=font.sp,maxLines=1,overflow=TextOverflow.Ellipsis,
+                    modifier=Modifier.widthIn(max=if(count==5) 130.dp else 166.dp)
+                        .background(if(selected) accent else if(glass) Color(0x76202330) else Color(0xFF343440),shape)
+                        .then(if(glass) Modifier.border(1.dp,Color.White.copy(alpha=if(selected) .72f else .24f),shape) else Modifier)
+                        .padding(horizontal=12.dp,vertical=(font-5).dp))
             }
-            if (start + 5 < actions.size) Text("›", color = Color.White, fontSize = 24.sp)
+            if(start+count<actions.size) Text("›",color=Color.White,fontSize=24.sp)
         }
-        Text(when {
-            remote.timeline -> "← / →  Preview     OK  Seek     ↓  Cancel"
-            isLiveTvPlayback || duration <= 0 -> "← / →  Controls     OK  Select"
-            else -> "← / →  Controls     ↑  Timeline     OK  Select"
-        }, color = if (remote.timeline) accent else Color.LightGray, fontSize = 14.sp)
+        if(style[RailOption.Hints]==1 || (style[RailOption.Hints]==0 && preset!=3))
+            Text(when {
+                timeline -> "← / →  Preview     OK  Seek     ↓  Cancel"
+                duration<=0 -> "← / →  Controls     OK  Select"
+                else -> "← / →  Controls     ↑  Timeline     OK  Select"
+            },color=if(timeline) accent else Color.LightGray,fontSize=14.sp)
     }
 }
 

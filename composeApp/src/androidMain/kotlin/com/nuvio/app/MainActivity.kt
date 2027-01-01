@@ -103,9 +103,88 @@ import com.nuvio.app.features.watchprogress.WatchProgressStorage
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import android.provider.MediaStore
+import android.content.ContentValues
+import android.net.Uri
+import androidx.activity.result.contract.ActivityResultContracts
 
 open class MainActivity : AppCompatActivity() {
     private val startupScope = MainScope()
+    private var importResult: ((String?) -> Unit)? = null
+    private val openStudioFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val callback=importResult
+        importResult=null
+        startupScope.launch {
+            val text=withContext(Dispatchers.IO) {
+                runCatching {
+                    contentResolver.openInputStream(requireNotNull(uri))?.bufferedReader()?.use { reader ->
+                        val buffer=CharArray(4096)
+                        val result=StringBuilder()
+                        while(true) {
+                            val count=reader.read(buffer)
+                            if(count<0) break
+                            require(result.length+count<=65536)
+                            result.append(buffer,0,count)
+                        }
+                        result.toString()
+                    }
+                }.getOrNull()
+            }
+            callback?.invoke(text)
+        }
+    }
+    private val studioFiles = object: StudioFiles {
+        private val prefs get()=getSharedPreferences("shield_style",MODE_PRIVATE)
+        override fun read(key:String)=prefs.getString(key,null)
+        override fun write(key:String,data:String) { prefs.edit().putString(key,data).apply() }
+        override fun choose(done:(String?)->Unit) {
+            importResult=done
+            runCatching { openStudioFile.launch(arrayOf("*/*")) }.onFailure {
+                importResult=null
+                done(null)
+            }
+        }
+        override fun export(data:String,automatic:Boolean,done:(String)->Unit) {
+            if(android.os.Build.VERSION.SDK_INT<29) {
+                done("Downloads export requires Android 10 or later.")
+                return
+            }
+            val key="autoFiles"+com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
+            if(automatic && read(key+"last")==data) { done("Backup unchanged"); return }
+            startupScope.launch {
+                val name="Nuvio-"+(if(automatic) "Auto-" else "")+System.currentTimeMillis()+".json"
+                val result=withContext(Dispatchers.IO) {
+                    runCatching {
+                        val values=ContentValues().apply {
+                            put(MediaStore.MediaColumns.DISPLAY_NAME,name)
+                            put(MediaStore.MediaColumns.MIME_TYPE,"application/json")
+                            put(MediaStore.MediaColumns.IS_PENDING,1)
+                        }
+                        val out=requireNotNull(contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values))
+                        try {
+                            requireNotNull(contentResolver.openOutputStream(out)).use { it.write(data.toByteArray()) }
+                            values.clear()
+                            values.put(MediaStore.MediaColumns.IS_PENDING,0)
+                            check(contentResolver.update(out,values,null,null)>0)
+                            if(automatic) {
+                                val all=listOf(out.toString())+read(key).orEmpty().split('|').filter { it.isNotBlank() }
+                                write(key,all.take(5).joinToString("|"))
+                                write(key+"last",data)
+                                all.drop(5).forEach { old -> runCatching { contentResolver.delete(Uri.parse(old),null,null) } }
+                            }
+                        } catch(t:Exception) {
+                            contentResolver.delete(out,null,null)
+                            throw t
+                        }
+                        "Saved in Downloads / "+name
+                    }.getOrElse { "Backup failed. Check free space and storage access." }
+                }
+                done(result)
+            }
+        }
+    }
     private val shieldKeys = com.nuvio.app.features.player.ShieldKeyDispatcher()
     private var heldMenuKey = -1
     private val handledDowns = mutableSetOf<Int>()
@@ -332,6 +411,7 @@ open class MainActivity : AppCompatActivity() {
                 NuvioSheetBackdropHost(sheetBackdrop = sheetBackdrop) {
                     CompositionLocalProvider(
                         LocalShieldNavigation provides true,
+                        LocalStudioFiles provides studioFiles,
                         LocalShieldHold provides { key: androidx.compose.ui.input.key.Key ->
                             heldMenuKey = when (key) {
                                 androidx.compose.ui.input.key.Key.Enter -> android.view.KeyEvent.KEYCODE_ENTER
@@ -348,10 +428,14 @@ open class MainActivity : AppCompatActivity() {
                         },
                     ) {
                             val prefs = remember { getSharedPreferences("shield_style", MODE_PRIVATE) }
+                            val startupTab = remember {
+                                val id=com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
+                                ShieldStyle.decode(prefs.getString("design_$id",null)).startTab()
+                            }
                             ShieldStyleHost(
-                                read = { prefs.getString("rail_v1", null) },
-                                write = { prefs.edit().putString("rail_v1", it).apply() },
-                            ) { App() }
+                                read = { id -> prefs.getString("design_$id", prefs.getString("rail_v1", null)) },
+                                write = { id, data -> prefs.edit().putString("design_$id", data).apply() },
+                            ) { App(initialTab = startupTab) }
                     }
                 }
             }

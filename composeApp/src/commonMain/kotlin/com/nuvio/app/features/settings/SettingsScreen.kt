@@ -1,6 +1,12 @@
 package com.nuvio.app.features.settings
 
 import com.nuvio.app.tvScrollContainer
+import com.nuvio.app.LocalStudio
+import com.nuvio.app.StudioWindow
+import com.nuvio.app.StudioInspector
+import com.nuvio.app.StudioEditor
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 
 import com.nuvio.app.tvCategory
 import androidx.compose.ui.focus.focusRequester
@@ -529,7 +535,23 @@ private fun ShieldSettingsScreen(
     val activeCategory = settingsCategoryForName(selectedCategory)
     val tv = com.nuvio.app.LocalShieldNavigation.current
     val paneActive = LocalScreenActive.current
+    com.nuvio.app.BackupOnExit(paneActive)
     val group = remember { com.nuvio.app.ShieldSettingsTargets() }
+    val files=com.nuvio.app.LocalStudioFiles.current
+    val currentDesign=com.nuvio.app.LocalShieldStyle.current
+    val checkUpdate: (() -> Unit)? = onCheckForUpdatesClick?.let { check ->
+        {
+            val id=com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
+            if (files!=null && files.read("auto$id")=="on") {
+                files.export(com.nuvio.app.snapshot(currentDesign),true) { check() }
+            } else check()
+        }
+    }
+    var studio by remember { mutableStateOf<Int?>(null) }
+    val launchDesigner: (Int) -> Unit = { studio = it }
+    val stage = studio
+    if (stage != null && paneActive) StudioEditor(stage) { studio = null }
+
     var discordPane by remember(page) { mutableStateOf(false) }
     val buttons = remember { SettingsCategory.entries.map { androidx.compose.ui.focus.FocusRequester() } }
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -550,7 +572,18 @@ private fun ShieldSettingsScreen(
         val wasNested = group.previous.isNotEmpty() && group.previous != SettingsPage.Root.name
         group.previous = page.name
         group.pageKey = activeCategory.name + "/" + page.name + (if (discordPane) "/Discord" else "")
-        if (page == SettingsPage.Root && !wasNested) return@LaunchedEffect
+        group.inspected = ""
+        group.toggle = null
+        group.info = ""
+        if (page == SettingsPage.Root && !wasNested) {
+            if (group.sidebarFocused == null) {
+                repeat(8) {
+                    androidx.compose.runtime.withFrameNanos { }
+                    if (runCatching { group.category?.requestFocus() == true }.getOrDefault(false)) return@LaunchedEffect
+                }
+            }
+            return@LaunchedEffect
+        }
         repeat(12) {
             androidx.compose.runtime.withFrameNanos { }
             if (page == SettingsPage.Root && group.sidebarFocused != null && categoryChanged) return@LaunchedEffect
@@ -566,11 +599,12 @@ private fun ShieldSettingsScreen(
 
     val saveableStateHolder = rememberSaveableStateHolder()
 
-    androidx.compose.runtime.CompositionLocalProvider(com.nuvio.app.LocalShieldSettings provides if (tv) group else null) {
+    androidx.compose.runtime.CompositionLocalProvider(com.nuvio.app.LocalShieldSettings provides if (tv) group else null, LocalStudio provides launchDesigner) {
+    StudioWindow {
     Row(modifier = Modifier.fillMaxSize()) {
         Surface(
             modifier = Modifier
-                .width(if (tv) 188.dp else 280.dp)
+                .width(if (tv) 162.dp else 280.dp)
                 .fillMaxSize()
                 .appGlassBackdrop(RectangleShape),
             color = MaterialTheme.colorScheme.surface,
@@ -589,7 +623,7 @@ private fun ShieldSettingsScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 18.dp)
                         .padding(bottom = 16.dp),
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Bold,
                 )
@@ -621,6 +655,7 @@ private fun ShieldSettingsScreen(
             }
         }
 
+        Box(Modifier.weight(1f).fillMaxHeight()) {
         // Preserve the scroll anchor for each TV category as well as each nested page.
         val paneKey = if (tv) activeCategory.name + "/" + page.name else page.name
         saveableStateHolder.SaveableStateProvider(paneKey + (if (discordPane) "/Discord" else "")) {
@@ -640,7 +675,7 @@ private fun ShieldSettingsScreen(
                     }
                     SettingsSearchTarget.Collections -> onCollectionsClick()
                     SettingsSearchTarget.SwitchProfile -> onSwitchProfile?.invoke()
-                    SettingsSearchTarget.CheckForUpdates -> onCheckForUpdatesClick?.invoke()
+                    SettingsSearchTarget.CheckForUpdates -> checkUpdate?.invoke()
                 }
             }
 
@@ -670,15 +705,33 @@ private fun ShieldSettingsScreen(
                     .then(if (tv) Modifier.focusRequester(group.pane) else Modifier)
                     .tvScrollContainer(),
                 contentPadding = PaddingValues(
-                    start = 22.dp,
+                    start = 10.dp,
                     top = topOffset,
-                    end = 22.dp,
+                    end = 10.dp,
                     bottom = 24.dp + bottomOverlayPadding,
                 ),
                 scrollThresholdPadding = PaddingValues(top = topOffset, bottom = bottomOverlayPadding),
             ) {
                 when (page) {
                     SettingsPage.Root -> {
+                        item(key="studio") {
+                            val section = when(activeCategory) {
+                                SettingsCategory.Look -> 0
+                                SettingsCategory.Watch -> 4
+                                SettingsCategory.System -> 8
+                                else -> 3
+                            }
+                            SettingsNavigationRow(
+                                title = when(section) {
+                                    0 -> "Navigation designer"
+                                    4 -> "Player designer"
+                                    8 -> "Backup & restore"
+                                    else -> "Design studio"
+                                },
+                                description = "Live previews, presets and backups",
+                                isTablet = true, onClick = { launchDesigner(section) },
+                            )
+                        }
                         settingsSearchRootContent(
                             query = settingsSearchQuery,
                             entries = {
@@ -775,7 +828,7 @@ private fun ShieldSettingsScreen(
                         onWhatsNewClick = { openInlinePage(SettingsPage.WhatsNew) },
                         onSupportersContributorsClick = { openInlinePage(SettingsPage.SupportersContributors) },
                         onLicensesAttributionsClick = { openInlinePage(SettingsPage.LicensesAttributions) },
-                        onCheckForUpdatesClick = onCheckForUpdatesClick,
+                        onCheckForUpdatesClick = checkUpdate,
                         onTestUpdateBannerClick = onTestUpdateBannerClick,
                         showSupportersContributorsPage = AppFeaturePolicy.supportersContributorsPageEnabled,
                     )
@@ -917,6 +970,12 @@ private fun ShieldSettingsScreen(
             }
         }
         }
+        }
+        if (paneActive && !discordPane && page != SettingsPage.WhatsNew) {
+            val inspectorSize=Modifier.fillMaxHeight().fillMaxWidth(if(page==SettingsPage.Root) .39f else .30f)
+            StudioInspector(group,page,activeCategory,inspectorSize,stage!=null)
+        }
     }
-}
+    }
+    }
 }

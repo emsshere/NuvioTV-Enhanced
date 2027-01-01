@@ -93,9 +93,9 @@ internal class ShieldTargets {
 }
 
 @Composable
-internal fun ShieldRail(
+internal fun BoxScope.ShieldRail(
     selected: AppScreenTab, live: Boolean, activate: (AppScreenTab) -> Unit,
-    profiles: () -> Unit, nav: ShieldTargets, back: () -> Unit,
+    profiles: () -> Unit, nav: ShieldTargets, back: () -> Unit, demo: Boolean = false, sample: Int = 0,
 ) {
     val style = LocalShieldStyle.current
     val tabs = remember(style, live) {
@@ -106,14 +106,28 @@ internal fun ShieldRail(
             4 -> listOf(AppScreenTab.Settings)
             else -> emptyList()
         }
-        (first + AppScreenTab.entries).distinct().filter { live || it != AppScreenTab.LiveTv }
+        fun rank(tab: AppScreenTab) = style[when(tab) {
+            AppScreenTab.Home -> RailOption.HomeRank
+            AppScreenTab.Library -> RailOption.LibraryRank
+            AppScreenTab.Search -> RailOption.SearchRank
+            AppScreenTab.LiveTv -> RailOption.LiveRank
+            AppScreenTab.Settings -> RailOption.SettingsRank
+        }]
+        val arranged = (first + AppScreenTab.entries).distinct()
+            .filter { (live || it != AppScreenTab.LiveTv) && rank(it) != 6 }.toMutableList()
+        val ranked = arranged.filter { rank(it) > 0 }.sortedBy { rank(it) }
+        arranged.removeAll(ranked.toSet())
+        ranked.forEach { arranged.add((rank(it)-1).coerceAtMost(arranged.size),it) }
+        arranged.toList()
     }
     val profileState by ProfileRepository.state.collectAsState()
     val avatars by AvatarRepository.avatars.collectAsState()
     val active = profileState.activeProfile
     val accent = style.accent(MaterialTheme.colorScheme.primary)
-    SideEffect { nav.currentTab = selected }
-    val showText = style.pinned || (style[RailOption.Labels] == 0 && nav.expanded)
+    val horizontal = style.horizontal
+    val edge = style[RailOption.Edge]
+    if (!demo) SideEffect { nav.currentTab = selected }
+    val showText = style.pinned || (style[RailOption.Labels] == 0 && (horizontal || nav.expanded || (demo && sample >= 0)))
     val width = if (showText) style.wideWidth else style.compactWidth
     val radius = listOf(32, 12, 0)[style[RailOption.Shape]].dp
     val shape = RoundedCornerShape(radius)
@@ -129,6 +143,7 @@ internal fun ShieldRail(
     val canvas = MaterialTheme.colorScheme.background
     val background = if (canvas.alpha == 0f) Color(0xFF0A101D) else canvas
     val avatar = remember { FocusRequester() }
+    if (!demo) {
     LaunchedEffect(selected) {
         if (nav.pending == selected || nav.returning || selected == AppScreenTab.Home) {
             nav.returning = false
@@ -153,68 +168,125 @@ internal fun ShieldRail(
             nav.expanded = false
         }
     }
+    }
     fun open(tab: AppScreenTab) {
         if (tab != selected) {
             nav.pending = tab
             activate(tab)
         } else nav.enter(tab)
     }
-    Column(
-        Modifier.zIndex(5f).width(width).fillMaxHeight()
-            .background(background.copy(alpha = if (showText && !style.pinned) maxOf(.88f, opacity) else if (canvas.alpha == 0f) opacity * .65f else opacity))
-            .onFocusChanged { nav.expanded = it.hasFocus }
-            .focusGroup().padding(horizontal = 8.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(spacing, vertical),
-    ) {
-        for (index in -1 until tabs.size) {
+    val dock = style[RailOption.Dock]
+    val frame = RoundedCornerShape(if (dock == 0) 0.dp else 22.dp)
+    val color = background.copy(alpha = opacity * if (dock == 3) .72f else 1f)
+    val align = listOf(Alignment.CenterStart,Alignment.TopCenter,Alignment.CenterEnd,Alignment.BottomCenter)[edge]
+    val showAvatar = style[RailOption.Avatar] == 0
+    val count = tabs.size + if (showAvatar) 1 else 0
+    val frameMod = Modifier.align(align).zIndex(5f).padding(style.margin)
+        .then(if (horizontal) Modifier.height(style.depth).then(if (dock == 0) Modifier.fillMaxWidth() else Modifier.width((count * 120 + 20).dp))
+            else Modifier.width(width).then(if (dock == 0) Modifier.fillMaxHeight() else Modifier.wrapContentHeight()))
+        .clip(frame).background(color)
+        .then(if (dock >= 3) Modifier.background(Brush.verticalGradient(listOf(accent.copy(alpha=.18f),Color.Transparent))) else Modifier)
+        .then(if (dock == 2 || dock == 3) Modifier.border(1.dp,accent.copy(alpha=.48f),frame) else Modifier)
+        .then(if(demo) Modifier else Modifier.onFocusChanged { nav.expanded = it.hasFocus }.focusGroup())
+        .padding(horizontal=8.dp,vertical=6.dp)
+    @Composable fun keys(cell: Modifier) {
+        for(index in (if(showAvatar) -1 else 0) until tabs.size) {
             val tab = tabs.getOrNull(index)
             key(tab) {
-                val requester = if (tab == null) avatar else nav.rail.getValue(tab)
-                var focused by remember { mutableStateOf(false) }
-                val label = when (tab) {
+                val requester = if(tab == null) avatar else nav.rail.getValue(tab)
+                var actual by remember { mutableStateOf(false) }
+                val focused = if(demo) sample >= 0 && index == sample % tabs.size else actual
+                val label = when(tab) {
                     null -> active?.name ?: "Profiles"
-                    AppScreenTab.LiveTv -> "Live TV"
-                    else -> tab.name
+                    else -> when(tab) {
+                        AppScreenTab.Home -> RailOption.HomeName
+                        AppScreenTab.Search -> RailOption.SearchName
+                        AppScreenTab.Library -> RailOption.LibraryName
+                        AppScreenTab.LiveTv -> RailOption.LiveName
+                        AppScreenTab.Settings -> RailOption.SettingsName
+                    }.let { style.names[it.ordinal] ?: it.values[style[it]] }
                 }
+                val alt = style[RailOption.Icons] == 1
                 val tint = when {
                     focused && !outline -> if (accent.luminance() > .35f) Color.Black else Color.White
                     tab == selected -> accent
                     else -> MaterialTheme.colorScheme.onBackground
                 }
-                Row(
-                    Modifier.fillMaxWidth().height(48.dp)
-                        .focusRequester(requester).onFocusChanged { focused = it.isFocused }
-                        .onPreviewKeyEvent { event ->
-                            if (event.type != KeyEventType.KeyDown) false
-                            else when (event.key) {
-                                Key.DirectionRight -> { if (!nav.enter(selected)) nav.focus(nav.content); true }
-                                Key.DirectionLeft -> true
-                                Key.DirectionUp -> index == -1
-                                Key.DirectionDown -> index == tabs.lastIndex
-                                else -> false
+                val focusColor = if (focused && !outline) accent else if (tab == selected) accent.copy(alpha=.17f) else Color.Transparent
+                val fill = if(style[RailOption.Motion]==0) focusColor else androidx.compose.animation.animateColorAsState(
+                    focusColor, animationSpec=androidx.compose.animation.core.tween(style[RailOption.Motion]*90)).value
+                val click = if(demo) Modifier else Modifier.focusRequester(requester).onFocusChanged { actual=it.isFocused }
+                    .onPreviewKeyEvent { e ->
+                        if(e.type != KeyEventType.KeyDown) false
+                        else if(e.key == listOf(Key.DirectionRight,Key.DirectionDown,Key.DirectionLeft,Key.DirectionUp)[edge]) {
+                            if(!nav.enter(selected)) nav.focus(nav.content)
+                            true
+                        } else if(horizontal) e.key==Key.DirectionUp || e.key==Key.DirectionDown
+                        else e.key==Key.DirectionLeft || e.key==Key.DirectionRight
+                    }.clickable { if(tab==null) profiles() else open(tab) }
+                Box(cell.clip(shape).then(if(focused && outline) Modifier.border(listOf(2,1,3)[style[RailOption.Ring]].dp,accent,shape) else Modifier)
+                    .background(fill).then(click),contentAlignment=Alignment.Center) {
+                    @Composable fun glyph() {
+                        if(tab==null) ActiveProfileMiniAvatar(active, avatars, focused, size=28)
+                        else {
+                            val iconChoice=when(tab) {
+                                AppScreenTab.Home -> RailOption.HomeIcon
+                                AppScreenTab.Search -> RailOption.SearchIcon
+                                AppScreenTab.Library -> RailOption.LibraryIcon
+                                AppScreenTab.LiveTv -> RailOption.LiveIcon
+                                AppScreenTab.Settings -> RailOption.SettingsIcon
                             }
+                            val image=when(iconChoice.values[style[iconChoice]]) {
+                                "Home" -> Icons.Filled.Home
+                                "Star" -> Icons.Filled.Star
+                                "Heart" -> Icons.Filled.Favorite
+                                "Tune" -> Icons.Filled.Tune
+                                "Explore" -> Icons.Filled.Explore
+                                "Search" -> Icons.Filled.Search
+                                "Bookmark" -> Icons.Filled.Bookmark
+                                "Video" -> Icons.Filled.VideoLibrary
+                                "TV" -> Icons.Filled.Tv
+                                "Live" -> Icons.Filled.LiveTv
+                                "Settings" -> Icons.Filled.Settings
+                                else -> when(tab) {
+                            AppScreenTab.Home -> if(alt) Icons.Filled.Explore else Icons.Filled.Home
+                            AppScreenTab.Search -> if(alt) Icons.Filled.ManageSearch else Icons.Filled.Search
+                            AppScreenTab.Library -> if(alt) Icons.Filled.VideoLibrary else Icons.Filled.Bookmark
+                            AppScreenTab.LiveTv -> if(alt) Icons.Filled.LiveTv else Icons.Filled.Tv
+                            AppScreenTab.Settings -> if(alt) Icons.Filled.Tune else Icons.Filled.Settings
+                                }
+                            }
+                            Icon(image,label,modifier=Modifier.size(iconSize),tint=tint)
                         }
-                        .clip(shape)
-                        .then(if (focused && outline) Modifier.border(2.dp, accent, shape) else Modifier)
-                        .background(if (focused && !outline) accent else if (tab == selected) accent.copy(alpha = .17f) else Color.Transparent)
-                        .clickable { if (tab == null) profiles() else open(tab) },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.width(style.compactWidth - 16.dp).height(48.dp), contentAlignment = Alignment.Center) {
-                        if (tab == null) ActiveProfileMiniAvatar(active, avatars, focused, size = 32)
-                        else Icon(when (tab) {
-                            AppScreenTab.Home -> Icons.Filled.Home
-                            AppScreenTab.Search -> Icons.Filled.Search
-                            AppScreenTab.Library -> Icons.Filled.Bookmark
-                            AppScreenTab.LiveTv -> Icons.Filled.Tv
-                            AppScreenTab.Settings -> Icons.Filled.Settings
-                        }, label, modifier = Modifier.size(iconSize), tint = tint)
                     }
-                    if (showText) Text(label, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 16.sp)
+                    @Composable fun caption() {
+                        if(showText) Text(label,color=tint,maxLines=1,overflow=TextOverflow.Ellipsis,
+                            fontWeight=if(style[RailOption.Weight]==1) FontWeight.Bold else FontWeight.Normal,
+                            fontSize=listOf(15,13,17)[style[RailOption.Font]].sp)
+                    }
+                    if(horizontal) Column(horizontalAlignment=Alignment.CenterHorizontally) { glyph(); caption() }
+                    else Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
+                        Box(Modifier.width(style.compactWidth-16.dp),contentAlignment=Alignment.Center) { glyph() }
+                        caption()
+                    }
                 }
-                if (tab == null) Spacer(Modifier.height(8.dp))
             }
         }
+    }
+    if(horizontal) Row(frameMod,horizontalArrangement=Arrangement.spacedBy(spacing)) {
+        keys(Modifier.weight(1f).fillMaxHeight())
+    } else Column(frameMod,verticalArrangement=Arrangement.spacedBy(spacing,vertical)) {
+        keys(Modifier.fillMaxWidth().height(48.dp))
+    }
+}
+
+internal fun ShieldStyle.contentInset(): PaddingValues {
+    val size = if(this[RailOption.Push]==1) 0.dp else depth + margin + margin
+    return when(this[RailOption.Edge]) {
+        1 -> PaddingValues(top=size)
+        2 -> PaddingValues(end=size)
+        3 -> PaddingValues(bottom=size)
+        else -> PaddingValues(start=size)
     }
 }
 
@@ -293,7 +365,9 @@ internal fun ShieldBanner(displayed: ShieldPreview, height: androidx.compose.ui.
     val canvas = MaterialTheme.colorScheme.background
     val shade = if (canvas.alpha < .95f) Color(0xFF090A12) else canvas
     Box(Modifier.fillMaxSize()) {
+        val design = LocalShieldStyle.current
         ShieldBackdrop(info.art)
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=listOf(0f,.12f,.35f,.62f)[design[RailOption.HeroShade]])))
         val side = remember(shade) { Brush.horizontalGradient(
             0f to Color.Black.copy(alpha = .84f), .38f to Color.Black.copy(alpha = .56f),
             .77f to Color.Transparent, 1f to Color.Transparent
@@ -307,11 +381,11 @@ internal fun ShieldBanner(displayed: ShieldPreview, height: androidx.compose.ui.
         Column(Modifier.height(height).fillMaxWidth(.62f).padding(horizontal = 24.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
             ShieldTitle(info.title, info.logo)
-            if (!info.subtitle.isNullOrBlank()) Text(info.subtitle.orEmpty(), color = Color.White,
+            if (design[RailOption.HeroInfo]==0 && !info.subtitle.isNullOrBlank()) Text(info.subtitle.orEmpty(), color = Color.White,
                 fontSize = 14.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (hasRatings) com.nuvio.app.features.details.components.ShieldRatings(displayed.catalog, meta)
-            info.description?.let { Text(it, color = Color(0xFFE2E3EA), fontSize = 15.sp,
-                lineHeight = 19.sp, maxLines = if (height < 195.dp && hasRatings) 1 else if (height < 215.dp) 2 else 3, overflow = TextOverflow.Ellipsis) }
+            if (design[RailOption.HeroRating]==0 && hasRatings) com.nuvio.app.features.details.components.ShieldRatings(displayed.catalog, meta)
+            if(design[RailOption.HeroText]!=1) info.description?.let { Text(it, color = Color(0xFFE2E3EA), fontSize = 15.sp,
+                lineHeight = 19.sp, maxLines = if(design[RailOption.HeroText]>=2) design[RailOption.HeroText]-1 else if (height < 195.dp && hasRatings) 1 else if (height < 215.dp) 2 else 3, overflow = TextOverflow.Ellipsis) }
         }
     }
 }
@@ -329,6 +403,9 @@ internal class ShieldSettingsTargets {
     var pageKey = ""
     var previous = ""
     var categoryChanged = false
+    var inspected by mutableStateOf("")
+    var info by mutableStateOf("")
+    var toggle by mutableStateOf<Boolean?>(null)
     val categoryActions = mutableMapOf<FocusRequester, () -> Unit>()
     var sidebarFocused: FocusRequester? = null
     fun enter(): Boolean {
@@ -370,10 +447,18 @@ internal fun Modifier.tvHighlight(): Modifier {
 }
 
 @Composable
-internal fun Modifier.tvSettingsRow(enabled: Boolean, label: String = ""): Modifier {
+internal fun Modifier.tvSettingsRow(enabled: Boolean, label: String = "", summary: String? = null, checked: Boolean? = null): Modifier {
     if (!LocalShieldNavigation.current || !enabled) return this
     val group = LocalShieldSettings.current
     val target = remember { FocusRequester() }
+    var owns by remember { mutableStateOf(false) }
+    LaunchedEffect(owns, label, summary, checked) {
+        if(owns && group != null) {
+            group.inspected = label
+            group.info = summary.orEmpty()
+            group.toggle = checked
+        }
+    }
     DisposableEffect(target, group, label) {
         group?.rows?.add(target)
         group?.labels?.put(target, label)
@@ -386,6 +471,7 @@ internal fun Modifier.tvSettingsRow(enabled: Boolean, label: String = ""): Modif
         .heightIn(min = 48.dp)
         .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f), RoundedCornerShape(15.dp))
         .focusRequester(target).onFocusChanged {
+        owns = it.isFocused
         if (it.isFocused && group != null) group.history[group.pageKey] = label
     }.onKeyEvent {
         it.type == KeyEventType.KeyDown && it.key == Key.DirectionLeft &&
@@ -444,7 +530,7 @@ internal fun Modifier.tvCategory(
         }
         .onPreviewKeyEvent {
             if (it.type != KeyEventType.KeyDown) false else when (it.key) {
-                Key.DirectionLeft -> nav.focus(nav.rail[AppScreenTab.Settings])
+                Key.DirectionLeft -> true
                 Key.DirectionRight -> { enterRows(); true }
                 Key.DirectionDown -> { moveTo(next); true }
                 Key.DirectionUp -> { moveTo(previous); true }

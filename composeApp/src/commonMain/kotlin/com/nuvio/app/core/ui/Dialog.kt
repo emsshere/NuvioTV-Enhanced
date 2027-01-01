@@ -1,5 +1,8 @@
 package com.nuvio.app.core.ui
 
+import com.nuvio.app.RailOption
+import com.nuvio.app.LocalShieldStyle
+
 import com.nuvio.app.tvControl
 import com.nuvio.app.tvPanel
 import com.nuvio.app.tvPassive
@@ -62,6 +65,7 @@ fun DialogSurface(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
+    val design = LocalShieldStyle.current
     val settings = com.nuvio.app.LocalShieldSettings.current != null
     BasicAlertDialog(onDismissRequest = onDismissRequest, properties = properties) {
         RefreshPopupWindowSize()
@@ -70,16 +74,23 @@ fun DialogSurface(
             if (settings) com.nuvio.app.ShieldSettingsTargets() else null
         }
         androidx.compose.runtime.CompositionLocalProvider(com.nuvio.app.LocalShieldSettings provides modalGroup) {
+            val popupShape = if(!settings || design[RailOption.Popup]==0) tokens.shapes.dialog else
+                androidx.compose.foundation.shape.RoundedCornerShape(listOf(0,0,14,30)[design[RailOption.Popup]].dp)
             Surface(
                 modifier = modifier
-                    .then(if (settings) Modifier.padding(vertical = 16.dp).widthIn(max = 556.dp).fillMaxWidth()
+                    .then(if (settings) Modifier.padding(vertical = 16.dp).widthIn(max = listOf(556,480,680)[design[RailOption.PopupWidth]].dp).fillMaxWidth()
                         else Modifier.fillMaxWidth().widthIn(max = tokens.components.dialogMaxWidth))
-                    .appGlassBackdrop(tokens.shapes.dialog),
-                shape = tokens.shapes.dialog,
+                    .appGlassBackdrop(popupShape),
+                shape = popupShape,
                 color = tokens.colors.surfaceDialog,
                 contentColor = tokens.colors.textPrimary,
                 border = if (settings) {
-                    BorderStroke(tokens.borders.thin, tokens.colors.accent.copy(alpha = 0.52f))
+                    when(design[RailOption.PopupBorder]) {
+                        1 -> BorderStroke(tokens.borders.thin, SurfaceEdge)
+                        2 -> BorderStroke(2.dp,tokens.colors.accent)
+                        3 -> null
+                        else -> BorderStroke(tokens.borders.thin, tokens.colors.accent.copy(alpha = 0.52f))
+                    }
                 } else {
                     BorderStroke(tokens.borders.thin, SurfaceEdge)
                 },
