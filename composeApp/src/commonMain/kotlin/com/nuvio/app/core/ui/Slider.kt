@@ -1,6 +1,7 @@
 package com.nuvio.app.core.ui
 
 import com.nuvio.app.tvControl
+import com.nuvio.app.shieldAdjust
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.indication
@@ -58,7 +59,7 @@ fun Slider(
         onValueChangeFinished = onValueChangeFinished,
         enabled = enabled,
         interactionSource = interactionSource,
-        modifier = modifier.tvControl(),
+        modifier = modifier.tvControl().shieldAdjust(value, valueRange, steps, enabled, onValueChange, onValueChangeFinished),
         thumb = {
             Box(
                 Modifier

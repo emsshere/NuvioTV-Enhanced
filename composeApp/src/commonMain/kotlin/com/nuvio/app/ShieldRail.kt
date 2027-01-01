@@ -328,12 +328,14 @@ internal class ShieldSettingsTargets {
     val history = mutableMapOf<String, String>()
     var pageKey = ""
     var previous = ""
+    var categoryChanged = false
     val categoryActions = mutableMapOf<FocusRequester, () -> Unit>()
     var sidebarFocused: FocusRequester? = null
     fun enter(): Boolean {
         val wanted = history[pageKey]
-        val target = rows.firstOrNull { labels[it] == wanted } ?: rows.firstOrNull() ?: return false
-        return runCatching { target.requestFocus() }.getOrDefault(false)
+        val preferred = rows.firstOrNull { labels[it] == wanted }
+        if (preferred != null && runCatching { preferred.requestFocus() }.getOrDefault(false)) return true
+        return rows.toList().any { it !== preferred && runCatching { it.requestFocus() }.getOrDefault(false) }
     }
     var category: FocusRequester? = null
 }
@@ -380,11 +382,14 @@ internal fun Modifier.tvSettingsRow(enabled: Boolean, label: String = ""): Modif
             group?.labels?.remove(target)
         }
     }
-    return this.padding(horizontal = 7.dp, vertical = 5.dp).focusRequester(target).onFocusChanged {
+    return this.padding(horizontal = 6.dp, vertical = 3.dp)
+        .heightIn(min = 48.dp)
+        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f), RoundedCornerShape(15.dp))
+        .focusRequester(target).onFocusChanged {
         if (it.isFocused && group != null) group.history[group.pageKey] = label
-    }.onPreviewKeyEvent {
+    }.onKeyEvent {
         it.type == KeyEventType.KeyDown && it.key == Key.DirectionLeft &&
-            group?.category?.requestFocus() == true
+            runCatching { group?.category?.requestFocus() == true }.getOrDefault(false)
     }.tvHighlight()
 }
 
@@ -702,4 +707,33 @@ internal fun shieldMetadata(type: String, id: String, imdb: String?): com.nuvio.
         }
     }
     return details
+}
+
+
+// Let the remote adjust a slider before focus search can leave the row.
+@Composable
+internal fun Modifier.shieldAdjust(
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    steps: Int,
+    enabled: Boolean,
+    onValueChange: (Float) -> Unit,
+    onFinished: (() -> Unit)? = null,
+): Modifier {
+    if (!enabled || LocalShieldSettings.current == null) return this
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    return onPreviewKeyEvent { event ->
+        when (event.key) {
+            Key.DirectionLeft, Key.DirectionRight -> {
+                if (event.type == KeyEventType.KeyDown) {
+                    val count = if (steps > 0) steps + 1 else 20
+                    val delta = (range.endInclusive - range.start) / count
+                    val increase = (event.key == Key.DirectionRight) != rtl
+                    onValueChange((value + (if (increase) delta else -delta)).coerceIn(range))
+                } else if (event.type == KeyEventType.KeyUp) onFinished?.invoke()
+                true
+            }
+            else -> false
+        }
+    }
 }

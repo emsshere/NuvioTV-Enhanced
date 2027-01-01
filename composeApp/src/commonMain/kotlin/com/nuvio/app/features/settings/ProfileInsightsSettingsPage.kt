@@ -3195,7 +3195,7 @@ private fun ProfileInsightsRefreshStatusRow(
     }
     val statusText = when {
         isRefreshing -> stringResource(Res.string.profile_insights_refreshing)
-        refreshedAtEpochMs == null -> stringResource(Res.string.profile_insights_pull_to_refresh)
+        refreshedAtEpochMs == null -> stringResource(Res.string.profile_insights_refresh)
         else -> {
             val elapsedMinutes = ((now - refreshedAtEpochMs).coerceAtLeast(0L) / ProfileInsightsMinuteMs).toInt()
             when {
@@ -3261,10 +3261,10 @@ private fun ProfileInsightsRefreshStatusRow(
                 )
             }
         }
-        IconButton(
+        androidx.compose.material3.TextButton(
             onClick = onRefresh,
             enabled = !isRefreshing,
-            modifier = Modifier.size(36.dp),
+            modifier = Modifier.tvControl(),
         ) {
             if (isRefreshing) {
                 CircularProgressIndicator(
@@ -3275,10 +3275,11 @@ private fun ProfileInsightsRefreshStatusRow(
             } else {
                 Icon(
                     imageVector = Icons.Rounded.Refresh,
-                    contentDescription = stringResource(Res.string.profile_insights_refresh),
+                    contentDescription = null,
                     modifier = Modifier.size(20.dp),
                     tint = tokens.colors.textMuted,
                 )
+                Text("  " + stringResource(Res.string.profile_insights_refresh), color = tokens.colors.accent)
             }
         }
     }

@@ -367,6 +367,12 @@ abstract class DownloadAudioSyncRuntimeTask : DefaultTask() {
     @TaskAction
     fun download() {
         val aar = outputFile.get().asFile
+        // A fresh CI runner can restore the AAR without Gradle execution history.
+        if (aar.isFile) {
+            val cachedDigest = MessageDigest.getInstance("SHA-256")
+                .digest(aar.readBytes()).joinToString("") { "%02x".format(it) }
+            if (cachedDigest == sha256.get()) return
+        }
         aar.parentFile.mkdirs()
         val partial = File(aar.path + ".part")
         val url = URI("https://github.com/k2-fsa/sherpa-onnx/releases/download/v${version.get()}/sherpa-onnx-${version.get()}.aar")

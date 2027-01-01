@@ -183,7 +183,9 @@ object DiscordTv {
                 it.type == KeyEventType.KeyDown && it.key == Key.DirectionLeft &&
                     group?.category?.requestFocus() == true
             }) {
-            TabletPageHeader("Discord Rich Presence", true) { leave() }
+            Text("Services  /  Integrations", color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelMedium)
+            Text("Discord Rich Presence", style = MaterialTheme.typography.headlineSmall)
             Column(Modifier.weight(1f).fillMaxWidth().tvScrollContainer().verticalScroll(state)
                 .padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SettingsGroup(true) {

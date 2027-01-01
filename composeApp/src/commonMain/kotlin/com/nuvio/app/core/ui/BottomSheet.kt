@@ -111,6 +111,18 @@ fun NuvioModalBottomSheet(
     scrollContent: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (com.nuvio.app.LocalShieldSettings.current != null) {
+        // A TV dialog owns Back and focus. Hosts with a LazyColumn own their scrolling.
+        CompositionLocalProvider(LocalBottomInsetsConsumed provides true) {
+            DialogSurface(
+                onDismissRequest = onDismissRequest,
+                modifier = modifier,
+                scrollContent = scrollContent && !fullHeight,
+                content = content,
+            )
+        }
+        return
+    }
     val sheetContent: @Composable ColumnScope.() -> Unit = if (scrollContent && !fullHeight) {
         {
             Column(

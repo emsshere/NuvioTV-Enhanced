@@ -1,6 +1,7 @@
 package com.nuvio.app.features.settings
 
 import com.nuvio.app.tvControl
+import com.nuvio.app.shieldAdjust
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -726,7 +727,8 @@ internal fun LiquidGlassEffectSlider(
             onValueChange = { onValueChange(it.coerceIn(valueRange)) },
             valueRange = valueRange,
             steps = steps,
-            modifier = Modifier.semantics { contentDescription = title },
+            modifier = Modifier.tvControl().shieldAdjust(safeValue, valueRange, steps, true, onValueChange)
+                .semantics { contentDescription = title },
         )
     }
 }

@@ -1,5 +1,8 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.foundation.layout.heightIn
 import com.nuvio.app.tvControl
 
 import com.nuvio.app.tvSettingsRow
@@ -27,7 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
+
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -89,8 +92,27 @@ import nuvio.composeapp.generated.resources.settings_homescreen_pin_top
 import nuvio.composeapp.generated.resources.settings_homescreen_pin_bottom
 import nuvio.composeapp.generated.resources.settings_homescreen_reorder
 import nuvio.composeapp.generated.resources.settings_homescreen_visible
+import nuvio.composeapp.generated.resources.compose_settings_page_root
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableCollectionItemScope
+
+@Composable
+internal fun ShieldSettingsHeader(category: SettingsCategory, page: SettingsPage) {
+    val tokens = MaterialTheme.nuvio
+    val root = page == SettingsPage.Root
+    val parent = page.parentPage
+    val path = if (root) stringResource(Res.string.compose_settings_page_root) else
+        stringResource(category.labelRes) + if (parent == null || parent == SettingsPage.Root) "" else "  /  " + stringResource(parent.titleRes)
+    Column(Modifier.fillMaxWidth().padding(start = 26.dp, end = 22.dp, top = 14.dp)) {
+        Text(path, style = MaterialTheme.typography.labelMedium, color = tokens.colors.accent,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(stringResource(if (root) category.labelRes else page.titleRes),
+            style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold,
+            color = tokens.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(8.dp))
+        HorizontalDivider(color = tokens.colors.borderSubtle)
+    }
+}
 
 @Composable
 private fun SettingsCard(
@@ -108,7 +130,7 @@ private fun SettingsCard(
             tokens.colors.borderSubtle,
         ),
     ) {
-        Column(content = content)
+        Column(modifier = Modifier.padding(vertical = 3.dp), content = content)
     }
 }
 
@@ -187,6 +209,7 @@ internal fun Modifier.settingsCardSegment(
 @Composable
 internal fun SettingsGroupDivider(isTablet: Boolean) {
     val tokens = MaterialTheme.nuvio
+    if (com.nuvio.app.LocalShieldNavigation.current) { Spacer(Modifier.height(2.dp)); return }
     HorizontalDivider(
         modifier = Modifier.padding(start = if (isTablet) NuvioTokens.Space.s80 - NuvioTokens.Space.s2 else NuvioTokens.Space.s64 + NuvioTokens.Space.s2),
         thickness = tokens.borders.hairline,
@@ -247,17 +270,18 @@ internal fun SettingsSidebarItem(
 ) {
     val tokens = MaterialTheme.nuvio
     val primary = tokens.colors.accent
-    val background = if (selected) primary.copy(alpha = tokens.opacity.hover) else Color.Transparent
+    val background = if (selected) primary.copy(alpha = 0.21f) else Color.Transparent
     val iconChip = if (selected) primary.copy(alpha = tokens.opacity.selected) else Color.Transparent
     val contentColor = if (selected) tokens.colors.textPrimary else tokens.colors.textMuted
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = tokens.spacing.listGap, vertical = NuvioTokens.Space.s2)
-            .background(background, RoundedCornerShape(NuvioTokens.Space.s10))
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+            .heightIn(min = 50.dp)
+            .background(background, RoundedCornerShape(15.dp))
             .then(tvControl ?: Modifier.clickable(onClick = onClick))
-            .padding(horizontal = tokens.spacing.screenHorizontal, vertical = tokens.spacing.listGap),
+            .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Surface(
@@ -328,7 +352,7 @@ internal fun SettingsClickableRow(
     onClick: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    val verticalPadding = if (isTablet) 16.dp else 14.dp
+    val verticalPadding = if (isTablet) 11.dp else 14.dp
     val horizontalPadding = if (isTablet) 20.dp else 16.dp
 
     Row(
@@ -362,8 +386,8 @@ internal fun SettingsNavigationRow(
     onClick: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    val iconSize = if (isTablet) 42.dp else 36.dp
-    val verticalPadding = if (isTablet) 16.dp else 14.dp
+    val iconSize = if (isTablet) 38.dp else 36.dp
+    val verticalPadding = if (isTablet) 11.dp else 14.dp
     val horizontalPadding = if (isTablet) 20.dp else 16.dp
 
     Row(
@@ -432,6 +456,10 @@ internal fun SettingsNavigationRow(
             }
         }
         trailingContent?.invoke(this)
+        if (isTablet && trailingContent == null) {
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null,
+                tint = tokens.colors.textMuted, modifier = Modifier.size(22.dp))
+        }
     }
 }
 
@@ -446,7 +474,7 @@ internal fun SettingsSwitchRow(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    val verticalPadding = if (isTablet) 16.dp else 14.dp
+    val verticalPadding = if (isTablet) 11.dp else 14.dp
 
     Row(
         modifier = Modifier

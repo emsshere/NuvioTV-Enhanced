@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 
 enum class DialogButtonStyle {
@@ -56,44 +57,52 @@ fun DialogSurface(
     modifier: Modifier = Modifier,
     title: String? = null,
     message: String? = null,
-    properties: DialogProperties = DialogProperties(),
+    properties: DialogProperties = DialogProperties(usePlatformDefaultWidth = com.nuvio.app.LocalShieldSettings.current == null),
     scrollContent: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
+    val settings = com.nuvio.app.LocalShieldSettings.current != null
     BasicAlertDialog(onDismissRequest = onDismissRequest, properties = properties) {
         RefreshPopupWindowSize()
-        Surface(
-            modifier = modifier
-                .fillMaxWidth()
-                .widthIn(max = tokens.components.dialogMaxWidth)
-                .appGlassBackdrop(tokens.shapes.dialog),
-            shape = tokens.shapes.dialog,
-            color = tokens.colors.surfaceDialog,
-            contentColor = tokens.colors.textPrimary,
-            border = BorderStroke(tokens.borders.thin, SurfaceEdge),
-        ) {
-            Column(
-                modifier = Modifier
-                    .tvPanel().then(if (scrollContent) Modifier.tvPassive().verticalScroll(rememberScrollState()) else Modifier)
-                    .padding(tokens.spacing.dialogPadding),
-                verticalArrangement = Arrangement.spacedBy(tokens.spacing.listGap),
+        // Popup rows have their own focus history and cannot jump to the underlying rail.
+        val modalGroup = androidx.compose.runtime.remember(settings) {
+            if (settings) com.nuvio.app.ShieldSettingsTargets() else null
+        }
+        androidx.compose.runtime.CompositionLocalProvider(com.nuvio.app.LocalShieldSettings provides modalGroup) {
+            Surface(
+                modifier = modifier
+                    .then(if (settings) Modifier.padding(vertical = 16.dp).widthIn(max = 556.dp).fillMaxWidth()
+                        else Modifier.fillMaxWidth().widthIn(max = tokens.components.dialogMaxWidth))
+                    .appGlassBackdrop(tokens.shapes.dialog),
+                shape = tokens.shapes.dialog,
+                color = tokens.colors.surfaceDialog,
+                contentColor = tokens.colors.textPrimary,
+                border = BorderStroke(tokens.borders.thin, if (settings) tokens.colors.accent.copy(alpha = 0.52f) else SurfaceEdge),
             ) {
-                if (title != null) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = tokens.colors.textPrimary,
-                    )
+                Column(
+                    modifier = Modifier
+                        .tvPanel().then(if (scrollContent) Modifier.tvPassive().verticalScroll(rememberScrollState()) else Modifier)
+                        .padding(tokens.spacing.dialogPadding),
+                    verticalArrangement = Arrangement.spacedBy(tokens.spacing.listGap),
+                ) {
+                    if (title != null) {
+                        if (settings) Spacer(Modifier.size(42.dp, 3.dp).background(tokens.colors.accent))
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = tokens.colors.textPrimary,
+                        )
+                    }
+                    if (message != null) {
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = tokens.colors.textSecondary,
+                        )
+                    }
+                    content()
                 }
-                if (message != null) {
-                    Text(
-                        text = message,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = tokens.colors.textSecondary,
-                    )
-                }
-                content()
             }
         }
     }
@@ -193,6 +202,7 @@ fun DialogOption(
     val tokens = MaterialTheme.nuvio
     Row(
         modifier = modifier.tvControl()
+            .heightIn(min = 48.dp)
             .fillMaxWidth()
             .clip(tokens.shapes.compactCard)
             .background(

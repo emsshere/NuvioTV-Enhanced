@@ -71,7 +71,6 @@ import com.nuvio.app.features.search.SearchHistoryStorage
 import com.nuvio.app.features.servers.ServerStorage
 import com.nuvio.app.features.settings.ProfileTitleFactsStorage
 import com.nuvio.app.features.settings.SentrySettingsStorage
-import com.nuvio.app.features.settings.AppIconPlatform
 import com.nuvio.app.features.settings.ThemeSettingsStorage
 import com.nuvio.app.features.trakt.TraktAuthStorage
 import com.nuvio.app.features.trakt.TraktCommentsStorage
@@ -174,13 +173,19 @@ open class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        val tvBoot = isTvDevice()
+        // Sideloading can bypass the store's Leanback filter. Never start the
+        // phone UI or initialize the Discord driver on unsupported hardware.
+        if (!isTvDevice()) {
+            super.onCreate(savedInstanceState)
+            android.widget.Toast.makeText(this, "Nuvio TV Enhanced requires NVIDIA SHIELD TV.", android.widget.Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
         val bootMark = android.os.SystemClock.elapsedRealtime()
         val splashScreen = installSplashScreen()
         applyEdgeToEdge()
         ThemeSettingsStorage.initialize(applicationContext)
         com.nuvio.app.core.ui.background.AppBackgroundStorage.initialize(applicationContext)
-        AppIconPlatform.initialize(applicationContext)
         SentrySettingsStorage.initialize(applicationContext)
         com.nuvio.app.features.plugins.PluginScrapingStorage.initialize(applicationContext)
         com.nuvio.app.features.cloud.WebDavStorage.initialize(applicationContext)
@@ -277,23 +282,21 @@ open class MainActivity : AppCompatActivity() {
         PlatformLocalAccountDataCleaner.initialize(applicationContext)
         EpisodeReleaseNotificationPlatform.initialize(applicationContext)
         EpisodeReleaseNotificationPlatform.bindActivity(this)
-        splashScreen.setKeepOnScreenCondition { !contentShown || (!tvBoot && launchAnimationLoading) }
+        splashScreen.setKeepOnScreenCondition { !contentShown }
         splashScreen.setOnExitAnimationListener {
-            if (tvBoot) android.util.Log.i("ShieldStartup", "Activity to splash exit: ${android.os.SystemClock.elapsedRealtime() - bootMark} ms")
+            android.util.Log.i("ShieldStartup", "Activity to splash exit: ${android.os.SystemClock.elapsedRealtime() - bootMark} ms")
             it.remove()
             applyEdgeToEdge()
         }
 
-        if (tvBoot) {
-            android.util.Log.i("ShieldStartup", "Activity initialization: ${android.os.SystemClock.elapsedRealtime() - bootMark} ms")
-            StartupPreloader.beginTv()
-            startupScope.launch {
-                StartupPreloader.awaitChooser()
-                android.util.Log.i("ShieldStartup", "Profile cache ready: ${android.os.SystemClock.elapsedRealtime() - bootMark} ms")
-                StartupPreloader.awaitReady()
-                android.util.Log.i("ShieldStartup", "Preload ready: ${android.os.SystemClock.elapsedRealtime() - bootMark} ms")
-            }
-        } else StartupPreloader.begin()
+        android.util.Log.i("ShieldStartup", "Activity initialization: ${android.os.SystemClock.elapsedRealtime() - bootMark} ms")
+        StartupPreloader.beginTv()
+        startupScope.launch {
+            StartupPreloader.awaitChooser()
+            android.util.Log.i("ShieldStartup", "Profile cache ready: ${android.os.SystemClock.elapsedRealtime() - bootMark} ms")
+            StartupPreloader.awaitReady()
+            android.util.Log.i("ShieldStartup", "Preload ready: ${android.os.SystemClock.elapsedRealtime() - bootMark} ms")
+        }
         if (StartupPreloader.isComplete) {
             acceptIntents()
             showContent()
@@ -314,9 +317,12 @@ open class MainActivity : AppCompatActivity() {
         handleIncomingAppIntent(intent)
     }
 
-    private fun isTvDevice(): Boolean =
-        (resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
+    private fun isTvDevice(): Boolean {
+        val tv = (resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
             Configuration.UI_MODE_TYPE_TELEVISION || packageManager.hasSystemFeature("android.software.leanback")
+        return tv && android.os.Build.MANUFACTURER.equals("NVIDIA", ignoreCase = true) &&
+            android.os.Build.MODEL.contains("SHIELD", ignoreCase = true)
+    }
 
     private fun showContent() {
         setContent {
@@ -324,9 +330,8 @@ open class MainActivity : AppCompatActivity() {
             val sheetBackdrop = remember(sheetBackdropSource) { NuvioSheetBackdrop(sheetBackdropSource) }
             CompositionLocalProvider(LocalLaunchAnimationLoading provides onLaunchAnimationLoading) {
                 NuvioSheetBackdropHost(sheetBackdrop = sheetBackdrop) {
-                    val isTv = isTvDevice()
                     CompositionLocalProvider(
-                        LocalShieldNavigation provides isTv,
+                        LocalShieldNavigation provides true,
                         LocalShieldHold provides { key: androidx.compose.ui.input.key.Key ->
                             heldMenuKey = when (key) {
                                 androidx.compose.ui.input.key.Key.Enter -> android.view.KeyEvent.KEYCODE_ENTER
@@ -334,7 +339,7 @@ open class MainActivity : AppCompatActivity() {
                                 else -> android.view.KeyEvent.KEYCODE_DPAD_CENTER
                             }
                         },
-                        com.nuvio.app.features.player.LocalShieldKeys provides if (isTv) shieldKeys else null,
+                        com.nuvio.app.features.player.LocalShieldKeys provides shieldKeys,
                         LocalShieldQr provides { url: String ->
                             val matrix = com.google.zxing.qrcode.QRCodeWriter().encode(
                                 url, com.google.zxing.BarcodeFormat.QR_CODE, 1, 1
@@ -342,13 +347,11 @@ open class MainActivity : AppCompatActivity() {
                             List(matrix.height) { y -> BooleanArray(matrix.width) { x -> matrix[x, y] } }
                         },
                     ) {
-                        if (isTv) {
                             val prefs = remember { getSharedPreferences("shield_style", MODE_PRIVATE) }
                             ShieldStyleHost(
                                 read = { prefs.getString("rail_v1", null) },
                                 write = { prefs.edit().putString("rail_v1", it).apply() },
                             ) { App() }
-                        } else App()
                     }
                 }
             }

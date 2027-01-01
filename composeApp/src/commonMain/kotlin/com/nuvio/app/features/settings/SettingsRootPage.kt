@@ -153,7 +153,7 @@ internal fun LazyListScope.settingsRootContent(
             }
         }
     }
-    settingsFooterContent(isTablet = isTablet)
+    if (!isTablet) settingsFooterContent(isTablet = false)
 }
 
 @Composable
@@ -180,7 +180,7 @@ private fun SettingsProfileCard(
     val tokens = MaterialTheme.nuvio
     val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
     val profile = profileState.activeProfile
-    val avatarSize = if (isTablet) 84.dp else 72.dp
+    val avatarSize = if (isTablet) 60.dp else 72.dp
     SettingsGroup(
         isTablet = isTablet,
         modifier = Modifier.padding(top = if (isTablet) 12.dp else 8.dp),

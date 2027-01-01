@@ -39,10 +39,14 @@ internal fun LanguageSelectionDialog(
         onDismissRequest = onDismiss,
         title = title,
     ) {
+        val languageState = rememberLazyListState(
+            initialFirstVisibleItemIndex = options.indexOfFirst { it.value == selectedValue }.coerceAtLeast(0),
+        )
         LazyColumn(
+            state = languageState,
             modifier = Modifier.tvPassive()
                 .fillMaxWidth()
-                .heightIn(max = 420.dp),
+                .weight(1f, fill = false).heightIn(max = 420.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(options) { option ->
@@ -84,7 +88,7 @@ internal fun <T> SettingsChoiceDialog(
         // Long lists (up to 50 options) scroll and open with the selected option in view, so the
         // last options and the button stay reachable; short lists keep their natural height.
         val listState = rememberLazyListState(
-            initialFirstVisibleItemIndex = (options.indexOf(selected) - 2).coerceAtLeast(0),
+            initialFirstVisibleItemIndex = options.indexOf(selected).coerceAtLeast(0),
         )
         LazyColumn(
             state = listState,
